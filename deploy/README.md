@@ -49,16 +49,20 @@ sha256sum bundled.js
 
 The rest of the UI uses browser modules and CSS with local fonts. Only test tools use npm dependencies. The application ships no wallet seed or public deployment credentials.
 
-## Standalone test receipt checker
+## Standalone receipt and Drive tools
 
 Ship `dashboard/Portleaf-offline.html` as a download from the same version of the gateway. The dashboard uses `dashboard/reference.js` to compute the same request reference as the offline tool and the Gno realm. After changing those files, `dashboard/connect.js`, `web/lock.js`, `web/lock-ui.js`, SHA-256 code or the files in [offline](../offline), rebuild from the project root with esbuild 0.28.2 available on PATH, or set ESBUILD to its executable path.
 
 ```sh
 python3 -B tools/build_offline.py
+python3 -B tools/build_offline.py --check
 node tests/offline.cjs
+node tests/offline-drive.cjs
 # With the local launcher running
 node tests/private.cjs
 ```
+
+The build also produces `offline/Portleaf-drive.html` for the source and team bundles. It uses the same version validator as Drive and embeds only the required strings. Rebuild after changing `web/backup.js`, `web/zip.js`, the Drive translations or the recovery panel. This tool is separate from the served files and adds no bytes to the home page or receipt downloads.
 
 The build also updates the offline checker digest in `dashboard/archive.js`. Deploy both files together. A mismatched checker stops the ZIP export. Browser tests decode the downloaded ZIP with Python's standard library and compare its entries with the checked files. They exercise plain, encrypted, fingerprint-only and empty attachments as well as deliberately changed files.
 

@@ -30,7 +30,9 @@ Open [the dashboard](http://127.0.0.1:8188/). The local launcher uses loopback p
 3. After a reset, choose **Open Drive backup** in Drive. Select the original ZIP. The browser checks every entry and hash locally before offering a download. Compare the ZIP digest in **Details** with your separate copy. This checks consistency only. Someone able to replace a whole archive could also change its manifest.
 4. Select a version and choose **Download** to keep it locally. To add that version to a running development chain, choose **Review new copy**, open a demo wallet if needed, then confirm the upload. This creates a fresh ID and version 1, leaving existing files alone. An encrypted version stays encrypted and needs its own original key. No wallet keys, old IDs, links, invoices or balances are restored.
 
-A Drive ZIP and a paid request's offline ZIP serve different purposes. Keep both if an attachment matters. Opening a Drive ZIP requires the Drive page and backup controls to have loaded. With that panel open, checking and extracting files work offline. Saving a new copy requires the development server.
+For a **fully disconnected device**, keep [Portleaf-drive.html](offline/Portleaf-drive.html) from a trusted source copy before you go offline. Open it as a local file in a modern browser. Choose a Drive ZIP and paste its separate SHA-256 if available. A mismatch hides extraction and decryption. Choose a version, then download the bytes or open a checked encrypted version with its own .jwk. Clear the form when finished. This reader makes no network requests and never writes to the ledger.
+
+Keep a separate [paid request archive](#check-a-test-receipt-without-network-access) for any related payments. The two ZIP formats have different purposes. The web version can also check a Drive ZIP offline after you open the backup controls. Saving a new copy requires the development server.
 
 ### Save a wallet statement
 
@@ -92,7 +94,7 @@ From a fresh checkout or an unpacked source ZIP with the Gno tools configured, r
 
 | Command | Additional coverage |
 | --- | --- |
-| `python3 -B tools/check_preview.py --browser` | Offline receipts and an actual Drive restart with a fresh Gno chain and wallet. |
+| `python3 -B tools/check_preview.py --browser` | Both standalone readers and an actual Drive restart with a fresh Gno chain and wallet. |
 | `python3 -B tools/check_preview.py --full` | All of the above plus the dashboard, mock Telegram, transfer budget, accessibility and standalone Drive. Requires public read APIs and free local ports 8186, 8188, 8189 and 8190. Starts and closes its own temporary services. |
 
 Use `npm run test:recovery` for the isolated Drive test alone. It uses two disposable servers on spare ports. None of these commands loads a live Telegram bot or requests an actual wallet signature.

@@ -1,0 +1,41 @@
+<main>
+  <div class="badge" data-label="mode">Offline · Drive</div>
+  <h1 data-label="backupOpen">Open Drive backup</h1>
+  <p data-label="restoreHelp"></p>
+  <section>
+    <input type="file" id="source" accept=".zip,application/zip" hidden>
+    <button id="browse" data-label="backupChoose">Choose Drive ZIP</button>
+    <small id="fileName"></small>
+    <div id="checked" class="result" role="status"></div>
+    <div id="contents" hidden>
+      <details id="identity">
+        <summary data-label="details">Details</summary>
+        <dl>
+          <dt>ZIP · SHA-256</dt><dd id="zipHash"></dd>
+          <dt data-label="owner"></dt><dd id="owner"></dd>
+          <dt>Drive ID</dt><dd id="fileId"></dd>
+        </dl>
+      </details>
+      <label for="reference" data-label="reference"></label>
+      <textarea id="reference" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="SHA-256"></textarea>
+      <div id="compared" class="result" role="status"></div>
+      <div id="versions" hidden>
+        <label for="revision" data-label="versions"></label>
+        <select id="revision"></select>
+        <div class="file">
+          <b id="name"></b>
+          <small id="type"></small>
+          <details>
+            <summary data-label="digest"></summary>
+            <code id="hash"></code>
+          </details>
+        </div>
+        <button id="extract" data-label="download"></button>
+        <div id="decryptBox"></div>
+      </div>
+    </div>
+    <div class="bottom"><small>Portleaf · Gno dev</small><button id="clear" data-label="clear">Clear</button></div>
+  </section>
+  <p class="note" data-label="limits"></p>
+  <noscript>Offline checks require JavaScript.</noscript>
+</main>

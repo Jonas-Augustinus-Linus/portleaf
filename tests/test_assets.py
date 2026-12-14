@@ -53,10 +53,16 @@ class PreviewAssets(unittest.TestCase):
         pins = re.findall(r"const checkerDigest='([a-f0-9]{64})'", exporter)
         self.assertEqual(pins, [sha256(checker).hexdigest()])
         self.assertLessEqual(len(checker), 131072)
-        for tag in ['script', 'style']:
-            body, = re.findall(f'<{tag}>(.*?)</{tag}>', checker.decode(), re.S)
-            pin = base64.b64encode(sha256(body.encode()).digest()).decode()
-            self.assertIn(f"{tag}-src 'sha256-{pin}'".encode(), checker)
+
+    def test_self_contained_readers(self):
+        for tool in ['dashboard/Portleaf-offline.html', 'offline/Portleaf-drive.html']:
+            with self.subTest(tool=tool):
+                html = (ROOT / tool).read_text(encoding='utf-8')
+                self.assertIn("connect-src 'none'", html)
+                for tag in ['script', 'style']:
+                    body, = re.findall(f'<{tag}>(.*?)</{tag}>', html, re.S)
+                    pin = base64.b64encode(sha256(body.encode()).digest()).decode()
+                    self.assertIn(f"{tag}-src 'sha256-{pin}'", html)
 
     def test_lazy_backup_code(self):
         for entry in ['/', '/lab']:
