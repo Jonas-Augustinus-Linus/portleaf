@@ -1,0 +1,129 @@
+import http.cookiejar
+import json
+import tempfile
+import threading
+import unittest
+import urllib.request as web
+from urllib.error import HTTPError
+from unittest.mock import patch
+
+from gateway import make_gateway
+
+
+class GatewayTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp=tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.app=make_gateway(0,lab_port=1,storage=tmp.name)
+        cls.base="http://127.0.0.1:"+str(cls.app.server_port)
+        threading.Thread(target=cls.app.serve_forever,daemon=True).start()
+        cls.addClassCleanup(cls.app.alerts.close)
+        cls.addClassCleanup(cls.app.server_close)
+        cls.addClassCleanup(cls.app.shutdown)
+
+    def setUp(self):
+        self.cookies=http.cookiejar.CookieJar()
+        self.client=web.build_opener(web.HTTPCookieProcessor(self.cookies))
+
+    def req(self,path,body=None,origin=None,status=200):
+        req=web.Request(self.base+path,json.dumps(body).encode() if body is not None else None,headers={
+            'Content-Type':'application/json','Origin':origin or self.base,'X-Portleaf':'dashboard'})
+        try:
+            with self.client.open(req,timeout=5) as r:
+                self.assertEqual(status,r.status)
+                self.assertEqual(r.headers['Cache-Control'],'no-store')
+                self.assertIn("frame-ancestors 'none'",r.headers['Content-Security-Policy'])
+                return json.load(r)
+        except HTTPError as err:
+            with err:
+                self.assertEqual(err.code,status)
+                return json.load(err)
+
+    def test_filter(self):
+        for path in ['/config','/../port.py','/api/tx','/api/auth','/bot-token','/public/key','/demo/api/start','/live/unknown']:
+            self.req(path,status=404)
+        self.req('/live/account',{'address':'bad','chain':'main'},status=400)
+        self.req('/live/account',{'address':'bad','chain':'main'},origin='https://other.invalid',status=403)
+        self.req('/live/quote',{'asset':'GNS','amount':'0','chain':'main'},status=400)
+        self.req('/live/pulse?chain=local&blocks=240',status=400)
+        self.req('/live/pulse?chain=main&blocks=123',status=400)
+        self.req('/live/pulse?chain=main&blocks=240&chain=onyx',status=400)
+        self.req('/live/lane?from=1&to=Gno',status=400)
+        self.req('/live/message',{'id':'not-a-message'},status=400)
+        self.req('/live/record',{'hash':'bad','chain':'onyx'},status=400)
+
+    def test_fixed_bridge_snapshot(self):
+        pin={'height':12,'chain':'gnoland-1','solana':None}
+        with patch('gateway.bridge.snapshot',return_value=pin) as read:
+            self.req('/live/solana?chain=onyx',status=400)
+            self.req('/live/solana?mint=GNOT',status=400)
+            self.req('/live/solana',{},status=404)
+            read.assert_not_called()
+            reply=self.req('/live/solana')
+            self.assertEqual((reply['height'],reply['cachedStale']),(12,False))
+            self.assertEqual(self.req('/live/solana'),reply)
+            read.assert_called_once_with()
+
+    def test_internal_proxy(self):
+        with patch('gateway.HTTPConnection') as conn:
+            reply=conn.return_value.getresponse.return_value
+            reply.read.return_value=b'{"chain":"dev"}'
+            reply.getheader.return_value=''
+            reply.status=200
+            self.assertEqual(self.req('/api/state'),{'chain':'dev'})
+            conn.assert_called_once_with('127.0.0.1',1,timeout=160)
+            self.assertEqual(conn.return_value.request.call_args.args[:2],('GET','/api/state'))
+
+    def test_read_snapshots(self):
+        with patch('hub.chain.pulse',return_value={'total':23}) as get:
+            for _ in range(3):
+                self.assertEqual(self.req('/live/pulse?chain=onyx&blocks=240')['total'],23)
+            get.assert_called_once_with('onyx',240,details=True)
+
+    def test_telegram_disabled(self):
+        r=self.req('/live/alerts/status',{})
+        self.assertFalse(r['ready'])
+        self.assertFalse(r['linked'])
+        self.assertEqual([c.name for c in self.cookies],['leafhub'])
+        self.req('/live/alerts/pair',{},status=503)
+        self.req('/live/alerts/options',{},status=503)
+        self.req('/live/alerts/send',{},status=503)
+
+    def test_no_secret_in_error(self):
+        with patch('hub.chain.account',side_effect=RuntimeError('private data')):
+            r=self.req('/live/account',{'chain':'main','address':'unused'},status=503)
+            self.assertNotIn('private data',str(r))
+
+    def test_only_static_assets_are_revalidated(self):
+        with self.client.open(self.base+'/market.js',timeout=4) as res:
+            tag=res.headers['ETag']
+            self.assertTrue(tag)
+            self.assertIn('private',res.headers['Cache-Control'])
+        req=web.Request(self.base+'/market.js',headers={'If-None-Match':tag})
+        with self.assertRaises(HTTPError) as caught:self.client.open(req,timeout=4)
+        with caught.exception as response:
+            self.assertEqual(response.code,304)
+            self.assertEqual(response.read(),b'')
+        with self.client.open(self.base+'/',timeout=4) as res:
+            self.assertEqual(res.headers['Cache-Control'],'no-store')
+            self.assertIsNone(res.headers.get('ETag'))
+
+    def test_translation_preload(self):
+        for query,expected in [('',b'en'),('lang=ko',b'ko'),('lang=fr&lang=es',b'fr'),('lang=%22%3Etag',b'en')]:
+            with self.client.open(self.base+'/?'+query,timeout=4) as res:
+                page=res.read()
+                self.assertIn(b'lang="'+expected+b'"',page)
+                self.assertIn(b'/hub-'+expected+b'.json',page)
+                self.assertIn(b'/r/demo/portleaf/v1:'+expected,page)
+                self.assertNotIn(b'__LANG__',page)
+
+    def test_separate_read_budgets_and_recovery(self):
+        caller=('network','budget-test')
+        with patch('gateway.time.monotonic',return_value=0):
+            self.assertTrue(self.app.allow(caller,120))
+            self.assertFalse(self.app.allow(caller,4))
+            self.assertTrue(self.app.allow(('ledger','budget-test'),1))
+        with patch('gateway.time.monotonic',return_value=2):
+            self.assertFalse(self.app.allow(caller,4))
+            self.assertTrue(self.app.allow(caller,2))

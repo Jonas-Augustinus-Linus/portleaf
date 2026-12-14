@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'sha256-__JS_HASH__'; style-src 'sha256-__CSS_HASH__'">
+<meta name="referrer" content="no-referrer">
+<title>Portleaf · Offline</title>
+<style>__STYLE__</style>
+<header><div><strong><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M2 23 15 3V23Z" fill="#74ebd5"/><path d="M18 8 30 23H18Z" fill="#78b7fe"/><path d="M2 25H30L26 29H6Z" fill="white"/></svg>Portleaf</strong><select id="language" aria-label="Language"><option value="en">English</option><option value="ko">한국어</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option></select></div></header>
+<main>
+<div class="badge" data-t="badge">Offline · Gno dev</div>
+<h1 data-t="title">Check a saved request</h1>
+<p data-t="body"></p>
+<section>
+<label for="proof" data-t="proof">Receipt</label>
+<input type="file" id="proof" accept=".json,application/json">
+<div class="result" id="validation" role="status"></div>
+<div id="details" hidden>
+<dl>
+<dt data-t="amount"></dt><dd id="amount"></dd>
+<dt data-t="owner"></dt><dd id="owner"></dd>
+<dt data-t="digest">Request SHA-256</dt><dd id="hash"></dd>
+</dl>
+<label for="expected" data-t="known"></label>
+<input id="expected" type="text" placeholder="…" spellcheck="false" autocomplete="off" maxlength="2048">
+<div class="result" id="compare" role="status"></div>
+<div id="attachment">
+<label for="doc" data-t="original"></label><input id="doc" type="file">
+<div class="result" id="fileState" role="status"></div>
+</div>
+</div>
+<div class="bottom"><small>Gno · dev</small><button id="reset" data-t="reset">Clear</button></div>
+</section>
+<p class="note" data-t="limit"></p>
+<section id="decryptSection">
+<h2 data-t="recover">Open an encrypted file</h2>
+<p data-t="recoverInfo"></p>
+<label for="sealedLocal" data-t="chooseJwe">Portleaf .jwe</label>
+<input type="file" id="sealedLocal" accept=".jwe">
+<div id="decryptBox"></div>
+</section>
+<noscript>Offline checks require JavaScript.</noscript>
+</main>
+<script>__SCRIPT__</script>
+</html>

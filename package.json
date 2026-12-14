@@ -1,0 +1,18 @@
+{
+  "name": "portleaf-private-preview",
+  "version": "0.2.0",
+  "description": "Private Gno dashboard and test ledgers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/connect.mjs tests/lock.mjs",
+    "test:ui": "node tests/hub.cjs && node tests/documents.cjs && node tests/fingerprint.cjs && node tests/receipts.cjs && node tests/history.cjs && node tests/statement.cjs && node tests/offline.cjs && node tests/bridge.cjs && node tests/private.cjs && node tests/archive-media.cjs",
+    "test:accessibility": "node tests/accessibility.cjs && node tests/geometry.cjs",
+    "test:alerts": "TEST_LOCAL_DEV=1 node tests/telegram.cjs",
+    "test:bandwidth": "THROTTLE=1 node tests/bandwidth.cjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.58.2"
+  }
+}

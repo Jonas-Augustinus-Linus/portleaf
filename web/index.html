@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102741">
+<title>Portleaf</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23102741' rx='7'/%3E%3Cpath fill='%237dede5' d='M5 23 17 3v20zm14-16 9 16h-9zM5 25h23l-4 4H9z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+ <div class="wrap mast">
+  <a href="#workspace" class="brand" dir="ltr">
+    <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path d="M2 25 19 2v23Z" fill="#71ebd9"/><path d="M22 8 34 25H22Z" fill="#7abbff"/><path d="M2 28h32l-5 5H7Z" fill="white"/></svg>Portleaf
+  </a>
+  <nav id="nav"></nav>
+  <div class="actions">
+   <label class="language"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select id="lang" aria-label="Language"><option value="en">EN</option><option value="ko">한국어</option><option value="de">DE</option><option value="es">ES</option><option value="fr">FR</option></select></label>
+   <button id="wallet" disabled>…</button>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="net"><div id="network"></div><button id="info"></button></div>
+ <div id="error" role="alert"></div>
+ <div id="surface" aria-busy="true"><p class="dim">Portleaf · Gno dev</p></div>
+ <footer><span id="footer"></span><code>gno.land/r/demo/portleaf</code></footer>
+</main>
+<dialog id="modal" aria-labelledby="title"><div id="inside"></div></dialog>
+<div id="snack" role="status" hidden></div>
+</body></html>

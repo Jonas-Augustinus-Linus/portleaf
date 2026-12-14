@@ -1,0 +1,67 @@
+# Private installation
+
+Keep the three services on loopback. Only the gateway belongs behind a private authenticated HTTPS origin. The development nodes use disposable keys and sample data. Do not proxy their RPC, native Gnoweb listener or worker ports. Never expose this preview with public forwarding.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `/srv/portleaf/current-dashboard` | Read-only source including `gateway.py`, `hub`, `dashboard` and `web` |
+| `/srv/portleaf/current-lab` | Read-only source including `server.py`, `port.py`, `realm`, `examples` and `web` |
+| `/srv/portleaf/current-native` | Read-only source including `native*.py`, `port.py` and `native` |
+| `__GNO__/bin` and `__GNO__/gno` | Matching `gnokey`, `gnodev` executables and a Gno source tree |
+| `/var/lib/portleaf-hub` | Private SQLite state, managed by the gateway systemd service |
+| `/etc/portleaf/telegram.cred` | Optional encrypted credential that belongs to this host |
+
+1. Choose a server with systemd, Tailscale and Python 3.11 or later. Install the Gno tools and the code above as unprivileged-service-readable, root-owned files. Point each `current-*` link at the corresponding versioned directory.
+2. Render the three `*.service.in` templates in this folder. Replace `__ORIGIN__` with the exact private HTTPS origin including the port, without a trailing slash. Replace `__GNO__` with the root above. Check for pre-existing services and ports first. Install each resulting file without the `.in` suffix in `/etc/systemd/system`. Verify the units and run `systemctl daemon-reload`. The lab service skips startup while a legacy transient development service exists.
+3. Enable and start `portleaf-lab`, `portleaf-native` and `portleaf-hub` in that order. The lab uses 8186. The native worker uses 8191 with Gnoweb at 8192. The hub uses 8188. The latter two worker ports differ from the laptop defaults.
+4. Expose only `http://127.0.0.1:8188` through Tailscale Serve on a dedicated private HTTPS port. Use the exact origin from step 2. Keep Funnel off. The proxy must preserve the host and replace user identity headers. Restrict access in the tailnet. A share link alone does not grant access.
+5. Read `/api/state` and `/native/state/0` through the private origin. Expect `chain=dev` with two different realm names. Check `/r/demo/portleaf/v1:en/functions` and the wallet page. Verify the existing development receipts before and after a gateway update.
+6. To roll back a gateway release, point only `current-dashboard` at the preceding compatible version and restart `portleaf-hub`. Do not restart ledger services during a dashboard update. Rebooting or restarting a ledger discards its chain, demo keys, balances and files. Download test artifacts before any maintenance. A database backup alone cannot recreate the test chain.
+
+## Telegram
+
+A Telegram token is optional. The bot must be dedicated to this app with no webhook and no other long-polling process. Use a private chat. Never paste credentials into a chat, command line, URL, repository, unit file or ticket.
+
+- Install [load-bot](load-bot) as `/usr/local/lib/portleaf/load-bot` owned by root, mode 0700. The setup uses SSH with a known host key and batch authentication. Verify the host independently before use. The service must be the marked Portleaf gateway unit from this folder.
+- Run `python3 -B tools/setup_telegram.py --target root@your-private-host --terminal` on your own interactive terminal. A hidden prompt reads the token. Omitting `--terminal` instead opens a one-use loopback listener and prints a short-lived local link. Do not share that link.
+- The helper checks Telegram `getMe` and `getWebhookInfo`. It sends the token via SSH stdin to `systemd-creds`. It refuses to replace an existing credential. The encrypted credential is unlocked using the server's host key when the service starts. Root on that host can access it. A host migration requires provisioning again.
+- Open **Alerts** and request a one-use link. Start the dedicated bot in a direct Telegram chat. Enter the six-digit code on the same browser. Pairing expires after five minutes and five incorrect code attempts invalidate it. The site never asks for the bot token.
+- Address, price and bridge alerts start disabled. You can follow one Gno address on one network and one price threshold. A new watch starts with the next indexed block. A price crossing requires a prior observation. Polling runs roughly every 100 seconds when the gateway and bot are available. Address notices are best-effort, limited to the newest three of the latest 20 actions per pass.
+- The bridge setting watches both GNOT and BUBBLE mainnet flags. Its first fresh snapshot sets a baseline. Higher Gno blocks can send one summary if a flag changes. Stale or unavailable reads cannot update the baseline. Brief changes between observations may be missed. The private database keeps the latest reference block and pause flags until this setting is disabled or the chat is unlinked. A delivery attempt is recorded before sending to avoid duplicate alerts on uncertain responses.
+- A payment issuer can opt in to a single delivery attempt for each open test invoice. The service checks the session and issuing wallet, pins the ID and reference and retrieves the development proof before sending a minimal receipt. Pending references are private service state. Delivery is best-effort and does not retry after an ambiguous Telegram response. Unfollow from Alerts, disconnect from the site, or use `/stop`. Reopening an invalidated test chain will not restore old invoices.
+- Supported commands are `/help`, `/last`, `/balance`, `/chain`, `/bridge`, `/price` and `/stop`. The bot cannot sign or submit transactions. Telegram receives the chat ID and selected message text. The gateway stores a hashed browser session binding, chat ID, settings, cursors, pending references and update offsets. Never log bot API URLs, secrets, cookies, personal messages or database contents.
+- If a bot is revoked, stop its use, revoke it through BotFather and deliberately rotate the encrypted credential on the host. Disconnect existing sessions first. The installer never replaces a configured bot on its own.
+
+## Local assets
+
+The dashboard loads [noble-hashes](https://github.com/paulmillr/noble-hashes) only for large file checks. The bundled MIT notice is part of `dashboard/sha256.js`. The committed file is sufficient. Its SHA-256 is `cf9c277038e8951e9c5400caa635819d28e00c0f654d080e7f51586d308731cc`.
+
+To reproduce it in a fresh scratch directory, use npm tarball `@noble/hashes@2.5.0` with SHA-512 integrity `SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==`. Verify the tarball, unpack into `package/`, and use esbuild 0.28.2.
+
+```sh
+printf 'export {sha256} from "./package/sha2.js"\n' > entry.js
+esbuild entry.js --format=esm --bundle --platform=browser --target=es2020 --minify --legal-comments=none --outfile=sha256.js
+(printf '/*! @noble/hashes 2.5.0 | esbuild 0.28.2\n'; cat package/LICENSE; printf '\n*/\n'; cat sha256.js) > bundled.js
+sha256sum bundled.js
+```
+
+The rest of the UI uses browser modules and CSS with local fonts. Only test tools use npm dependencies. The application ships no wallet seed or public deployment credentials.
+
+## Standalone test receipt checker
+
+Ship `dashboard/Portleaf-offline.html` as a download from the same version of the gateway. The dashboard uses `dashboard/reference.js` to compute the same request reference as the offline tool and the Gno realm. After changing those files, `dashboard/connect.js`, `web/lock.js`, `web/lock-ui.js`, SHA-256 code or the files in [offline](../offline), rebuild from the project root with esbuild 0.28.2 available on PATH, or set ESBUILD to its executable path.
+
+```sh
+python3 -B tools/build_offline.py
+node tests/offline.cjs
+# With the local launcher running
+node tests/private.cjs
+```
+
+The build also updates the offline checker digest in `dashboard/archive.js`. Deploy both files together. A mismatched checker stops the ZIP export. Browser tests decode the downloaded ZIP with Python's standard library and compare its entries with the checked files. They exercise plain, encrypted, fingerprint-only and empty attachments as well as deliberately changed files.
+
+The standalone recovery panel can open an exported Portleaf .jwe file and its matching .jwk entirely locally. Never host, log, ship, preview or archive users’ .jwk files. Keys are client-side test material. Every key file contains the original name in plain text.
+
+The build includes the MIT notice and embeds both script and style hashes in the content security policy. The browser test opens a local file with its network disabled. This page never confirms a payment or the identity of a payer.

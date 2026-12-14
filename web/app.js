@@ -1,0 +1,629 @@
+const $=id=>document.getElementById(id)
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const cut=(s,n=6)=>s.slice(0,n)+'…'+s.slice(-4)
+const langs=['en','ko','fr','de','es']
+const query=new URLSearchParams(location.search)
+let lang=langs.includes(query.get('lang'))?query.get('lang'):'en'
+let text,state,filter='all',layout='cards',token='PORT',amount='100',pending=false,dialogId=0,refreshId=0
+const t=k=>text[k]
+const amountFmt=n=>n.toLocaleString(lang)
+const size=n=>n<1024?n+' B':(n/1024).toLocaleString(lang,{maximumFractionDigits:1})+' KiB'
+const paths={
+ workspace:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ files:'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2z',
+ swap:'M4 7h16l-4-4M20 17H4l4 4',flip:'M7 4v16l-4-4M17 20V4l4 4',
+ wallet:'M20 8V5H5a2 2 0 000 4h16v11H5a2 2 0 01-2-2V7m18 5h-5v4h5',
+ activity:'M3 12h4l3-8 4 16 3-8h4', info:'M21 12a9 9 0 11-18 0 9 9 0 0118 0M12 11v5M12 8h.01',
+ locked:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+ upload:'M12 16V3M7 8l5-5 5 5M4 15v5h16v-5',download:'M12 3v13M7 11l5 5 5-5M4 17v4h16v-4',
+ grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+ list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+ image:'M3 4h18v16H3zM4 17l5-5 5 5 3-3 4 4M17 9a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0',
+ video:'M3 5h13v14H3zM16 10l5-3v10l-5-3',play:'M8 4l12 8-12 8z',
+ other:'M5 3h10l4 4v14H5zM9 11h6m-6 4h6',
+ note:'M12 4H4v16h16v-8M17 3l4 4-9 9H8v-4z',
+ close:'M6 6l12 12M6 18L18 6',check:'M5 12l4 4 10-10',arrow:'M5 12h14M13 6l6 6-6 6',
+ link:'M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-2 2M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l2-2',
+ back:'M15 6l-6 6 6 6',more:'M9 6l6 6-6 6',refresh:'M20 10a8 8 0 10-1 7M20 4v6h-6',
+ cube:'M12 2l9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5',
+ PORT:'M6 19V5h8a5 5 0 010 10H6M10 19V9h4',TIDE:'M3 8q4-4 9 0t9 0M3 13q4-4 9 0t9 0M3 18q4-4 9 0t9 0'
+}
+const icon=(key,n=18)=>'<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="'+paths[key]+'"/></svg>'
+const button=(id,label,cls='main',symbol='')=>'<button id="'+id+'" class="'+cls+'">'+(symbol?icon(symbol):'')+label+'</button>'
+const square=(id,symbol,title)=>'<button id="'+id+'" class="icon" aria-label="'+t(title)+'" title="'+t(title)+'">'+icon(symbol)+'</button>'
+const coin=asset=>'<div class="asset"><span class="coin '+asset.toLowerCase()+'">'+icon(asset)+'</span>'+asset+'</div>'
+const pair=(k,value)=>'<div class="row"><span class="dim">'+k+'</span><strong>'+value+'</strong></div>'
+const busy=label=>'<div class="spinner"></div><p class="dim">'+label+'</p>'
+let embedded=null
+const route=()=>embedded?embedded.kind:['files','swap','activity'].includes(location.hash.slice(1))?location.hash.slice(1):'workspace'
+const type=m=>['video','image'].includes(m.split('/')[0])?m.split('/')[0]:'other'
+const receiptSummary=evt=>evt.kind==='swap'?amountFmt(evt.amount)+' '+evt.asset+' → '+amountFmt(evt.out)+' '+(evt.asset==='PORT'?'TIDE':'PORT'):esc(evt.name)
+const disabled=x=>x?' disabled':''
+const modal=$('modal')
+let timer
+function notify(s){
+  $('snack').hidden=false
+  $('snack').textContent=s
+  clearTimeout(timer)
+  timer=setTimeout(()=>$('snack').hidden=true,3500)
+}
+function dialog(title,body,lock=false){
+  dialogId++
+  $('inside').innerHTML='<div class="title"><h2 id="title">'+esc(title)+'</h2>'+(lock?'':square('close','close','close'))+'</div>'+body
+  if(!lock)$('close').onclick=()=>modal.close()
+  if(!modal.open)modal.showModal()
+  modal.scrollTop=0
+  return dialogId
+}
+modal.oncancel=e=>{if(pending)e.preventDefault()}
+modal.onclose=()=>{
+  if(modal.open)return
+  dialogId++
+  $('inside').replaceChildren()
+}
+async function request(path,data){
+  const reply=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Portleaf':'dev'},body:JSON.stringify(data)}:{cache:'no-store'})
+  if(path.startsWith('content/') && reply.ok)return reply.arrayBuffer()
+  const result=await reply.json()
+  if(!reply.ok)throw Error(result.error)
+  return result
+}
+async function refresh(){
+  if(pending)return
+  const id=++refreshId
+  try{
+    const now=await request('state')
+    if(id!==refreshId)return
+    state=now
+    $('error').textContent=''
+    render()
+  }catch{
+    $('error').textContent=t('disconnected')+' '
+    const retry=document.createElement('button')
+    retry.textContent=t('refresh')
+    retry.onclick=refresh
+    $('error').append(retry)
+  }
+}
+async function send(action,body,success){
+  if(pending)return
+  ++refreshId
+  pending=true
+  dialog(t(action==='files'?'upload':action==='start'?'wallet':'swap'),busy(t(action==='files'?'saving':'working')),true)
+  let result
+  try{
+    result=await request(action,body)
+    state=result.state||result
+    if(action==='files')pageNumber=0
+  }catch(e){
+    const k=({amount:'amount',quote:'stale',conflict:'stale',balance:'balanceError',wallet:'reset',format:'fileError',name:'fileError',size:'fileError',digest:'invalid'})[e.message]||'submitError'
+    dialog('Portleaf','<p class="warning">'+t(k)+'</p>'+button('retry',t('refresh'),'secondary'))
+    $('retry').onclick=()=>{modal.close();refresh()}
+    return
+  }finally{pending=false}
+  $('error').textContent=''
+  render()
+  success(result)
+}
+function wallet(next){
+  if(state.address && next)return next()
+  if(state.address){
+    dialog(t('myWallet'),'<small>'+t('address')+'</small><pre>'+state.address+'</pre><div class="rates">'+
+      ['port','tide'].map(code=>pair(code.toUpperCase(),amountFmt(state.swap[code]))).join('')+'</div><p class="hint">'+t('accountNote')+'</p>')
+    return
+  }
+  dialog(t('wallet'),'<p>'+t('funds')+'</p><p class="warning">'+t('accountNote')+'</p>'+button('open',t('open'),'main wide','wallet'))
+  $('open').onclick=()=>send('start',{},()=>{if(next)next();else modal.close()})
+}
+function render(){
+  if(!state)return
+  if(embedded){
+    if(!embedded.target.isConnected)return
+    const root=embedded.target
+    const practice=embedded.kind==='swap'
+    root.innerHTML='<div class="lab-banner"><div><b>'+t('devchain')+' · #'+state.height+'</b><small>'+t('demo')+'</small></div><div class="lab-actions">'+square('labRefresh','refresh','refresh')+button('labWallet',state.address?cut(state.address):t('wallet'),'secondary','wallet')+'</div></div>'+
+      (practice?'<div class="module-split"><section class="exchange" id="exchange"></section><section class="panel" id="feed"></section></div>':
+      '<section id="library" class="drive-library"></section><section id="feed" class="panel drive-log"></section>')
+    $('labRefresh').onclick=refresh
+    $('labWallet').onclick=()=>wallet()
+    if(practice)swap()
+    else library()
+    feed()
+    return
+  }
+  const view=route()
+  $('lang').value=lang
+  $('lang').setAttribute('aria-label',t('lang'))
+  document.documentElement.lang=lang
+  document.title='Portleaf · '+t(view)
+  $('nav').innerHTML=['workspace','files','swap','activity'].map(k=>'<a href="#'+k+'" '+(view===k?'class="active" aria-current="page"':'')+'>'+icon(k,17)+t(k)+'</a>').join('')
+  const btn=$('wallet')
+  btn.innerHTML=state.address?'<span class="wallet-dot"></span>'+cut(state.address):icon('wallet')+t('wallet')
+  btn.toggleAttribute('data-ready',!!state.address)
+  btn.disabled=false
+  btn.onclick=()=>wallet()
+  $('network').innerHTML='<span class="live"></span><strong>'+t('devchain')+'</strong><span class="sep"></span><span>'+t('block')+' #'+state.height+'</span>'+square('refresh','refresh','refresh')
+  $('refresh').onclick=refresh
+  $('info').innerHTML=icon('info',16)+t('demo')
+  $('info').onclick=()=>dialog(t('help'),'<p>'+t('accountNote')+'</p><p>'+t('demoAssets')+'</p><p>'+t('public')+'</p><code>'+state.realm+'</code>')
+  $('footer').textContent=t('demo')
+  const main=$('surface')
+  main.className=view==='workspace'?'':'single '+view
+  main.innerHTML=(view==='workspace'||view==='files'?'<div class="left"><section id="library"></section>'+(view==='workspace'?'<section class="feed" id="feed"></section>':'')+'</div>':view==='activity'?'<section id="feed"></section>':'')+
+    (view==='workspace'||view==='swap'?'<section class="exchange" id="exchange"></section>':'')
+  if($('library'))library()
+  if($('feed'))feed()
+  if($('exchange'))swap()
+  main.setAttribute('aria-busy','false')
+}
+const pool=new Map()
+async function read(meta){
+  const key=meta.id+'/'+meta.revision
+  const cacheKey=meta.digest+'/'+meta.mime
+  if(!pool.has(cacheKey)){
+    const task=(async()=>{
+      const bytes=await request('content/'+key)
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
+      if(bytes.byteLength!==meta.size || digest!==meta.digest)throw Error()
+      const blob=new Blob([bytes],{type:meta.mime})
+      return {blob,url:URL.createObjectURL(blob)}
+    })()
+    if(pool.size>=40){
+      const oldest=pool.keys().next().value
+      pool.get(oldest).then(result=>URL.revokeObjectURL(result.url),()=>{})
+      pool.delete(oldest)
+    }
+    pool.set(cacheKey,task)
+    task.catch(()=>pool.delete(cacheKey))
+  }
+  return pool.get(cacheKey)
+}
+async function preview(box,file,detail=false){
+  const media=type(file.mime)
+  const {url,blob}=await read(file)
+  if(!box.isConnected)return
+  box.replaceChildren()
+  if(media==='other'){
+    if(detail && file.mime==='text/plain'){
+      const pre=document.createElement('pre')
+      pre.textContent=await blob.text()
+      box.append(pre)
+    }else box.innerHTML=icon('other',40)
+  }else{
+    const item=document.createElement(media==='image'?'img':'video')
+    if(media==='video'){
+      item.playsInline=true
+      item.muted=true
+      item.loop=true
+      item.controls=detail
+      item.preload='metadata'
+    }else item.alt=file.name
+    item.src=url
+    box.append(item)
+    if(media==='video'&&!detail)box.insertAdjacentHTML('beforeend','<span class="play">'+icon('play',21)+'</span>')
+  }
+  if(!detail && file.revision>1)box.insertAdjacentHTML('beforeend','<span class="stamp">v'+file.revision+'</span>')
+  return url
+}
+let pageNumber=0,libraryId=0
+async function library(){
+  const job=++libraryId
+  $('library').innerHTML='<div class="title"><h1>'+t('library')+'</h1><div class="tools">'+square('note','note','newNote')+button('upload',t('upload'),'main','upload')+'</div></div>'+
+    '<div class="tabs">'+['all','mine','image','video','other'].map(k=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+t(k)+'</button>').join('')+
+    '<div class="layout"><button id="grid" aria-label="'+t('grid')+'" aria-pressed="'+(layout==='cards')+'">'+icon('grid',17)+'</button><button id="list" aria-label="'+t('list')+'" aria-pressed="'+(layout==='rows')+'">'+icon('list',17)+'</button></div></div><div id="items" class="'+layout+'"></div><div class="footnote" id="pages">'+icon('cube',16)+t('chainNote')+'</div>'
+  $('grid').onclick=()=>{layout='cards';library()}
+  $('list').onclick=()=>{layout='rows';library()}
+  $('note').onclick=()=>wallet(()=>upload(null,true))
+  $('upload').onclick=()=>wallet(()=>upload())
+  document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{
+    const apply=()=>{pageNumber=0;filter=b.dataset.filter;library()}
+    if(b.dataset.filter==='mine'&&!state.address)wallet(()=>{modal.close();apply()})
+    else apply()
+  })
+  let items=state.files.filter(f=>filter==='all'||type(f.mime)===filter)
+  if(filter==='mine'){
+    $('pages').textContent=''
+    $('items').textContent=t('loading')
+    if(!state.address){filter='all';return library()}
+    try{
+      const response=await request('mine/'+pageNumber)
+      if(job!==libraryId||!$('items'))return
+      items=response.files
+      $('pages').innerHTML=(pageNumber?square('prevPage','back','prev'):'')+t('mine')+' · '+(pageNumber+1)+(response.more?square('nextPage','more','next'):'')
+      if(pageNumber)$('prevPage').onclick=()=>{pageNumber--;library()}
+      if(response.more)$('nextPage').onclick=()=>{pageNumber++;library()}
+    }catch{
+      if(job===libraryId&&$('items'))$('items').textContent=t('disconnected')
+      return
+    }
+  }
+  const slim=document.documentElement.dataset.saver==='on'||(!document.documentElement.dataset.saver&&(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType)))
+  const fileIcon=f=>f.mime==='application/octet-stream'&&sealedName(f.name)?'locked':type(f.mime)
+  const fileLabel=f=>fileIcon(f)==='locked'?t('encrypted')+' · '+esc(f.name.slice(9,17)):esc(f.name)
+  $('items').innerHTML=items.length?items.map(f=>'<button class="file" data-file="'+f.id+'"><div class="preview">'+icon(fileIcon(f),30)+'</div><div class="file-body"><div class="file-label">'+icon(fileIcon(f),16)+'<span>'+fileLabel(f)+'</span></div><div class="cardline"><span>'+size(f.size)+'</span><span>'+cut(f.owner,5)+'</span></div></div></button>').join(''):'<p class="empty">'+t('noFiles')+'</p>'
+  document.querySelectorAll('[data-file]').forEach((b,i)=>{
+    b.onclick=()=>details(items[i])
+    if(!slim && type(items[i].mime)!=='other'){
+      const load=()=>preview(b.querySelector('.preview'),items[i]).catch(()=>{b.querySelector('.preview').textContent=t('invalid')})
+      if('IntersectionObserver' in window){
+        const observer=new IntersectionObserver(entries=>{
+          if(entries[0].isIntersecting){observer.disconnect();load()}
+        },{rootMargin:'80px'})
+        observer.observe(b)
+      }else load()
+    }
+  })
+}
+function completed(result){
+  const evt=result.state.activity[0]
+  receipt(evt,true)
+}
+function receipt(evt,fresh){
+  const isSwap=evt.kind==='swap'
+  const primary=isSwap?button('saveReceipt',t('saveReceipt'),'main','files'):button('openFile',t('openFile'),'main','more')
+  dialog(fresh?t(isSwap?'swapped':'saved'):t('receipt'),'<p class="success">'+icon('check')+receiptSummary(evt)+'</p>'+
+    '<details><summary>'+t('txs')+' · '+evt.receipts.length+'</summary>'+evt.receipts.map(r=>'<div class="receipt"><b>'+r.action+'</b> '+t('block')+' #'+r.height+'<code>'+esc(r.hash)+'</code></div>').join('')+'</details>'+
+    '<div class="group">'+button('done',t('done'),'secondary')+primary+'</div>')
+  $('done').onclick=()=>modal.close()
+  if(isSwap)$('saveReceipt').onclick=()=>{
+    const note=JSON.stringify({format:'portleaf.swap.v1',chain:state.chain,realm:state.realm,id:evt.id,owner:state.address,asset:evt.asset,amount:evt.amount,out:evt.out},null,2)
+    upload(null,false,new File([note],'Swap-'+evt.receipts[0].height+'.txt',{type:'text/plain'}))
+  }
+  else $('openFile').onclick=()=>byId(evt.id,evt.revision)
+}
+function feed(){
+  const log=state.activity.slice(0,route()==='workspace'?3:20)
+  const view=route()==='workspace'
+  $('feed').innerHTML='<div class="title"><h2>'+t('latest')+'</h2>'+(view&&state.activity.length>3?'<a href="#activity">'+t('showMore')+icon('arrow')+'</a>':'')+'</div>'+
+    (log.length?'<div class="feed-body">'+log.map((e,i)=>'<button class="activity" data-event="'+i+'"><div>'+icon(e.kind==='swap'?'swap':'upload')+'</div><div class="grow"><span class="truncate">'+receiptSummary(e)+'</span><small>'+t('block')+' #'+e.receipts.at(-1).height+' · '+new Date(e.time*1000).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'})+'</small></div><span class="right">'+icon('more')+'</span></button>').join('')+'</div><p class="footnote">'+t('historyNote')+'</p>':'<div class="empty">'+t('empty')+'</div>')
+  document.querySelectorAll('[data-event]').forEach(b=>b.onclick=()=>receipt(log[+b.dataset.event]))
+}
+function swap(){
+  const s=state.swap
+  const other=token==='PORT'?'TIDE':'PORT'
+  const poolIn=token==='PORT'?s.poolPort:s.poolTide
+  const poolOut=token==='PORT'?s.poolTide:s.poolPort
+  const balance=k=>state.address?t('balance')+' '+amountFmt(s[k.toLowerCase()]):''
+  $('exchange').innerHTML='<div class="title"><h2>'+t('quick')+'</h2><span class="mark">'+icon('swap',21)+'</span></div>'+
+    '<div class="currency"><div class="row"><label for="amount" class="label">'+t('pay')+'</label><small>'+balance(token)+(state.address?' <button id="max">'+t('max')+'</button>':'')+'</small></div>'+
+    '<div class="row"><input id="amount" inputmode="numeric" autocomplete="off" maxlength="7" value="'+esc(amount)+'" placeholder="0">'+coin(token)+'</div></div>'+
+    square('flip','flip','flip')+
+    '<div class="currency"><div class="row"><label for="due" class="label">'+t('receive')+'</label><small>'+balance(other)+'</small></div><div class="row"><output id="due" for="amount"></output>'+coin(other)+'</div></div>'+
+    '<div id="rates" class="rates"></div>'+button('review','','main wide')+'<p class="disclaimer">'+t('demoAssets')+'</p>'
+  $('flip').onclick=()=>{token=other;swap()}
+  if($('max'))$('max').onclick=()=>{$('amount').value=String(s[token.toLowerCase()]);calc()}
+  function calc(){
+    amount=$('amount').value.trim()
+    const input=/^[0-9]{1,7}$/.test(amount)&&Number(amount)<=1000000?Number(amount):0
+    const net=BigInt(input)*997n
+    const output=Number(BigInt(poolOut)*net/(BigInt(poolIn)*1000n+net))
+    const min=output?Math.ceil(output*995/1000):0
+    const valid=output>0
+    const enough=!state.address||s[token.toLowerCase()]>=input
+    const show=(n,k)=>n?amountFmt(n)+' '+k:'—'
+    const costs=pair(t('minimum'),show(min,other))+pair(t('poolFee'),amountFmt(s.feeBps/100)+'%')
+    $('due').value=output?amountFmt(output):'—'
+    $('rates').innerHTML=pair(t('price'),valid?'1 '+token+' ≈ '+(output/input).toLocaleString(lang,{maximumSignificantDigits:5})+' '+other:'—')+costs
+    $('review').disabled=!valid||!enough
+    $('review').textContent=t(!input?'amount':!output?'tooSmall':!enough?'balanceError':state.address?'swapButton':'wallet')
+    $('review').onclick=()=>wallet(()=>{
+      if(!valid||state.swap[token.toLowerCase()]<input)return modal.close()
+      dialog(t('swapButton'),'<div class="rates">'+pair(t('pay'),show(input,token))+pair(t('receive'),show(output,other))+costs+pair(t('allowance'),'≤ '+amountFmt(.5)+'%')+'</div>'+
+        '<p class="warning">'+t('demoAssets')+'</p>'+button('confirmSwap',t('confirmSwap'),'main wide','swap'))
+      $('confirmSwap').onclick=()=>send('swap',{asset:token,amount:input,minimum:min},completed)
+    })
+  }
+  $('amount').oninput=calc
+  calc()
+}
+async function byId(id,rev=0){
+  const stamp=dialog(t('files'),busy(t('load')))
+  try{
+    const latest=await request('manifest/'+id+'/0')
+    if(!latest)throw Error()
+    const meta=!rev||rev===latest.revision?latest:await request('manifest/'+id+'/'+rev)
+    if(!meta)throw Error()
+    if(stamp===dialogId)details(meta,latest)
+  }catch{
+    if(stamp===dialogId)dialog(t('files'),'<p class="warning">'+t('invalid')+'</p>')
+  }
+}
+async function details(meta,latest=meta){
+  const update=latest.owner===state.address && meta.revision===latest.revision
+  const options=Array.from({length:latest.revision},(_,i)=>{
+    const v=latest.revision-i
+    return '<option value="'+v+'"'+(meta.revision===v?' selected':'')+'>v'+v+(!i?' · '+t('latestVersion'):'')+'</option>'
+  }).join('')
+  const stamp=dialog(meta.name,'<div id="visual" class="visual">'+busy(t('load'))+'</div>'+
+    '<div class="version"><select id="revision" aria-label="'+t('versions')+'">'+options+'</select><span class="dim">'+size(meta.size)+' · '+esc(meta.mime)+'</span></div>'+
+    '<div id="verified" role="status"></div><details><summary>'+t('details')+'</summary>'+
+    '<div class="receipt">'+t('owner')+'<code>'+esc(meta.owner)+'</code></div><div class="receipt">ID<code>'+meta.id+'</code></div>'+
+    '<div class="receipt">SHA-256<code>'+meta.digest+'</code></div></details>'+
+    '<div class="group">'+button('copy',t('copy'),'secondary','link')+'<a hidden id="download" class="secondary">'+icon('download')+t('download')+'</a>'+(update?button('update',t('update'),'main','upload'):'')+'</div>')
+  $('revision').onchange=e=>byId(meta.id,+e.target.value)
+  if(update)$('update').onclick=()=>upload(latest)
+  $('copy').onclick=async e=>{
+    const url=new URL('/',location.origin)
+    if(!embedded&&location.pathname==='/lab')url.pathname='/lab'
+    url.search=new URLSearchParams({lang,file:meta.id,v:meta.revision})
+    if(embedded)url.hash='drive'
+    try{
+      const btn=e.currentTarget
+      await navigator.clipboard.writeText(url.href)
+      btn.textContent=t('copied')
+    }catch{window.prompt(t('copy'),url.href)}
+  }
+  try{
+    const url=await preview($('visual'),meta,true)
+    if(stamp!==dialogId||!url)return
+    $('verified').innerHTML='<p class="success">'+icon('check')+t('readback')+'</p>'
+    if(meta.mime==='text/plain')checkReceipt($('visual').textContent,meta,stamp)
+    const link=$('download')
+    link.href=url
+    link.download=meta.name
+    link.hidden=false
+    if(meta.mime==='application/octet-stream'&&sealedName(meta.name)){
+      const box=$('visual')
+      box.innerHTML='<div class="lockMark">'+icon('locked',30)+'<b>'+t('encrypted')+'</b></div>'
+      const extra=document.createElement('div')
+      extra.id='decryptBox'
+      $('verified').after(extra)
+      try{
+        const {unlockPanel}=await import('./lock-ui.js')
+        const {blob}=await read(meta)
+        if(stamp!==dialogId||!extra.isConnected)return
+        unlockPanel(extra,blob,lang)
+      }catch{if(extra.isConnected)extra.textContent=t('lockMissing')}
+    }
+    if(embedded?.invoice){
+      const invoice=embedded.invoice
+      link.parentElement.insertAdjacentHTML('afterend','<div class="group">'+button('attachRequest',t('attachRequest'),'secondary wide','wallet')+'</div>')
+      $('attachRequest').onclick=async()=>{
+        const {blob}=await read(meta)
+        if(stamp!==dialogId||!modal.open||!embedded?.target.isConnected)return
+        const file=new File([blob],meta.name,{type:meta.mime})
+        modal.close()
+        invoice({file,digest:meta.digest,revision:meta.revision})
+      }
+    }
+  }catch{
+    if(stamp===dialogId)$('visual').textContent=t('invalid')
+  }
+}
+const sealedName=name=>/^Portleaf-[A-Za-z0-9_-]{22}\.jwe$/.test(name)
+async function postFile(file,old,valid,encrypted=false){
+  const {isRecoveryKey,isSealed}=await import('./lock.js')
+  if(!valid())return
+  const bytes=new Uint8Array(await file.arrayBuffer())
+  if(!valid())return
+  if(bytes.length!==file.size||isRecoveryKey(file.name,bytes))throw Error('key')
+  if(old&&isSealed(old.name)&&!encrypted)throw Error()
+  if(encrypted&&!isSealed(file.name))throw Error()
+  const mime=file.type||'application/octet-stream'
+  let raw=''
+  for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
+  return send('files',{name:file.name,mime,data:btoa(raw),id:old?.id||'',expected:old?.revision||0},result=>{
+    if(filter!=='mine'&&filter!=='all'&&filter!==type(mime)){filter='all';if($('library'))library()}
+    completed(result)
+  })
+}
+async function protect(file,old){
+  const stamp=dialog(t('lock'),'<div id="protect">'+busy(t('load'))+'</div>')
+  const box=$('protect')
+  const valid=()=>stamp===dialogId&&modal.open&&box.isConnected
+  try{
+    const {preparePanel}=await import('./lock-ui.js')
+    if(valid())await preparePanel(box,file,lang,encrypted=>postFile(encrypted,old,valid,true))
+    if(valid())$('saveRecovery')?.focus()
+  }catch{if(valid())box.textContent=t('lockMissing')}
+}
+const supported=['image/webp','image/png','image/jpeg','image/gif','video/mp4','video/webm','text/plain','application/pdf','application/octet-stream']
+function upload(old=null,note=false,provided=null){
+  const stamp=dialog(t(old?'update':note?'newNote':'uploadFile'),
+    (old?'<p>'+esc(old.name)+' · v'+old.revision+' → v'+(old.revision+1)+'</p><p class="hint">'+t('keep')+'</p>':'')+
+    (note?'<div class="note"><label>'+t('noteName')+'<input id="filename" value="'+t('note')+'.txt" maxlength="110"></label><label>'+t('note')+'<textarea rows="5" id="writing" placeholder="'+t('notePlaceholder')+'"></textarea></label></div>':
+       provided?'':'<input id="picker" type="file" hidden accept="'+supported.join(',')+',image/avif,video/quicktime"><button class="drop" id="drop">'+icon('upload',24)+'<b>'+t('choose')+'</b><small>'+t('drop')+'</small><small>'+t('size')+'</small></button>')+
+    '<div id="reviewFile" aria-live="polite"></div><p class="warning">'+t('public')+'</p>'+
+    '<div class="group">'+button('cancel',t('cancel'),'secondary')+button('save',t('plainSave'),'main','upload')+'</div>')
+  $('cancel').onclick=()=>modal.close()
+  $('save').disabled=true
+  const summary=$('reviewFile')
+  let gen=0
+  let transient=''
+  function release(){
+    if(transient)URL.revokeObjectURL(transient)
+    transient=''
+  }
+  modal.addEventListener('close',release,{once:true})
+  function review(file,original){
+    if(stamp!==dialogId)return
+    const n=++gen
+    release()
+    $('save').disabled=true
+    if(!file||note&&!file.size){summary.replaceChildren();return}
+    const name=file.name
+    if(/\.jwk(?:\.json)?$/i.test(name)){summary.innerHTML='<p class="warning">'+t('lockKey')+'</p>';return}
+    const mime=file.type||'application/octet-stream'
+    const ext=type(mime)
+    const headline='<p><b>'+esc(name)+'</b> · '+(original?size(original.size)+' → ':'')+size(file.size)+'</p>'
+    if(file.size>state.limit||!supported.includes(mime)){
+      const convertible=!original&&/^(image\/(jpeg|png|webp|gif|avif)|video\/(mp4|webm|quicktime))$/.test(mime)
+      summary.innerHTML=headline+(convertible?'<p class="hint">'+t('size')+'</p>'+button('fit',t(ext==='image'?'bigPhoto':'shortVideo'),'soft'): '<p class="warning">'+t('fileError')+'</p>')
+      if(convertible)$('fit').onclick=async()=>{
+        summary.innerHTML=busy(t('mediaWorking'))
+        try{
+          const {fit}=await import('./fit.js')
+          const small=await fit(file)
+          if(n===gen)review(small,file)
+        }catch{if(n===gen)summary.innerHTML=headline+'<p class="warning">'+t('fileError')+'</p>'}
+      }
+      return
+    }
+    if(!file.size||!name.trim()||new TextEncoder().encode(name).length>128||/[/\\"\p{C}]/u.test(name)||name==='.'||name==='..'){
+      summary.innerHTML='<p class="warning">'+t('fileError')+'</p>'
+      return
+    }
+    const chunks=Math.ceil(file.size/12288)
+    const estimate=(file.size/10000).toLocaleString(lang,{minimumFractionDigits:4,maximumFractionDigits:4})+' GNOT'
+    summary.innerHTML=(note?'<small>'+size(file.size)+'</small>':headline)+
+      (original?'<p class="success">'+t(ext==='image'?'converted':'clip')+'</p>':'')+
+      (ext==='image'||ext==='video'?'<div class="visual" id="sample"></div>':'')+
+      '<div class="rates">'+pair(t('txs'),(chunks+2)+' · '+chunks+' '+t('chunks'))+pair(t('deposit'),estimate)+'</div><p class="hint">'+t('estimate')+'</p>'
+    if(ext==='image'||ext==='video'){
+      transient=URL.createObjectURL(file)
+      const media=document.createElement(ext==='image'?'img':'video')
+      media.src=transient
+      if(ext==='video'){media.controls=true;media.playsInline=true}
+      else media.alt=name
+      $('sample').append(media)
+    }
+    const previousLocked=old&&sealedName(old.name)
+    const canLock=file.size<=191*1024
+    if(canLock){
+      summary.insertAdjacentHTML('beforeend','<div class="lockChoice">'+button('encryptDoc',t('lock'),'secondary wide')+
+        '<p class="hint">'+t(previousLocked?'lockUpdate':'lockHint')+'</p></div>')
+      $('encryptDoc').onclick=()=>{
+        if(n!==gen||stamp!==dialogId)return
+        ++gen
+        release()
+        protect(file,old)
+      }
+    }else summary.insertAdjacentHTML('beforeend','<p class="hint">'+t(previousLocked?'lockUpdate':'lockLimit')+'</p>')
+    $('save').hidden=Boolean(previousLocked)
+    $('save').disabled=Boolean(previousLocked)
+    $('save').onclick=async()=>{
+      $('save').disabled=true
+      try{
+        release()
+        await postFile(file,old,()=>n===gen&&stamp===dialogId&&modal.open)
+      }catch(e){if(stamp===dialogId&&n===gen)summary.innerHTML='<p class="warning">'+t(e.message==='key'?'lockKey':'fileError')+'</p>'}
+    }
+  }
+  if(note){
+    $('writing').oninput=$('filename').oninput=()=>review(new File([$('writing').value],$('filename').value,{type:'text/plain'}))
+    $('writing').focus()
+  }else if(provided)review(provided)
+  else{
+    $('drop').onclick=()=>$('picker').click()
+    $('drop').ondragover=e=>e.preventDefault()
+    $('drop').ondrop=e=>{e.preventDefault();review(e.dataTransfer.files[0])}
+    $('picker').onchange=e=>review(e.target.files[0])
+  }
+}
+async function changeLanguage(value){
+  const response=await fetch('/'+value+'.json')
+  if(!response.ok)throw Error()
+  text=await response.json()
+  lang=value
+  render()
+}
+if(!document.documentElement.dataset.site){
+$('lang').onchange=async e=>{
+  const value=e.target.value
+  if(!langs.includes(value))return
+  try{
+    $('lang').disabled=true
+    await changeLanguage(value)
+    const url=new URL(location.href)
+    url.searchParams.set('lang',lang)
+    history.replaceState(null,'',url)
+  }catch{notify(t('disconnected'))}
+  finally{$('lang').disabled=false}
+}
+window.onhashchange=()=>{if(!pending&&modal.open)modal.close();render()}
+async function boot(){
+  try{
+    await changeLanguage(lang)
+    await refresh()
+    const id=query.get('file')
+    const v=query.get('v')||'0'
+    if(state&&/^[a-f0-9]{32}$/.test(id)&&/^[0-9]{1,9}$/.test(v))await byId(id,+v)
+  }catch{$('error').textContent='Portleaf · Unable to load. Reload to retry.'}
+}
+boot()
+}
+
+export async function mountDrive(target,kind,language,provided,showLink,invoice){
+  const ref={target,kind,invoice}
+  embedded=ref
+  pageNumber=0
+  filter='all'
+  const response=await fetch('/'+language+'.json')
+  if(embedded!==ref||!target.isConnected)return
+  const languageText=await response.json()
+  if(embedded!==ref||!target.isConnected)return
+  lang=language
+  text=languageText
+  state=null
+  await refresh()
+  if(!state||embedded!==ref||!target.isConnected)return
+  if(provided){
+    wallet(()=>upload(null,false,provided))
+  }else if(showLink){
+    const search=new URLSearchParams(location.search)
+    const id=search.get('file')
+    const v=search.get('v')||'0'
+    if(/^[a-f0-9]{32}$/.test(id)&&/^[0-9]{1,9}$/.test(v))byId(id,+v)
+  }
+}
+
+// Check the exact receipt fields and publisher against an independent realm lookup.
+async function checkReceipt(raw,meta,stamp){
+  let note
+  try{note=JSON.parse(raw)}catch{return}
+  if(['portleaf.gno.v1','portleaf.gno.v2','portleaf.gno.v3'].includes(note?.format)&&embedded){
+    return verifyPublic(note,raw,stamp)
+  }
+  if(note?.format!=='portleaf.swap.v1')return
+  const badge=document.createElement('p')
+  badge.id='audit'
+  badge.className='hint'
+  badge.textContent=t('load')
+  $('verified').append(badge)
+  try{
+    let ok=false
+    if(Number.isSafeInteger(note.id)&&note.id>0&&note.id<1e12&&note.owner===meta.owner){
+      const ref=await request('record/'+note.id)
+      if(stamp!==dialogId)return
+      if(ref){
+        const expected={format:'portleaf.swap.v1',chain:state.chain,realm:state.realm,id:ref.id,owner:ref.owner,asset:ref.asset,amount:ref.amount,out:ref.out}
+        ok=JSON.stringify(expected,null,2)===raw
+      }
+    }
+    badge.dataset.result=ok?'match':'mismatch'
+    badge.className=ok?'success':'warning'
+    badge.textContent=ok?t('match')+' · #'+note.id:t('mismatch')
+  }catch{badge.className='warning';badge.textContent=t('unverified')}
+}
+
+async function verifyPublic(note,raw,stamp){
+  // Only the explicit verification button shares the public transaction ID with the gateway.
+  const block=document.createElement('p')
+  block.id='publicAudit'
+  $('verified').append(block)
+  const chain=note.chain==='gnoland-1'?'main':note.chain==='onyx-1'?'onyx':null
+  if(!chain||typeof note.hash!=='string'||!/^[a-zA-Z0-9+/]{43}=$/.test(note.hash)){
+    block.className='warning'
+    block.textContent=t('publicMismatch')
+    return
+  }
+  block.innerHTML=button('verifyPublic',t('publicCheck'),'secondary','check')
+  $('verifyPublic').onclick=async()=>{
+    block.textContent=t('load')
+    try{
+      const response=await fetch('/live/record',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-Portleaf':'dashboard'},body:JSON.stringify({chain,hash:note.hash})})
+      if(!response.ok)throw Error()
+      const ref=await response.json()
+      if(stamp!==dialogId)return
+      const {receiptVersion}=await import('/connect.js')
+      if(stamp!==dialogId)return
+      const same=JSON.stringify(receiptVersion(ref,note.format),null,2)===raw
+      block.dataset.result=same?'match':'mismatch'
+      block.className=same?'success':'warning'
+      block.textContent=t(same?'publicMatch':'publicMismatch')
+    }catch{
+      block.className='warning'
+      block.textContent=t('unverified')
+    }
+  }
+}

@@ -1,0 +1,113 @@
+# Portleaf
+
+A private Gno dashboard for finding transactions, checking receipts and attaching a specific document revision to a payment request. The dashboard starts in English. The other languages are Korean, French, German and Spanish.
+
+## Try it locally
+
+Use Python 3.11+, the [Gno v1.8.1 source tree](https://github.com/gnolang/gno/tree/v1.8.1) and compatible `gno`, `gnokey` and `gnodev` binaries on PATH. The tested gnodev build is [296f29ac3a70](https://github.com/gnolang/gno/tree/296f29ac3a70/contribs/gnodev). The application uses the Python standard library. Node is used for development tests.
+
+```sh
+export GNOROOT=/absolute/path/to/gno
+python3 -B tools/local_dev.py --smoke
+python3 -B tools/local_dev.py
+```
+
+Open [the dashboard](http://127.0.0.1:8188/). The local launcher uses loopback ports 8186, 8188, 8189 and 8190. The smoke check uses spare ports. Both create new disposable development chains and temporary wallets. They never load the Telegram credential. Stopping the launcher resets both ledgers. Internet connectivity is needed for public data.
+
+1. Open [Payment requests](http://127.0.0.1:8188/?lang=en#native). Start the two disposable wallets. With A, add a note, enter 1.200345 and review a request. Copy the link and check the amount and attachment.
+2. Switch to B. Verify the attachment and pay with test GNOT. Download the JSON receipt. Open the Gnoweb page to read the state rendered by the Gno realm without JavaScript.
+3. In [Wallet](http://127.0.0.1:8188/#wallet), choose **Find receipt** and select the saved file. Checking sends the network and a public transaction hash or local test record number. Comparison uses the exact exported file on the device. A matching receipt can describe a failed transaction. Check the outcome separately.
+4. In [Drive](http://127.0.0.1:8188/#drive), add a small test file or note. Open the verified version and choose **Attach to payment request**. Review and save the copy to the payment ledger. Replacing the Drive version does not replace the attached copy.
+5. To keep a large file local, use **Record a file fingerprint** on the request form. The original filename and bytes stay on the device. The development ledger stores a small text record with a format tag, size and SHA-256. Keep the original. A digest cannot restore a file, guarantee authorship, or keep a predictable file secret.
+6. Try [practice swaps](http://127.0.0.1:8188/#lab) with PORT and TIDE, switch networks on the dashboard or open [the lightweight view](http://127.0.0.1:8188/?lite=1). The dashboard supports watch-only addresses without an extension.
+
+### Save a wallet statement
+
+Open Wallet, choose a network and watch a public address. Each page lists up to 20 indexed transactions in a window of at most 30,000 blocks. Use **Older** to fetch another page. **Combine pages opened here** reuses records already in this view. Choose an application and transaction type to narrow the totals and both downloads. The HTML contains the address, block range, matching rows and links to this private dashboard. It has no scripts or external assets. You can open it offline or print it. Keep both exports private.
+
+Select **Check storage** to look up as many as 20 selected public hashes per click. This does not sign or send a transaction. Each row must match the indexed record and checked block result. If verification stops, try again for the remaining rows. The total appears only after every selected row has a result. In the CSV, blank storage cells are unknown and a zero means no corresponding value was reported. The HTML includes storage amounts after a complete check. Discard the view to clear the in-memory lookup results.
+
+Storage locks and releases are gross [native storage events](https://docs.gno.land/resources/storage-deposit/) across an entire transaction. The amount withheld is part of the released amount and must not be added a second time. A transaction can involve more than one address. Never infer a personal balance change from these totals alone. Portleaf v3 receipts include the deposit figures. Older v1 and v2 downloads can still be compared on the fields those formats contain.
+
+The displayed fee sum covers all selected transactions, including failed transactions and ones paid for by someone else. The transfer totals count successful direct GNOT sends without self-transfers, deposits or fees. The CSV uses integer µGNOT. A bounded optional index request reads timestamps for the wallet page. The UI uses device time and the CSV and HTML use UTC. Missing or inconsistent headers leave times blank. If the index trails the node at lookup, the history and HTML show the gap. An indexed statement cannot establish finality. Open an individual transaction online for the node comparison.
+
+### Print a test payment or a public transaction
+
+Open a paid request or a transaction checked against a public block. Select **Print / PDF** and review the addresses and hashes. Use the system print dialog to save a local PDF. Disable browser headers and footers to omit the site URL. The preview uses the checked record already in memory and loads its own script and stylesheet only when selected.
+
+Test receipts identify the development chain, revision and request reference. Public records distinguish execution status from block inclusion and show a supported swap's actual event amounts when available. The timestamp is in UTC. Keep the original machine-readable export for comparison. A printout cannot prove the identity of an address holder.
+
+### Check a test receipt without network access
+
+On a paid request choose **Save offline copy**. Review the file list and select **Download ZIP**. The browser rechecks the attachment version, owner, length and SHA-256 digest. It includes the checked receipt as `receipt.json`, a copy of the offline tool verified against the build digest, localized instructions and the exact attachment when present. The ZIP contains wallet addresses and is unencrypted. Keep the original request reference in a separate trusted place.
+
+- An ordinary attachment has a fixed name with a text, image or video extension. Other types use `attachment.bin`. Compare the bytes against an independent copy before opening files.
+- An encrypted attachment is saved as `attachment.jwe`. The .jwk recovery key and original plaintext stay out of the ZIP. Keep the key separately and use a trusted copy of the tool.
+- A fingerprint-only request saves the small `fingerprint.txt` marker. Select the separately retained large original for comparison.
+- The exported files can be checked after a reset. They cannot restore a ledger, balances or a payment history.
+
+For the tool alone, download [Portleaf-offline.html](dashboard/Portleaf-offline.html) from **Wallet → Find receipt** while connected. Keep the exact exported JSON, the original file and a link or request reference received independently. Open the HTML directly in a modern browser and choose the saved JSON. Enter the independent reference and select the original file if available. Clear the form after use.
+
+The checker compares the request fields with their SHA-256 reference. It tests the original against the digest of the attached bytes or a Portleaf fingerprint record, using 1 MiB chunks locally. Matching data cannot authenticate the issuer, verify a payment or establish block inclusion. A modified receipt with a newly generated reference can pass its own internal check. Use a separately trusted reference and compare the receipt with the running ledger before relying on the outcome. The offline tool accepts only payment request receipts from the Portleaf development realm. Public transaction receipts and practice swaps use the online comparison.
+
+### Keep a test file encrypted
+
+The Drive upload review and the payment document form offer optional **Encrypt on this device** for files up to 191 KiB. Download the generated .jwk file, select it again and wait for the recovery check. Only the explicit third step stores the encrypted .jwe copy. Keep both files before stopping a development ledger. For a receipt comparison, select the .jwe bytes. To open the original, load the .jwe copy and its .jwk file in the standalone HTML, or choose the key while viewing the encrypted attachment.
+
+Each version uses a new 256-bit key and a 96-bit random IV through Web Crypto. The payload is the original byte string in [compact JWE](https://www.rfc-editor.org/rfc/rfc7516#section-3.1) with [direct encryption and A256GCM](https://www.rfc-editor.org/rfc/rfc7518#section-5.3), a 128-bit tag and authenticated header. The exported [octet JWK](https://www.rfc-editor.org/rfc/rfc7517) contains the secret and original filename as a local extension. Keep the exact downloaded file for the built-in checker. The filename is a display hint supplied by the key file, outside the encrypted data. Unrecognized filename extensions download as .bin. No decrypted content is executed or rendered by the application.
+
+The key file is unencrypted. Anyone who obtains the key file and encrypted copy can read the document. The app has no key escrow, recovery or rotation service. The device, browser and code served to it must be trusted. Size, timing, account, history and previously unencrypted revisions remain visible. Encrypting an attachment does not hide the invoice, receipt, address or amount. Keep using disposable sample data. This is a development preview without independent cryptographic review.
+
+## Boundaries
+
+| Component | Scope |
+| --- | --- |
+| [Gateway](gateway.py) | Loopback-only HTTP server with fixed paths, same-origin writes and an explicit list of upstream services. Expose only this port through authenticated private HTTPS. |
+| [Gno reads](hub/chain.py) | Public mainnet and Onyx RPC and indexer data. The chain chart groups either 240 or 1,440 blocks into 24 ranges. One primary action is assigned per transaction. Direct activity covers recognized messages only. Each history page scans up to 30,000 blocks and shows up to 20 records. |
+| [Receipt checks](dashboard/verify.js) | Recompute the SHA-256 of raw transaction bytes from the node at the indexed height and position. Also compare execution success and gas used. Known GnoSwap event fields yield actual fills. Other fields including addresses, amount summaries and requested fees depend on the indexer. This is not a light client or independent consensus verification. |
+| [Wallet](dashboard/connect.js) | An explicitly connected Adena extension can request a real send, conversion or swap. Wallet actions can cost funds. Do not sign on a public network for this demo. The automated tests simulate declined prompts. No public transaction or public Portleaf deployment is needed. |
+| [Swap](dashboard/market.js) | One GnoSwap WUGNOT and GNS pool at 0.30%, with exact-amount approval. The displayed minimum uses a 0.5% tolerance. Quotes expire after 45 seconds. Check the exact contract, sender, output and network before any independent use. |
+| [Signals](hub/signals.py) | BTC, ETH, LINK and USDC against USD from Chainlink Ethereum proxy contracts. Two responses must agree at a common block. Feed age and stale snapshots are labeled. CCIP directory, estimated travel time and message lookup are informational. There is no GNOT/USD feed here. |
+| [Gno ↔ Solana](hub/bridge.py) | Read the mainnet GNOT and BUBBLE routes, pause flags, lock and claims at one Gno height. The bridge is in a testing phase. Solana's finalized Token-2022 mint supply is read separately at a recorded slot. Both asset quantities use six decimals. The flags cover Gno sends, return claims and Gno payouts. An unset flag does not guarantee delivery. The app never initiates a bridge transfer. |
+| [Drive and swap](realm/) | An isolated Gno realm for versioned files and a two-credit practice pool. New addresses receive 10,000 PORT and TIDE apiece. Files are chunked in 12 KiB parts and capped at 256 KiB. Partial drafts can remain after interruption. The deposit estimate uses a reference rate of 100 µGNOT per payload byte. |
+| [Payment realm](native/) | Separate isolated Gno state at `gno.land/r/demo/portleaf/v1`. A request binds recipient, amount, expiration, file revision and digest. Exact payment is checked and forwarded in a single call. [Gnoweb view](http://127.0.0.1:8188/r/demo/portleaf/v1:en) uses realm Render output and a restrictive HTML reader. |
+| [Personal alerts](hub/alerts.py) | Private Telegram pairing, transaction alerts, one price threshold, opt-in Gno bridge pause changes, optional single-attempt development payment notifications, and manual receipt delivery. See [deployment](deploy/README.md). No arbitrary bot signing or transfers. |
+
+Both development ledgers use `dev` but have different realms, keys and histories. All ledger bytes are visible to other testers with access, including older versions. For encrypted files only the encrypted copy is stored there. A private site does not make on-chain data confidential. Never use real documents, personal identifiers, real credentials or funds as fixtures. The small WebP and MP4 examples are included. Optional local conversion creates a still image or a muted clip of about four seconds. Long videos can be fingerprinted separately.
+
+## Verify
+
+```sh
+(cd realm && gno fmt -diff . && gno lint . && gno test -v .)
+(cd native && gno fmt -diff . && gno lint . && gno test -v .)
+python3 -B -m unittest discover -s tests -v
+npm test
+```
+
+The browser suite uses Node, Chrome, Playwright and axe-core. Start the local launcher in a separate terminal. Run tests sequentially. The fixture for Telegram routes outgoing calls to a local in-memory inbox. The tests use disposable local wallets. Public activities and prices are live and may temporarily be unavailable.
+
+```sh
+npm ci --ignore-scripts
+export BROWSER_CHANNEL=chrome
+npm run test:ui
+npm run test:alerts
+npm run test:bandwidth
+npm run test:accessibility
+node tests/load.cjs
+node tests/web.cjs
+PHOTO=/path/to/test.png VIDEO=/path/to/test.mp4 node tests/media.cjs
+```
+
+The last test requires two non-sensitive fixtures larger than 256 KiB. [Media sample checks](tools/samples-check.cjs) optionally use FFmpeg. The browser suite also runs an encrypted file through both ledgers, verifies that the requests omit the key and plaintext, and recovers it in the standalone checker. Node exercises a separate OpenSSL decryption path. No runtime CDN is used. Ubuntu is served with [its license](web/ubuntu-license.txt). The incremental SHA-256 implementation for files over 1 MiB is bundled from [@noble/hashes](https://github.com/paulmillr/noble-hashes) with its MIT notice in [sha256.js](dashboard/sha256.js). See [build notes](deploy/README.md).
+
+### Interpreting bridge readings
+
+On the mainnet Signals page the Gno/Solana snapshot and CCIP panels use separate sources. Gno's route code defines expected supply as locked minus owed minus voided plus lost. The Gno reader checks that sent minus paid equals locked, that each route is registered and unmigrated and that the destination program and domain match the published deployment. The Solana reader checks the genesis hash, token owner and mint metadata and reads the finalized slot time. The Gno flags remain available if Solana supply cannot be read. The difference between quantities may reflect pending transfers or the clocks of the two networks. This screen cannot prove a transfer, solvency or route safety. Use the [bridge status page](https://bridge.gno.world/status) for additional context.
+
+## Reference interfaces
+
+- Gno [network list](https://docs.gno.land/resources/gnoland-networks/), [RPC](https://docs.gno.land/resources/rpc-endpoints/) and [Gnoweb](https://docs.gno.land/users/explore-with-gnoweb/).
+- Adena [transaction requests](https://docs.adena.app/integrations/transactions/sign-and-send-a-transaction.md) and GnoSwap [dry runs](https://docs.gnoswap.io/contracts/router/router_dry.gno) and [exact input](https://docs.gnoswap.io/contracts/router/exact_in.gno).
+- Chainlink [Data Feeds](https://docs.chain.link/data-feeds/api-reference) and [CCIP directory](https://docs.chain.link/ccip/directory/mainnet).
+- Gno [bridge deployment](https://github.com/gnolang/bridges), [GNOT lock](https://gno.land/r/g1zdaz6sypk5tdsjc2fzsqrrn4ttn8qzmnl4waqp/hlgnot) and [BUBBLE lock](https://gno.land/r/g1zdaz6sypk5tdsjc2fzsqrrn4ttn8qzmnl4waqp/hlbubble). Solana [multiple accounts](https://solana.com/docs/rpc/http/getmultipleaccounts) and [block time](https://solana.com/docs/rpc/http/getblocktime).
+- Telegram [deep linking](https://core.telegram.org/bots/features#deep-linking) and [Bot API](https://core.telegram.org/bots/api).

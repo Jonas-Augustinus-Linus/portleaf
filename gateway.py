@@ -1,0 +1,366 @@
+"""Private Portleaf gateway. Public-chain reads and opt-in notifications are isolated from gnodev."""
+import gzip
+import hashlib
+from http.client import HTTPConnection
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import signal
+import threading
+import time
+from urllib.parse import parse_qsl, urlsplit
+
+from hub import chain, signals, alerts, activity, bridge
+from hub.transport import Invalid, Unavailable, Snapshots
+
+ROOT=Path(__file__).resolve().parent
+APP=ROOT/'dashboard'
+WEB=ROOT/'web'
+STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
+        '/native.css':(APP/'native.css','text/css'),
+        '/Portleaf-offline.html':(APP/'Portleaf-offline.html','application/octet-stream'),
+        '/lab':(WEB/'index.html','text/html; charset=utf-8'),
+        '/lock.js':(WEB/'lock.js','text/javascript'),'/lock-ui.js':(WEB/'lock-ui.js','text/javascript'),
+        '/app.js':(WEB/'app.js','text/javascript'),'/fit.js':(WEB/'fit.js','text/javascript'),
+        '/style.css':(WEB/'style.css','text/css'),'/ubuntu.woff2':(WEB/'ubuntu.woff2','font/woff2'),
+        '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
+for name in ('dashboard.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
+    STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
+for lang in ('en','de','fr','ko','es'):
+    STATIC['/'+lang+'.json']=(WEB/(lang+'.json'),'application/json')
+    STATIC['/hub-'+lang+'.json']=(APP/(lang+'.json'),'application/json')
+
+LAB=re.compile(r'/api/(?:state|(?:manifest|content)/[0-9a-f]{32}/[0-9]{1,9}|record/[1-9][0-9]{0,11}|mine/[0-9]{1,8})')
+NATIVE=re.compile(r'/native/(?:state/[01]|(?:invoice|proof)/[1-9][0-9]{0,11}|(?:sent|received|files)/[01]/[0-9]{1,8}|(?:manifest|content)/[a-f0-9]{32}/[0-9]{1,9})')
+GNO_PAGE=re.compile(r'/r/demo/portleaf/v1(?::(?:(?:en|ko|fr|de|es)/?)?(?:functions|request/[1-9][0-9]{0,11}|wallet/g1[a-z0-9]{38}(?:/[0-9]{1,8})?|file/[0-9a-f]{32}/[0-9]{1,9})?)?')
+NATIVE_ACTIONS=('/native/start','/native/document','/native/request','/native/pay','/native/cancel')
+READER="default-src 'none'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+POLICY=("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src blob:; "
+        "connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'")
+
+
+class Gateway(ThreadingHTTPServer):
+    request_queue_size=60
+    daemon_threads=True
+
+    def handle_error(self, *args):
+        # Never put user requests, cookies, payloads or provider URLs in server logs.
+        pass
+
+    def allow(self,caller,charge):
+        now=time.monotonic()
+        with self.guard:
+            if len(self.clients)>512:
+                self.clients={k:v for k,v in self.clients.items() if now-v[0]<60}
+                if len(self.clients)>512 and caller not in self.clients:return False
+            prev,units=self.clients.get(caller,(now,120))
+            credit=min(120,units+max(0,now-prev)*1.25)
+            allowed=credit>=charge
+            self.clients[caller]=(now,credit-charge if allowed else credit)
+            return allowed
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(18)
+        self.cookies_out=[]
+
+    def reply(self,value,status=200,mime='application/json',asset=False):
+        data=value if isinstance(value,bytes) else json.dumps(value,ensure_ascii=False,separators=(',',':')).encode()
+        if asset:
+            # Cache only static, public code and fonts. A weak validator works
+            # across compressed and uncompressed representations.
+            tag='W/"'+hashlib.sha256(data).hexdigest()+'"'
+            if self.headers.get('If-None-Match')==tag:
+                status=304
+        self.send_response(status)
+        if status==429:self.send_header('Retry-After','4')
+        encodable=self.command=='GET' and len(data)>480 and not mime.startswith(('font/','application/octet-stream'))
+        if encodable:self.send_header('Vary','Accept-Encoding')
+        if (status!=304 and self.command=='GET' and len(data)>480 and not mime.startswith(('font/','application/octet-stream')) and
+            re.search(r'(?:^|,)\s*gzip\s*(?:,|$)',self.headers.get('Accept-Encoding',''))):
+            data=gzip.compress(data,compresslevel=5,mtime=0)
+            self.send_header('Content-Encoding','gzip')
+        self.send_header('Content-Type',mime)
+        if self.path.partition('?')[0]=='/Portleaf-offline.html':
+            self.send_header('Content-Disposition','attachment; filename="Portleaf-offline.html"')
+        if status!=304:self.send_header('Content-Length',str(len(data)))
+        self.send_header('Content-Security-Policy',READER if mime.startswith('text/html') and self.path.startswith('/r/') else POLICY)
+        if asset:
+            self.send_header('ETag',tag)
+            self.send_header('Cache-Control','private, max-age=604800' if mime.startswith('font/') else 'private, no-cache')
+        else:
+            self.send_header('Cache-Control','no-store')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('Permissions-Policy','camera=(),microphone=(),geolocation=()')
+        for cookie in self.cookies_out:self.send_header('Set-Cookie',cookie)
+        self.end_headers()
+        if status!=304:self.wfile.write(data)
+
+    def cookie(self,name):
+        jar=SimpleCookie()
+        jar.load(self.headers.get('Cookie',''))
+        value=jar[name].value if name in jar else ''
+        return value if re.fullmatch('[a-f0-9]{64}',value) else ''
+
+    def setcookie(self,name,value,lifetime=None):
+        text=name+'='+value+'; Path=/; HttpOnly; SameSite=Strict'
+        if self.server.origin:text+='; Secure'
+        if lifetime:text+='; Max-Age='+str(lifetime)
+        self.cookies_out.append(text)
+
+    def lab(self,path,raw,native=False):
+        # No RPC proxy. Known methods and paths go to isolated workers only.
+        port=self.server.native if native else self.server.lab
+        local='http://127.0.0.1:'+str(port)
+        origin=local if native else (self.server.origin or local)
+        headers={'Host':urlsplit(origin).netloc,'Origin':origin,
+                 'X-Portleaf':'native' if native else 'dev','Content-Type':'application/json'}
+        name='leafdemo' if native else 'portdev'
+        session=self.cookie(name)
+        if session and not path.startswith('/r/'):headers['Cookie']=name+'='+session
+        conn=HTTPConnection('127.0.0.1',port,timeout=160)
+        try:
+            conn.request(self.command,path,body=raw,headers=headers)
+            response=conn.getresponse()
+            blob=response.read(1024*1024+1)
+            if len(blob)>1024*1024:raise Unavailable('limit')
+            sid=re.match(name+r'=([a-f0-9]{64});',response.getheader('Set-Cookie',''))
+            if sid and response.status==200 and path==('/native/start' if native else '/api/start'):
+                self.setcookie(name,sid[1])
+            kind='application/json'
+            if response.status==200:
+                if path.startswith(('/api/content/','/native/content/')):kind='application/octet-stream'
+                elif native and GNO_PAGE.fullmatch(path):kind='text/html; charset=utf-8'
+            return self.reply(blob,response.status,kind)
+        finally:
+            conn.close()
+
+    def telegram(self,action,data):
+        token=self.cookie('leafhub')
+        if not token:
+            token=secrets.token_hex(32)
+            self.setcookie('leafhub',token,90*86400)
+        caller=self.headers.get('Tailscale-User-Login','') if self.server.origin else ''
+        sid=hashlib.sha256((token+'|'+caller).encode()).hexdigest()
+        bot=self.server.alerts
+        if action=='status':return bot.status(sid)
+        if action=='pair':return bot.pair(sid,data.get('lang','en'))
+        if action=='confirm':return bot.confirm(sid,data.get('pin'))
+        if action=='options':return bot.configure(sid,data)
+        if action=='unlink':return bot.unlink(sid)
+        if action=='send':return bot.manual(sid,data)
+        if action=='bill':
+            def owner(ident):
+                cookie=self.cookie('leafdemo')
+                actor=data.get('actor')
+                if not cookie or type(actor) is not int or actor not in (0,1):raise Invalid('wallet')
+                state=native_query(self.server.native,'state/'+str(actor),cookie)
+                invoice=native_query(self.server.native,'invoice/'+str(ident))
+                if state.get('chain')!='dev' or state.get('realm')!='gno.land/r/demo/portleaf/v1' or \
+                   not state.get('address') or state['address']!=invoice.get('recipient'):raise Invalid('wallet')
+                return invoice
+            return bot.follow(sid,data,owner)
+        raise Invalid('path')
+
+    def public(self,path,params):
+        cache=self.server.snapshots
+        if path=='/live/pulse':
+            key=params.get('chain','main')
+            chain.network(key)
+            count=params.get('blocks','1440')
+            if count not in ('240','1440'):raise Invalid('range')
+            return cache.get(('pulse',key,count),lambda:self.server.activity.index(key,int(count)),fresh=36,stale=300)
+        if path=='/live/solana':
+            if params:raise Invalid('params')
+            return cache.get('gno-solana',bridge.snapshot,fresh=60,stale=180)
+        if path=='/live/feeds':
+            return cache.get('feeds',signals.feeds,fresh=70,stale=360)
+        if path=='/live/chains':
+            return cache.get('chains',signals.directory,fresh=1800,stale=3600)
+        if path=='/live/lane':
+            a=params.get('from')
+            b=params.get('to')
+            if a not in signals.CHAINS or b not in signals.CHAINS or a==b:raise Invalid('lane')
+            return cache.get(('lane',a,b),lambda:signals.lane(a,b),fresh=180,stale=600)
+        return None
+
+    def private(self,path,body):
+        key=body.get('chain')
+        if path=='/live/detail':return self.server.activity.detail(body)
+        if path=='/live/account':return chain.account(key,body.get('address'),times=body.get('times') is True)
+        if path=='/live/history':
+            if not body.get('before'):raise Invalid('cursor')
+            return chain.activity(key,body.get('address'),before=body['before'],times=body.get('times') is True)
+        if path=='/live/record':
+            chain.network(key)
+            return chain.receipt(key,body.get('hash'))
+        if path=='/live/wrapper':return chain.wrapper(key)
+        if path=='/live/quote':return chain.quote(key,body.get('asset'),body.get('amount'))
+        if path=='/live/message':return signals.message(body.get('id'))
+        if path.startswith('/live/alerts/'):return self.telegram(path[13:],body)
+        return None
+
+    def handle_request(self,write):
+        origin=self.server.origin
+        allowed={origin} if origin else {'http://'+n+':'+str(self.server.server_port) for n in ('localhost','127.0.0.1')}
+        if self.headers.get('Host') not in {urlsplit(x).netloc for x in allowed}:
+            return self.reply({'error':'host'},403)
+        path,_,qs=self.path.partition('?')
+        if len(self.path)>1024:raise Invalid('size')
+        if not write and path in STATIC:
+            filename,mime=STATIC[path]
+            if not filename.is_file():return self.reply({'error':'missing'},404)
+            content=filename.read_bytes()
+            if path=='/':
+                # Give Chrome the matching translation file without waiting for the module tree.
+                lang=next((v for k,v in parse_qsl(qs,keep_blank_values=True) if k=='lang'),'en')
+                if lang not in ('en','ko','de','fr','es'):lang='en'
+                content=content.replace(b'__LANG__',lang.encode('ascii'))
+            return self.reply(content,mime=mime,asset=not mime.startswith('text/html'))
+        if self.headers.get('Sec-Fetch-Site')=='cross-site':
+            return self.reply({'error':'origin'},403)
+        demo=path in ('/api/files','/api/start','/api/swap') if write else LAB.fullmatch(path)
+        native=path in NATIVE_ACTIONS if write else NATIVE.fullmatch(path) or GNO_PAGE.fullmatch(path)
+        if not demo and not native and not path.startswith('/live/'):
+            return self.reply({'error':'missing'},404)
+        if write:
+            if self.headers.get('Origin') not in allowed or self.headers.get('X-Portleaf')!=('native' if native else 'dev' if demo else 'dashboard') or \
+               self.headers.get_content_type()!='application/json' or qs or self.headers.get('Transfer-Encoding') or \
+               len(self.headers.get_all('Content-Length',[]))!=1:
+                return self.reply({'error':'origin'},403)
+            try:n=int(self.headers.get('Content-Length','0'))
+            except ValueError:raise Invalid('size') from None
+            if not 0<n<=(352000 if demo or path=='/native/document' else 2048):raise Invalid('size')
+            raw=self.rfile.read(n)
+            try:
+                params=json.loads(raw)
+            except (ValueError,RecursionError):
+                raise Invalid('format') from None
+            if not isinstance(params,dict):raise Invalid('format')
+        else:
+            raw=None
+            try:items=parse_qsl(qs,keep_blank_values=True,max_num_fields=5)
+            except ValueError:raise Invalid('params') from None
+            params=dict(items)
+            if len(items)!=len(params):raise Invalid('params')
+        caller=(self.headers.get('Tailscale-User-Login') if origin else None) or self.client_address[0]
+        expensive=(native and write) or path in ('/live/account','/live/history','/live/record','/live/quote','/live/wrapper','/live/message','/live/alerts/send','/live/alerts/bill','/live/alerts/pair')
+        # Account/market reads must not exhaust the budget for fetching a paid bill.
+        bucket='ledger' if demo or native else 'network'
+        if not self.server.allow((bucket,caller),4 if expensive else 1):
+            return self.reply({'error':'rate'},429)
+        if not self.server.jobs.acquire(blocking=False):
+            return self.reply({'error':'busy'},503)
+        try:
+            if native:return self.lab(path,raw,True)
+            if demo:return self.lab(path,raw)
+            value=self.private(path,params) if write else self.public(path,params)
+            if value is None:return self.reply({'error':'missing'},404)
+            return self.reply(value)
+        finally:
+            self.server.jobs.release()
+
+    def respond(self,write):
+        try:self.handle_request(write)
+        except (BrokenPipeError,ConnectionResetError):pass
+        except Invalid as exc:self.reply({'error':str(exc)},400)
+        except Unavailable as exc:
+            safe=str(exc) if str(exc) in ('missing','mismatch','bot_offline','stale','quote') else 'unavailable'
+            self.reply({'error':safe},503)
+        except Exception:self.reply({'error':'unavailable'},503)
+
+    def do_GET(self):
+        self.respond(False)
+
+    def do_POST(self):
+        self.respond(True)
+
+
+def native_query(port,path,cookie=None):
+    if not re.fullmatch('state/[01]|invoice/[1-9][0-9]{0,11}',path):raise Invalid('request')
+    headers={'Origin':'http://127.0.0.1:'+str(port),'X-Portleaf':'native'}
+    if cookie:
+        if not re.fullmatch('[0-9a-f]{64}',cookie):raise Invalid('wallet')
+        headers['Cookie']='leafdemo='+cookie
+    conn=HTTPConnection('127.0.0.1',port,timeout=8)
+    try:
+        conn.request('GET','/native/'+path,headers=headers)
+        response=conn.getresponse()
+        if response.status!=200:raise Unavailable('missing')
+        data=json.loads(response.read(65536))
+        if type(data) is not dict:raise Unavailable('missing')
+        return data
+    except OSError:
+        raise Unavailable('missing') from None
+    finally:conn.close()
+
+
+def native_receipt(port,ident,reference):
+    if type(ident) is not int or not 1<=ident<10**12 or not isinstance(reference,str) or not re.fullmatch('[0-9a-f]{64}',reference):
+        raise Invalid('request')
+    origin='http://127.0.0.1:'+str(port)
+    conn=HTTPConnection('127.0.0.1',port,timeout=12)
+    try:
+        conn.request('GET','/native/proof/'+str(ident),headers={'Origin':origin,'X-Portleaf':'native'})
+        response=conn.getresponse()
+        if response.status!=200:raise Unavailable('missing')
+        record=json.loads(response.read(8192))
+        p=record['invoice']
+        if record['network']!='dev' or record['realm']!='gno.land/r/demo/portleaf/v1' or p['status']!='paid' or \
+              p['id']!=ident or p['reference']!=reference or record['height']!=p['height']:
+            raise Unavailable('mismatch')
+        return {'height':p['height'],'app':record['realm'],'chain':'dev','action':'Pay','ok':True,
+                'coins':p['ugnot']+'ugnot','hash':chain.txhash(record['hash'])}
+    finally:
+        conn.close()
+
+
+def make_gateway(port=8188,lab_port=8186,storage=None,origin='',credential=None,native_port=8189):
+    if not storage:raise ValueError('Private state directory required')
+    if origin and (not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?',origin)):
+        raise ValueError('Invalid origin')
+    Path(storage).mkdir(exist_ok=True,parents=True,mode=0o700)
+    http=Gateway(('127.0.0.1',port),Handler)
+    http.origin=origin
+    http.lab=lab_port
+    http.native=native_port
+    http.clients={}
+    http.guard=threading.Lock()
+    http.jobs=threading.BoundedSemaphore(24)
+    http.snapshots=Snapshots()
+    http.activity=activity.Activity()
+    http.alerts=alerts.Alerts(storage)
+    http.alerts.bridge_source=lambda:http.snapshots.get('gno-solana',bridge.snapshot,fresh=60,stale=180)
+    http.alerts.dev_receipt=lambda ident,ref:native_receipt(native_port,ident,ref)
+    http.alerts.dev_invoice=lambda ident:native_query(native_port,'invoice/'+str(ident))
+    http.alerts.start(credential)
+    return http
+
+
+if __name__=='__main__':
+    os.umask(0o077)
+    def stop(*_):raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM,stop)
+    directory=os.environ.get('CREDENTIALS_DIRECTORY')
+    service=make_gateway(int(os.environ.get('HUB_PORT','8188')),int(os.environ.get('LAB_PORT','8186')),
+                       os.environ.get('STATE_DIRECTORY') or str(Path.home()/'.local/state/portleaf'),
+                       os.environ.get('PORT_ORIGIN',''),Path(directory)/'bot-token' if directory else None,
+                       native_port=int(os.environ.get('NATIVE_PORT','8189')))
+    try:
+        print('Portleaf dashboard · 127.0.0.1:'+str(service.server_port),flush=True)
+        service.serve_forever()
+    except KeyboardInterrupt:pass
+    finally:
+        service.server_close()
+        service.alerts.close()

@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+test "$(id -u)" = 0
+test -s /etc/portleaf/telegram.cred
+unit=$(systemctl show -p FragmentPath --value portleaf-hub.service)
+case "$unit" in
+  /run/systemd/system/portleaf-hub.service|/etc/systemd/system/portleaf-hub.service) ;;
+  *) exit 1;;
+esac
+grep -Fxq '# Portleaf private dashboard' "$unit"
+target="$unit.d"
+test ! -L "$target"
+install -d -m 0755 -o root -g root "$target"
+tmp=$(mktemp "$target/credential.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+printf '%s\n' '[Service]' 'LoadCredentialEncrypted=bot-token:/etc/portleaf/telegram.cred' > "$tmp"
+chmod 0644 "$tmp"
+mv -fT "$tmp" "$target/telegram.conf"
+systemctl daemon-reload
+systemctl restart portleaf-hub.service
+systemctl is-active --quiet portleaf-hub.service

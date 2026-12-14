@@ -1,0 +1,41 @@
+*{box-sizing:border-box}
+body{background:#f2f6fa;color:#102741;font:16px/1.55 Ubuntu,system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
+body:lang(ko){word-break:keep-all}
+main,header>div{width:min(660px,92vw);margin:auto}
+header{background:#102741;color:white}
+header>div,.bottom,strong{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header>div{height:72px}
+strong{font-size:24px;letter-spacing:-1px}
+select,input,button{border:1px solid #58748e;background:white;color:inherit;border-radius:8px;padding:11px;font:inherit;min-width:0;max-width:100%}
+select{background:#1b3856;color:white;padding:8px;font-size:15px;min-height:44px}
+main{padding:36px 0 45px}
+.badge{color:#006857;background:#d9f6ee;border-radius:8px;padding:4px 9px;display:inline-block;font-size:14px;font-weight:600}
+h1{margin:12px 0 0;font-size:clamp(24px,4vw,32px);letter-spacing:-.04em}
+p{margin:6px 0 24px;color:#4d647d}
+section{background:white;padding:clamp(16px,4vw,28px);border:1px solid #d9e2eb;border-radius:16px}
+label,dt{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font-size:15px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+dt{font-size:14px;color:#4d647d}
+dd{margin:0 0 12px;font:15px/1.4 ui-monospace,monospace;word-break:break-all}
+#amount{color:#1253bf;font-size:22px;font-weight:bold}
+dl{border-bottom:1px solid #dce5ed;padding-bottom:8px;margin:22px 0}
+.result:not(:empty){margin-top:12px;border-radius:9px;background:#ebf1f9;padding:10px 13px;font-size:15px}
+.result[data-state="match"]{background:#e1f6ef;color:#005b47}
+.result[data-state="mismatch"]{background:#fff0dc;color:#7f3700}
+.note{font-size:14px;margin:18px 0}
+.bottom{margin-top:20px}
+small{color:#516579}
+button{padding:8px 18px;min-height:44px;cursor:pointer;color:#174995;background:#f1f6ff}
+:focus-visible{outline:3px solid #246dd3;outline-offset:3px}
+#attachment{margin-top:20px}
+
+::placeholder{color:#4d647d;opacity:1}
+#decryptSection{margin-top:25px}
+h2{margin:0;font-size:20px}
+#decryptBox summary{min-height:44px;font-weight:600;color:#174f9e;cursor:pointer;margin-top:12px;padding:8px 0}
+#decryptBox code{display:block;overflow-wrap:anywhere}
+#decryptBox button{margin:10px 9px 0 0}
+#decryptBox p{font-size:14px;margin:8px 0 15px}
+#decryptBox .warning{color:#843a0b}
+#decryptBox .success{color:#005b47}
+#decryptBox [hidden]{display:none}

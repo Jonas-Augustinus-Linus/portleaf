@@ -1,0 +1,36 @@
+# Portleaf private dashboard
+[Unit]
+Description=Portleaf personal dashboard and opt-in notifications
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=portleaf-hub
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
+MemoryMax=600M
+TasksMax=196
+Environment=PORT_ORIGIN=__ORIGIN__
+Environment=NATIVE_PORT=8191
+WorkingDirectory=/srv/portleaf/current-dashboard
+ExecStart=/usr/bin/python3 -B gateway.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

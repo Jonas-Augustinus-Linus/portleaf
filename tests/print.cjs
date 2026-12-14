@@ -1,0 +1,38 @@
+// Validate the optional preview via Chromium's local PDF renderer. Never invoke an OS printer.
+const assert=require('node:assert/strict')
+module.exports=async function checkPrint(page,button,expected,save=''){
+  const paths=[],before=await page.title()
+  const track=r=>paths.push([r.method(),new URL(r.url()).pathname])
+  page.on('request',track)
+  await page.evaluate(()=>{
+    globalThis.__printCalls=0
+    globalThis.print=()=>globalThis.__printCalls++
+  })
+  await page.click(button)
+  await page.waitForSelector('#paperPreview[open] .p-record')
+  const view=page.locator('#paperPreview')
+  assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  const text=await view.locator('.p-record').innerText()
+  for(const s of expected)assert.ok(text.includes(s),s)
+  assert.ok(await view.locator('#paperOutput').isVisible())
+  await page.click('#paperPrint')
+  assert.equal(await page.evaluate(()=>globalThis.__printCalls),1)
+  await page.emulateMedia({media:'print'})
+  const visible=await page.evaluate(()=>[...document.body.children].filter(n=>n.getClientRects().length).map(n=>n.id))
+  assert.deepEqual(visible,['paperPreview'])
+  assert.equal(await view.locator('.p-controls').isVisible(),false)
+  assert.equal(await view.locator('.p-guide').isVisible(),false)
+  const copy=await page.locator('#paperOutput').innerText()
+  for(const s of expected)assert.ok(copy.includes(s),s)
+  const data=await page.pdf({format:'A4',displayHeaderFooter:false,printBackground:false,tagged:true})
+  assert.ok(data.length>8000&&data.includes('/StructTreeRoot'))
+  assert.equal(data.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length,1)
+  if(save)require('node:fs').writeFileSync(save,data)
+  await page.emulateMedia({media:'screen'})
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#paperPreview,#paperOutput',{state:'detached'})
+  assert.equal(await page.evaluate(()=>document.activeElement.id),button.slice(1))
+  assert.equal(await page.title(),before)
+  page.off('request',track)
+  assert.ok(paths.every(([m,p])=>m==='GET'&&['/paper.css','/paper.js'].includes(p)),JSON.stringify(paths))
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="__LANG__" data-site="hub">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e253e">
+<title>Portleaf · Gno</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23102741' rx='7'/%3E%3Cpath fill='%237dede5' d='M5 23 17 3v20zm14-16 9 16h-9zM5 25h23l-4 4H9z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/dashboard.css">
+<link rel="modulepreload" href="/widgets.js">
+<link rel="modulepreload" href="/connect.js">
+<link rel="modulepreload" href="/wallet.js">
+<link rel="modulepreload" href="/market.js">
+<link rel="preload" href="/hub-__LANG__.json" as="fetch" crossorigin>
+<script type="module" src="/dashboard.js"></script>
+</head>
+<body class="hub">
+<a class="skip" id="skip" href="#page">Skip to content</a>
+<header><div class="wrap mast">
+ <a class="brand" href="#home" dir="ltr"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><path d="M2 25 19 2v23Z" fill="#71ebd9"/><path d="M22 8 34 25H22Z" fill="#7abbff"/><path d="M2 28h32l-5 5H7Z" fill="white"/></svg>Portleaf</a>
+ <nav id="nav"></nav>
+ <div class="actions"><select id="lang" aria-label="Language"><option value="en">EN</option><option value="ko">한국어</option><option value="de">DE</option><option value="es">ES</option><option value="fr">FR</option></select>
+ <a id="bell" href="#alerts"></a><button id="identity" disabled>…</button></div>
+</div></header>
+<main class="wrap" tabindex="-1">
+ <div id="context"></div>
+ <div id="connectivity" role="status" hidden></div>
+ <div id="error" role="alert"></div>
+ <div id="page" aria-busy="true"><p class="dim">Portleaf · Gno</p></div>
+ <footer><span id="foot"></span><div class="footButtons"><button id="saver"></button><button id="sources"></button></div></footer>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle"><div id="sheetBody"></div></dialog>
+<dialog id="modal" aria-labelledby="title"><div id="inside"></div></dialog>
+<div id="snack" role="status" hidden></div>
+<noscript><p class="wrap"><a href="/r/demo/portleaf/v1:__LANG__">Portleaf · Gnoweb ↗</a></p></noscript>
+</body>
+</html>
