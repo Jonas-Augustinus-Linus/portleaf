@@ -169,3 +169,21 @@ details summary{cursor:pointer}
 #protect .key-label[hidden],#protect .key-field[hidden],#decryptBox .key-label[hidden],#decryptBox .key-field[hidden]{display:none}
 #decryptBox .key-label{white-space:normal}
 #unlockResult .text-button{background:transparent;color:#1851b6;border:none;text-decoration:underline;font-size:14px}
+.drive-foot,.backup-range,.backup-file,.backup-name{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.drive-foot{justify-content:space-between;margin-top:14px}
+.drive-foot .footnote{margin:0;flex-wrap:wrap}
+.backup-link{color:var(--blue);min-height:40px;font-size:14px;text-align:left}
+.backup-link:hover{text-decoration:underline}
+.backup-actions{margin-top:14px;border-top:1px solid var(--border);padding-top:6px}
+.backup-range,.backup-file{background:#f1f6fd;border-radius:10px;padding:12px;font-size:14px;line-height:1.45}
+.backup-range{cursor:pointer;flex-wrap:nowrap}
+.backup-range input{height:18px;width:18px;flex:none;accent-color:var(--blue)}
+.backup-rows{list-style:none;padding:0;margin:12px 0;font-size:14px}
+.backup-rows li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.backup-rows li>span:last-child{font-size:13px;color:var(--muted)}
+.backup-name{min-width:0;overflow-wrap:anywhere;font-weight:500}
+.backup-file{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:12px 0}
+#backupBody details{margin:15px 0;font-size:14px}
+#backupBody .wide{white-space:normal;height:auto;min-height:45px}
+#zipStatus .receipt{margin-bottom:14px}
+#zipName:not(:empty){display:block;margin-top:10px;overflow-wrap:anywhere}

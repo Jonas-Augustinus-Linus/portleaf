@@ -136,5 +136,21 @@
   "lockKey": "복구 키는 업로드할 수 없습니다.",
   "plainSave": "암호화 없이 저장",
   "encrypted": "암호화된 파일",
-  "lockMissing": "암호화 도구를 열 수 없습니다. 파일을 다시 열어주세요."
+  "lockMissing": "암호화 도구를 열 수 없습니다. 파일을 다시 열어주세요.",
+  "backupOpen": "드라이브 백업 열기",
+  "backupTitle": "파일 백업",
+  "backupHelp": "초기화 전에 이 버전을 저장하세요. 이전 버전도 선택하면 이 버전까지 최대 20개를 한 ZIP에 담습니다.",
+  "backupEarlier": "이전 버전 포함",
+  "backupWarning": "ZIP 자체는 암호화되지 않습니다. 지갑 주소와 파일명, 암호화하지 않은 버전의 내용이 보입니다. 각 .jwk 키는 따로 보관하세요.",
+  "backupMake": "파일 확인 후 ZIP 만들기",
+  "backupSave": "ZIP 내려받기",
+  "backupFailed": "모든 버전을 확인할 수 없습니다. 연결 상태를 확인하고 파일을 다시 열어 주세요.",
+  "backupChoose": "드라이브 ZIP 선택",
+  "restoreHelp": "‘파일 백업’으로 받은 ZIP을 선택하세요. 이 기기에서 검사합니다. 출처를 신뢰하는 파일만 여세요.",
+  "backupInvalid": "드라이브 ZIP 형식이 맞지 않거나 내용이 바뀌었습니다. 다시 압축하지 않은 원본 ZIP을 선택하세요.",
+  "backupChecked": "모든 버전이 ZIP 안의 파일 기록과 일치합니다.",
+  "backupKey": "이 버전은 암호화 상태를 유지합니다. 내용을 열려면 원래 .jwk 키가 필요합니다.",
+  "restoreCopy": "저장하면 선택한 버전이 현재 테스트 지갑에 새 파일로 추가됩니다. 이전 지갑, 링크와 결제 내역은 복원되지 않습니다.",
+  "restoreReview": "새 사본 검토",
+  "restoreSealed": "암호화된 사본 저장"
 }

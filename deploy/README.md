@@ -65,3 +65,12 @@ The build also updates the offline checker digest in `dashboard/archive.js`. Dep
 The standalone recovery panel can open an exported Portleaf .jwe file and its matching .jwk entirely locally. Never host, log, ship, preview or archive users’ .jwk files. Keys are client-side test material. Every key file contains the original name in plain text.
 
 The build includes the MIT notice and embeds both script and style hashes in the content security policy. The browser test opens a local file with its network disabled. This page never confirms a payment or the identity of a payer.
+
+## Private dashboard update checklist
+
+- Compare the candidate commit with the deployed version. Check local test results and any review or CI status separately. Run `python3 -B tools/check_preview.py --full` on a separate development machine with free loopback ports.
+- Record the current dashboard link, both ledger process IDs and the exact JSON for a known test receipt. Confirm the gateway still serves only private HTTPS. There is no database or ledger migration for Drive backups.
+- Stage the whole dashboard in a new directory. Verify all file hashes and imports as the gateway account before switching the link. The receipt exporter and Drive backup both use `web/zip.js`. Include all of `web`, `dashboard`, `hub` and `gateway.py` together. The standalone lab also needs its matching `server.py` when installed separately.
+- Switch the dashboard link and restart only the hub. Confirm the ledger process IDs and known receipt are unchanged. Reopen the original receipt, download its offline ZIP, and check a sample Drive ZIP without publishing it. Check all supported languages and the lightweight home page.
+- Monitor service restarts, response times, HTTP errors and receipt consistency for 15 minutes. If a required asset, ledger read, verified receipt or export fails after the switch, restore the previous dashboard link and restart only the hub. Verify the same records again. A dashboard rollback cannot recover a restarted development chain.
+- Keep the preview private. Do not include exported user files, demo wallet state or credentials in a source release.

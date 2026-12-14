@@ -4,7 +4,9 @@ A private Gno dashboard for finding transactions, checking receipts and attachin
 
 ## Try it locally
 
-Use Python 3.11+, the [Gno v1.8.1 source tree](https://github.com/gnolang/gno/tree/v1.8.1) and compatible `gno`, `gnokey` and `gnodev` binaries on PATH. The tested gnodev build is [296f29ac3a70](https://github.com/gnolang/gno/tree/296f29ac3a70/contribs/gnodev). The application uses the Python standard library. Node is used for development tests.
+Use Python 3.11+, the [Gno v1.8.1 source tree](https://github.com/gnolang/gno/tree/v1.8.1) and compatible `gno`, `gnokey` and `gnodev` binaries on PATH. The tested gnodev build is [296f29ac3a70](https://github.com/gnolang/gno/tree/296f29ac3a70/contribs/gnodev). The application uses the Python standard library. Use a recent Node release with the built-in File and Web Crypto APIs for development tests. The team preview was tested on Linux with Python 3.14 and Node 26.
+
+All three Gno tools used for this preview were built from commit `296f29ac3a70e2110bdc84c0975aa43625b31132` with Go 1.25.9. `go version -m "$(command -v gnodev)"` shows the build revision. The three module paths are `github.com/gnolang/gno/gnovm/cmd/gno`, `github.com/gnolang/gno/gno.land/cmd/gnokey` and `github.com/gnolang/gno/contribs/gnodev`.
 
 ```sh
 export GNOROOT=/absolute/path/to/gno
@@ -20,6 +22,15 @@ Open [the dashboard](http://127.0.0.1:8188/). The local launcher uses loopback p
 4. In [Drive](http://127.0.0.1:8188/#drive), add a small test file or note. Open the verified version and choose **Attach to payment request**. Review and save the copy to the payment ledger. Replacing the Drive version does not replace the attached copy.
 5. To keep a large file local, use **Record a file fingerprint** on the request form. The original filename and bytes stay on the device. The development ledger stores a small text record with a format tag, size and SHA-256. Keep the original. A digest cannot restore a file, guarantee authorship, or keep a predictable file secret.
 6. Try [practice swaps](http://127.0.0.1:8188/#lab) with PORT and TIDE, switch networks on the dashboard or open [the lightweight view](http://127.0.0.1:8188/?lite=1). The dashboard supports watch-only addresses without an extension.
+
+### Keep a Drive file across a development reset
+
+1. Open a checked Drive file. Choose the version you want and select **Back up file**. By default only that version is selected. **Include earlier versions** adds up to 19 preceding revisions. Review every listed name, including any older plaintext. To save an older range, start at its last version.
+2. Choose **Check files and create ZIP** and then **Download ZIP**. Keep the ZIP private and save the displayed ZIP SHA-256 separately. A standard unzip tool can read the numbered files and `manifest.json`. Keep the original ZIP unchanged for Portleaf. Keep each encrypted version’s original .jwk key separately.
+3. After a reset, choose **Open Drive backup** in Drive. Select the original ZIP. The browser checks every entry and hash locally before offering a download. Compare the ZIP digest in **Details** with your separate copy. This checks consistency only. Someone able to replace a whole archive could also change its manifest.
+4. Select a version and choose **Download** to keep it locally. To add that version to a running development chain, choose **Review new copy**, open a demo wallet if needed, then confirm the upload. This creates a fresh ID and version 1, leaving existing files alone. An encrypted version stays encrypted and needs its own original key. No wallet keys, old IDs, links, invoices or balances are restored.
+
+A Drive ZIP and a paid request's offline ZIP serve different purposes. Keep both if an attachment matters. Opening a Drive ZIP requires the Drive page and backup controls to have loaded. With that panel open, checking and extracting files work offline. Saving a new copy requires the development server.
 
 ### Save a wallet statement
 
@@ -76,6 +87,17 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 Both development ledgers use `dev` but have different realms, keys and histories. All ledger bytes are visible to other testers with access, including older versions. For encrypted files only the encrypted copy is stored there. A private site does not make on-chain data confidential. Never use real documents, personal identifiers, real credentials or funds as fixtures. The small WebP and MP4 examples are included. Optional local conversion creates a still image or a muted clip of about four seconds. Long videos can be fingerprinted separately.
 
 ## Verify
+
+From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This runs both Gno packages, Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Choose one command depending on the scope.
+
+| Command | Additional coverage |
+| --- | --- |
+| `python3 -B tools/check_preview.py --browser` | Offline receipts and an actual Drive restart with a fresh Gno chain and wallet. |
+| `python3 -B tools/check_preview.py --full` | All of the above plus the dashboard, mock Telegram, transfer budget, accessibility and standalone Drive. Requires public read APIs and free local ports 8186, 8188, 8189 and 8190. Starts and closes its own temporary services. |
+
+Use `npm run test:recovery` for the isolated Drive test alone. It uses two disposable servers on spare ports. None of these commands loads a live Telegram bot or requests an actual wallet signature.
+
+### Individual checks
 
 ```sh
 (cd realm && gno fmt -diff . && gno lint . && gno test -v .)

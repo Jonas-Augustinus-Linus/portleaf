@@ -210,7 +210,8 @@ async function library(){
   const job=++libraryId
   $('library').innerHTML='<div class="title"><h1>'+t('library')+'</h1><div class="tools">'+square('note','note','newNote')+button('upload',t('upload'),'main','upload')+'</div></div>'+
     '<div class="tabs">'+['all','mine','image','video','other'].map(k=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+t(k)+'</button>').join('')+
-    '<div class="layout"><button id="grid" aria-label="'+t('grid')+'" aria-pressed="'+(layout==='cards')+'">'+icon('grid',17)+'</button><button id="list" aria-label="'+t('list')+'" aria-pressed="'+(layout==='rows')+'">'+icon('list',17)+'</button></div></div><div id="items" class="'+layout+'"></div><div class="footnote" id="pages">'+icon('cube',16)+t('chainNote')+'</div>'
+    '<div class="layout"><button id="grid" aria-label="'+t('grid')+'" aria-pressed="'+(layout==='cards')+'">'+icon('grid',17)+'</button><button id="list" aria-label="'+t('list')+'" aria-pressed="'+(layout==='rows')+'">'+icon('list',17)+'</button></div></div><div id="items" class="'+layout+'"></div><div class="drive-foot"><div class="footnote" id="pages">'+icon('cube',16)+t('chainNote')+'</div>'+button('backupOpen',t('backupOpen'),'backup-link','files')+'</div>'
+  $('backupOpen').onclick=()=>backups()
   $('grid').onclick=()=>{layout='cards';library()}
   $('list').onclick=()=>{layout='rows';library()}
   $('note').onclick=()=>wallet(()=>upload(null,true))
@@ -375,6 +376,8 @@ async function details(meta,latest=meta){
         unlockPanel(extra,blob,lang)
       }catch{if(extra.isConnected)extra.textContent=t('lockMissing')}
     }
+    link.parentElement.insertAdjacentHTML('afterend','<div class="backup-actions">'+button('driveBackup',t('backupTitle'),'backup-link','files')+'</div>')
+    $('driveBackup').onclick=()=>backups(meta)
     if(embedded?.invoice){
       const invoice=embedded.invoice
       link.parentElement.insertAdjacentHTML('afterend','<div class="group">'+button('attachRequest',t('attachRequest'),'secondary wide','wallet')+'</div>')
@@ -418,13 +421,26 @@ async function protect(file,old){
   }catch{if(valid())box.textContent=t('lockMissing')}
 }
 const supported=['image/webp','image/png','image/jpeg','image/gif','video/mp4','video/webm','text/plain','application/pdf','application/octet-stream']
-function upload(old=null,note=false,provided=null){
-  const stamp=dialog(t(old?'update':note?'newNote':'uploadFile'),
+async function backups(meta=null){
+  const stamp=dialog(t(meta?'backupTitle':'backupOpen'),'<div id="backupBody">'+busy(t('load'))+'</div>')
+  const box=$('backupBody')
+  const valid=()=>stamp===dialogId&&modal.open&&box.isConnected&&(!embedded||embedded.target.isConnected)
+  try{
+    if(state.chain!=='dev'||state.realm!=='gno.land/r/demo/portleaf')throw Error()
+    const {backupPanel}=await import('./backup-ui.js')
+    if(valid())backupPanel(box,meta,{valid,t,size,button,icon,esc,request,read,
+      review:(file,version)=>wallet(()=>upload(null,false,file,version))})
+  }catch{if(valid())box.innerHTML='<p class="warning">'+t('backupFailed')+'</p>'}
+}
+function upload(old=null,note=false,provided=null,backupVersion=0){
+  const ciphertext=backupVersion>0&&sealedName(provided.name)
+  const stamp=dialog(t(backupVersion?'restoreReview':old?'update':note?'newNote':'uploadFile'),
+    (backupVersion?'<p class="hint">v'+backupVersion+' → v1 · '+t('restoreCopy')+'</p>':'')+
     (old?'<p>'+esc(old.name)+' · v'+old.revision+' → v'+(old.revision+1)+'</p><p class="hint">'+t('keep')+'</p>':'')+
     (note?'<div class="note"><label>'+t('noteName')+'<input id="filename" value="'+t('note')+'.txt" maxlength="110"></label><label>'+t('note')+'<textarea rows="5" id="writing" placeholder="'+t('notePlaceholder')+'"></textarea></label></div>':
        provided?'':'<input id="picker" type="file" hidden accept="'+supported.join(',')+',image/avif,video/quicktime"><button class="drop" id="drop">'+icon('upload',24)+'<b>'+t('choose')+'</b><small>'+t('drop')+'</small><small>'+t('size')+'</small></button>')+
     '<div id="reviewFile" aria-live="polite"></div><p class="warning">'+t('public')+'</p>'+
-    '<div class="group">'+button('cancel',t('cancel'),'secondary')+button('save',t('plainSave'),'main','upload')+'</div>')
+    '<div class="group">'+button('cancel',t('cancel'),'secondary')+button('save',t(ciphertext?'restoreSealed':'plainSave'),'main','upload')+'</div>')
   $('cancel').onclick=()=>modal.close()
   $('save').disabled=true
   const summary=$('reviewFile')
@@ -479,7 +495,9 @@ function upload(old=null,note=false,provided=null){
     }
     const previousLocked=old&&sealedName(old.name)
     const canLock=file.size<=191*1024
-    if(canLock){
+    if(ciphertext){
+      summary.insertAdjacentHTML('beforeend','<p class="hint">'+t('backupKey')+'</p>')
+    }else if(canLock){
       summary.insertAdjacentHTML('beforeend','<div class="lockChoice">'+button('encryptDoc',t('lock'),'secondary wide')+
         '<p class="hint">'+t(previousLocked?'lockUpdate':'lockHint')+'</p></div>')
       $('encryptDoc').onclick=()=>{
@@ -495,7 +513,7 @@ function upload(old=null,note=false,provided=null){
       $('save').disabled=true
       try{
         release()
-        await postFile(file,old,()=>n===gen&&stamp===dialogId&&modal.open)
+        await postFile(file,old,()=>n===gen&&stamp===dialogId&&modal.open,ciphertext)
       }catch(e){if(stamp===dialogId&&n===gen)summary.innerHTML='<p class="warning">'+t(e.message==='key'?'lockKey':'fileError')+'</p>'}
     }
   }

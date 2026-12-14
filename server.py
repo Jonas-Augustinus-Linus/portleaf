@@ -17,6 +17,8 @@ STATIC = {'/':('index.html','text/html; charset=utf-8'), '/app.js':('app.js','te
           '/lock.js':('lock.js','text/javascript'), '/lock-ui.js':('lock-ui.js','text/javascript'),
           '/fit.js':('fit.js','text/javascript'), '/style.css':('style.css','text/css'),'/ubuntu.woff2':('ubuntu.woff2','font/woff2'),
           '/ubuntu-license.txt':('ubuntu-license.txt','text/plain')}
+for name in ('zip.js','backup.js','backup-ui.js'):
+    STATIC['/'+name]=(name,'text/javascript')
 for lang in ('en','ko','de','fr','es'):
     STATIC['/'+lang+'.json']=(lang+'.json','application/json')
 

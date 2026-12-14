@@ -1,0 +1,66 @@
+"""Static consistency checks for a checkout or an unpacked source release."""
+import base64
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import unittest
+
+from gateway import STATIC
+from server import STATIC as LAB_STATIC
+
+ROOT = Path(__file__).resolve().parents[1]
+LANGS = ('en', 'de', 'es', 'fr', 'ko')
+
+
+class PreviewAssets(unittest.TestCase):
+    def test_translation_keys(self):
+        def unique(entries):
+            self.assertEqual(len(entries), len(dict(entries)), 'duplicate key')
+            return dict(entries)
+
+        for folder in ['dashboard', 'web']:
+            baseline = None
+            for lang in LANGS:
+                with self.subTest(folder=folder, lang=lang):
+                    catalog = ROOT / folder / (lang + '.json')
+                    values = json.loads(catalog.read_text(encoding='utf-8'), object_pairs_hook=unique)
+                    self.assertTrue(all(isinstance(v, str) and v.strip() for v in values.values()))
+                    if baseline is None:
+                        baseline = set(values)
+                    self.assertEqual(set(values), baseline)
+                    route = '/' + ('hub-' if folder == 'dashboard' else '') + catalog.name
+                    self.assertEqual(STATIC[route][0], catalog)
+
+    def test_dashboard_routes(self):
+        module = re.compile(r"""(?:\bfrom\s*|\bimport\(\s*)['"](?:\.?/)([-\w]+\.js)['"]""")
+        for route, (path, mime) in STATIC.items():
+            with self.subTest(route=route):
+                self.assertTrue(path.is_file() and path.stat().st_size > 0)
+                if path.suffix == '.js':
+                    self.assertEqual(mime, 'text/javascript')
+                    for name in module.findall(path.read_text(encoding='utf-8')):
+                        self.assertIn('/' + name, STATIC)
+        for route, (name, mime) in LAB_STATIC.items():
+            path = ROOT / 'web' / name
+            self.assertEqual(STATIC['/lab' if route == '/' else route], (path, mime))
+        for name in ['backup.js', 'backup-ui.js', 'zip.js', 'lock.js', 'lock-ui.js']:
+            self.assertIn('/' + name, LAB_STATIC)
+
+    def test_checker_matches_receipt_zip(self):
+        checker = STATIC['/Portleaf-offline.html'][0].read_bytes()
+        exporter = STATIC['/archive.js'][0].read_text(encoding='utf-8')
+        pins = re.findall(r"const checkerDigest='([a-f0-9]{64})'", exporter)
+        self.assertEqual(pins, [sha256(checker).hexdigest()])
+        self.assertLessEqual(len(checker), 131072)
+        for tag in ['script', 'style']:
+            body, = re.findall(f'<{tag}>(.*?)</{tag}>', checker.decode(), re.S)
+            pin = base64.b64encode(sha256(body.encode()).digest()).decode()
+            self.assertIn(f"{tag}-src 'sha256-{pin}'".encode(), checker)
+
+    def test_lazy_backup_code(self):
+        for entry in ['/', '/lab']:
+            source = STATIC[entry][0].read_text(encoding='utf-8')
+            self.assertNotRegex(source, r'(backup(-ui)?|archive|zip)\.js')
+        app = STATIC['/app.js'][0].read_text(encoding='utf-8')
+        self.assertIn("import('./backup-ui.js')", app)

@@ -136,5 +136,21 @@
   "lockKey": "Ne téléversez pas votre clé.",
   "plainSave": "Stocker en clair",
   "encrypted": "Fichier chiffré",
-  "lockMissing": "Chiffrement indisponible. Rouvrez le fichier."
+  "lockMissing": "Chiffrement indisponible. Rouvrez le fichier.",
+  "backupOpen": "Ouvrir une sauvegarde Drive",
+  "backupTitle": "Sauvegarder le fichier",
+  "backupHelp": "Gardez cette version avant la réinitialisation du réseau de test. Vous pouvez inclure jusqu’à 19 versions antérieures dans le même ZIP.",
+  "backupEarlier": "Inclure les versions précédentes",
+  "backupWarning": "Le ZIP est en clair. Il contient l’adresse du portefeuille, les noms des fichiers et les versions non chiffrées. Gardez chaque clé .jwk à part.",
+  "backupMake": "Vérifier et créer le ZIP",
+  "backupSave": "Télécharger le ZIP",
+  "backupFailed": "Certaines versions n’ont pas pu être vérifiées. Vérifiez votre connexion puis rouvrez le fichier.",
+  "backupChoose": "Choisir un ZIP Drive",
+  "restoreHelp": "Choisissez le ZIP créé via « Sauvegarder le fichier ». Le contrôle se fait sur cet appareil. N’ouvrez que des copies de confiance.",
+  "backupInvalid": "Le ZIP Drive est invalide ou modifié. Utilisez le ZIP d’origine sans le recompresser.",
+  "backupChecked": "Toutes les versions correspondent au manifeste du ZIP.",
+  "backupKey": "Cette version reste chiffrée. Conservez la clé .jwk d’origine pour l’ouvrir.",
+  "restoreCopy": "La version choisie sera enregistrée dans un nouveau fichier du portefeuille de test actuel. La copie ne restaure ni les anciens portefeuilles, ni les liens, ni les paiements.",
+  "restoreReview": "Vérifier la copie",
+  "restoreSealed": "Enregistrer la copie chiffrée"
 }

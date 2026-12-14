@@ -49,23 +49,35 @@ export async function seal(file){
   return {encrypted,recovery}
 }
 
+function readEnvelope(kid,bytes){
+  const parts=decoder.decode(bytes).split('.')
+  requireValue(parts.length===5&&parts[0]===header(kid)&&parts[1]==='')
+  const iv=decode(parts[2]),cipher=decode(parts[3]),tag=decode(parts[4])
+  requireValue(iv.length===12&&cipher.length>0&&cipher.length<=inputLimit&&tag.length===16)
+  return {iv,cipher,tag,head:parts[0]}
+}
+
+// Structure only. Only unseal() can authenticate the ciphertext with its separate key.
+export function checkEnvelope(name,bytes){
+  requireValue(isSealed(name))
+  const kid=name.slice(9,-4)
+  requireValue(decode(kid).length===16)
+  readEnvelope(kid,bytes)
+}
+
 export async function unseal(encrypted,recovery){
   requireValue(encrypted?.size>=1&&encrypted.size<=262144&&recovery?.size>0&&recovery.size<=2048)
   const raw=decoder.decode(await recovery.arrayBuffer())
   const secret=JSON.parse(raw)
   const {kid,k,pl_name:name}=secret
   requireValue(raw===compact(record(kid,k,name))&&plainName(name)&&decode(kid).length===16&&decode(k).length===32)
-  const compactText=decoder.decode(await encrypted.arrayBuffer())
-  const parts=compactText.split('.')
-  requireValue(parts.length===5&&parts[0]===header(kid)&&parts[1]==='')
-  const iv=decode(parts[2]),cipher=decode(parts[3]),tag=decode(parts[4])
-  requireValue(iv.length===12&&cipher.length>0&&cipher.length<=inputLimit&&tag.length===16)
+  const {iv,cipher,tag,head}=readEnvelope(kid,await encrypted.arrayBuffer())
   const key=await crypto.subtle.importKey('jwk',{kty:'oct',alg:'A256GCM',k,ext:false,key_ops:['decrypt']},
       {name:'AES-GCM'},false,['decrypt'])
   const joined=new Uint8Array(cipher.length+16)
   joined.set(cipher)
   joined.set(tag,cipher.length)
-  const rawFile=await crypto.subtle.decrypt(algo(iv,parts[0]),key,joined)
+  const rawFile=await crypto.subtle.decrypt(algo(iv,head),key,joined)
   // Treat key-supplied names as untrusted. Never render decrypted content.
   const safe=/\.(txt|png|jpe?g|webp|gif|mp4|webm|pdf|bin)$/i.test(name)?name:'Portleaf-'+kid+'.bin'
   return new File([rawFile],safe,{type:'application/octet-stream'})
@@ -86,4 +98,3 @@ export function saveLocal(file){
   anchor.click()
   setTimeout(()=>URL.revokeObjectURL(url),4000)
 }
-

@@ -28,6 +28,8 @@ STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/app.js':(WEB/'app.js','text/javascript'),'/fit.js':(WEB/'fit.js','text/javascript'),
         '/style.css':(WEB/'style.css','text/css'),'/ubuntu.woff2':(WEB/'ubuntu.woff2','font/woff2'),
         '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
+for name in ('zip.js','backup.js','backup-ui.js'):
+    STATIC['/'+name]=(WEB/name,'text/javascript')
 for name in ('dashboard.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
 for lang in ('en','de','fr','ko','es'):

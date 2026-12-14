@@ -136,5 +136,21 @@
   "lockKey": "Do not upload your recovery key.",
   "plainSave": "Save unencrypted",
   "encrypted": "Encrypted file",
-  "lockMissing": "Encryption tools unavailable. Reopen the file to retry."
+  "lockMissing": "Encryption tools unavailable. Reopen the file to retry.",
+  "backupOpen": "Open Drive backup",
+  "backupTitle": "Back up file",
+  "backupHelp": "Save this version before the chain resets. You can include up to 19 earlier versions in the same ZIP.",
+  "backupEarlier": "Include earlier versions",
+  "backupWarning": "The ZIP is unencrypted. It includes the wallet address, filenames and any unencrypted versions. Keep each .jwk key separately.",
+  "backupMake": "Check files and create ZIP",
+  "backupSave": "Download ZIP",
+  "backupFailed": "Could not verify every version. Check your connection and reopen the file.",
+  "backupChoose": "Choose Drive ZIP",
+  "restoreHelp": "Choose the ZIP from Back up file. The check runs on this device. Only use copies you trust.",
+  "backupInvalid": "This Drive ZIP is invalid or has changed. Use the original ZIP without repacking it.",
+  "backupChecked": "All versions match the ZIP manifest.",
+  "backupKey": "This version stays encrypted. To open it, keep its original .jwk key.",
+  "restoreCopy": "Saving adds the selected version as a new file under your current demo wallet. It cannot restore old wallets, links or payments.",
+  "restoreReview": "Review new copy",
+  "restoreSealed": "Save encrypted copy"
 }

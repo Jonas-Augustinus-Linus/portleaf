@@ -43,6 +43,7 @@ assert.ok(target.origin==='http://127.0.0.1:8188'||(target.protocol==='https:'&&
      await p.waitForSelector('#items')
      await p.waitForLoadState('networkidle')
      assert.ok(!requests.some(s=>s.startsWith('/api/content/')))
+     assert.ok(!requests.some(s=>['/zip.js','/backup.js','/backup-ui.js','/archive.js'].includes(s)))
    }else assert.ok(requests.includes('/live/quote')&&requests.includes('/live/feeds')&&requests.includes('/ubuntu.woff2'))
    assert.deepEqual(problems,[])
    await ctx.close()

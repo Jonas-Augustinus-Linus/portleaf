@@ -136,5 +136,21 @@
   "lockKey": "No subas tu clave de recuperación.",
   "plainSave": "Guardar sin cifrar",
   "encrypted": "Archivo cifrado",
-  "lockMissing": "Cifrado no disponible. Vuelve a abrir el archivo."
+  "lockMissing": "Cifrado no disponible. Vuelve a abrir el archivo.",
+  "backupOpen": "Abrir copia de Drive",
+  "backupTitle": "Guardar copia del archivo",
+  "backupHelp": "Guarda esta versión antes del reinicio de la red de prueba. Puedes incluir hasta 19 versiones anteriores en el mismo ZIP.",
+  "backupEarlier": "Incluir versiones anteriores",
+  "backupWarning": "El ZIP no está cifrado. Incluye la dirección de la cartera, los nombres y las versiones sin cifrar. Guarda cada clave .jwk por separado.",
+  "backupMake": "Verificar y crear ZIP",
+  "backupSave": "Descargar ZIP",
+  "backupFailed": "No se pudieron verificar todas las versiones. Comprueba la conexión y vuelve a abrir el archivo.",
+  "backupChoose": "Elegir ZIP de Drive",
+  "restoreHelp": "Elige el ZIP creado con «Guardar copia del archivo». La revisión se hace en este dispositivo. Abre solo copias de confianza.",
+  "backupInvalid": "El ZIP de Drive no es válido o ha cambiado. Usa el ZIP original sin volver a comprimirlo.",
+  "backupChecked": "Todas las versiones coinciden con el manifiesto del ZIP.",
+  "backupKey": "Esta versión sigue cifrada. Necesitas la clave .jwk original para abrirla.",
+  "restoreCopy": "La versión elegida se guardará como archivo nuevo en tu cartera de prueba actual. Esta copia no recupera carteras, enlaces ni pagos anteriores.",
+  "restoreReview": "Revisar copia",
+  "restoreSealed": "Guardar copia cifrada"
 }

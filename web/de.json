@@ -136,5 +136,21 @@
   "lockKey": "Schlüsseldatei nicht hochladen.",
   "plainSave": "Unverschlüsselt speichern",
   "encrypted": "Verschlüsselte Datei",
-  "lockMissing": "Verschlüsselung nicht verfügbar. Datei erneut öffnen."
+  "lockMissing": "Verschlüsselung nicht verfügbar. Datei erneut öffnen.",
+  "backupOpen": "Drive-Sicherung öffnen",
+  "backupTitle": "Datei sichern",
+  "backupHelp": "Sichern Sie diese Version vor dem Zurücksetzen der Testkette. Bis zu 19 frühere Versionen können im selben ZIP gespeichert werden.",
+  "backupEarlier": "Frühere Versionen einbeziehen",
+  "backupWarning": "Das ZIP ist unverschlüsselt. Es enthält die Wallet-Adresse, Dateinamen und alle ausgewählten Klartextversionen. Bewahren Sie jeden .jwk-Schlüssel separat auf.",
+  "backupMake": "Dateien prüfen und ZIP erstellen",
+  "backupSave": "ZIP herunterladen",
+  "backupFailed": "Nicht alle Versionen konnten geprüft werden. Prüfen Sie die Verbindung und öffnen Sie die Datei erneut.",
+  "backupChoose": "Drive-ZIP auswählen",
+  "restoreHelp": "Wählen Sie die ZIP-Datei aus „Datei sichern“. Die Prüfung erfolgt auf diesem Gerät. Öffnen Sie nur vertrauenswürdige Kopien.",
+  "backupInvalid": "Diese Drive-Sicherung ist ungültig oder verändert. Verwenden Sie die ursprüngliche ZIP-Datei, ohne sie erneut zu packen.",
+  "backupChecked": "Alle Versionen stimmen mit dem ZIP-Verzeichnis überein.",
+  "backupKey": "Diese Version bleibt verschlüsselt. Zum Öffnen benötigen Sie den ursprünglichen .jwk-Schlüssel.",
+  "restoreCopy": "Die gewählte Version wird als neue Datei in der aktuellen Test-Wallet gespeichert. Frühere Wallets, Links und Zahlungen können Sie damit nicht wiederherstellen.",
+  "restoreReview": "Neue Kopie prüfen",
+  "restoreSealed": "Verschlüsselte Kopie speichern"
 }

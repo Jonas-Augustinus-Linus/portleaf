@@ -46,7 +46,7 @@ module.exports=async function checkArchive(page,proof,filename=null,body=null,ne
   assert.ok(zip.length<410000&&zip.length>30000)
   await page.click('#dismiss')
   page.off('request',track)
-  assert.ok(paths.every(([m,p])=>m==='GET'&&(['/archive.js','/Portleaf-offline.html'].includes(p)||/^\/native\/(content|manifest)\//.test(p))),JSON.stringify(paths))
+  assert.ok(paths.every(([m,p])=>m==='GET'&&(['/archive.js','/zip.js','/Portleaf-offline.html'].includes(p)||/^\/native\/(content|manifest)\//.test(p))),JSON.stringify(paths))
   console.log('PASS offline ZIP',filename||'no attachment',zip.length)
   return zip
 }
