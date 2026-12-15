@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from hub import chain, dex, live, markets, updates
-from hub.transport import Invalid, Snapshots, Unavailable
+from hub.transport import Invalid, RetryLater, Snapshots, Unavailable, fetch_bytes, retry_delay
 
 NOW = 1800000000
 TOP = dict(height=500, time=NOW, chain='gnoland-1')
@@ -59,6 +59,48 @@ class MarketData(TestCase):
         now[0] = 955
         self.assertFalse(get(lambda:dict(price=42))['cachedStale'])
         self.assertEqual(get(fail)['price'],42)
+
+    def test_rate_limit_covers_currencies_but_not_onchain_reads(self):
+        now = [100]
+        cache = Snapshots(lambda:now[0])
+        def read(key, fn):
+            return cache.get(key, fn, fresh=5, stale=9, provider='coingecko')
+        self.assertEqual(read('eur',lambda:dict(tick=9))['tick'],9)
+        def throttle():
+            raise RetryLater(8)
+
+        now[0] = 104
+        with self.assertRaises(RetryLater) as issue:
+            read('usd',throttle)
+        self.assertEqual(issue.exception.delay,8)
+        self.assertFalse(read('eur',self.fail)['cachedStale'])
+        self.assertFalse(cache.get('pool',lambda:dict(spot=14))['cachedStale'])
+        now[0] = 106.75
+        self.assertTrue(read('eur',self.fail)['cachedStale'])
+        with self.assertRaises(RetryLater) as issue:
+            read('krw',self.fail)
+        self.assertEqual(issue.exception.delay,6)
+        now[0] = 111
+        with self.assertRaises(RetryLater) as issue:
+            read('eur',self.fail)
+        self.assertEqual(issue.exception.delay,1)
+        now[0] = 112
+        self.assertFalse(read('usd',lambda:dict(tick=10))['cachedStale'])
+        self.assertEqual(read('krw',lambda:dict(tick=7))['tick'],7)
+
+    def test_retry_after_validation_and_transport(self):
+        from urllib.error import HTTPError
+        with patch('hub.transport.time.time',return_value=0):
+            self.assertEqual(retry_delay('Thu, 01 Jan 1970 00:00:09 GMT'),9)
+        for bad in [None,'-7','33\\n','9'*90,'not a date']:
+            self.assertEqual(retry_delay(bad),60)
+        self.assertEqual(RetryLater(0).delay,1)
+        self.assertEqual(RetryLater(999999999).delay,86400)
+        with patch('hub.transport.urllib.request.build_opener') as build:
+            build.return_value.open.side_effect=HTTPError('https://invalid',429,'limit',{'Retry-After':'11'},None)
+            with self.assertRaises(RetryLater) as issue:
+                fetch_bytes('https://invalid')
+        self.assertEqual(issue.exception.delay,11)
 
     def test_index_and_rpc_disagreement(self):
         data = dict(latestBlockHeight=501,getBlocks=blocks(497,501))

@@ -40,6 +40,19 @@ class GatewayTests(unittest.TestCase):
                 self.assertEqual(err.code,status)
                 return json.load(err)
 
+    def test_chart_respects_shared_retry_after(self):
+        from hub.transport import RetryLater,Snapshots
+        with patch.object(self.app,'snapshots',Snapshots(lambda:100)), \
+             patch('gateway.markets.curve',side_effect=RetryLater(7)) as load:
+            for iso in ('usd','eur'):
+                with self.assertRaises(HTTPError) as error:
+                    self.client.open(self.base+'/live/chart?currency='+iso+'&days=1',timeout=3)
+                with error.exception as r:
+                    self.assertEqual(r.code,503)
+                    self.assertEqual(r.headers.get('Retry-After'),'7')
+                    self.assertEqual(json.load(r),{'error':'unavailable'})
+            load.assert_called_once_with('usd','1')
+
     def test_filter(self):
         for path in ['/config','/../port.py','/api/tx','/api/auth','/bot-token','/public/key','/demo/api/start','/live/unknown']:
             self.req(path,status=404)

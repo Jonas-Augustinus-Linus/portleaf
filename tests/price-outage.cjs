@@ -9,6 +9,7 @@ const base='http://127.0.0.1:8188'
     page.setDefaultTimeout(14000)
     const errors=[],chain='gnoland-1',time=Math.floor(Date.now()/1000)
     let enabled=false,height=90
+    const attempts=[]
     page.on('pageerror',e=>errors.push(e.message))
     await page.route('**/live/**',async route=>{
       const req=route.request(),u=new URL(req.url())
@@ -19,7 +20,12 @@ const base='http://127.0.0.1:8188'
       }
       if(u.pathname==='/live/chart'){
         if(!enabled)return route.fulfill({status:503,json:{error:'unavailable'}})
-        return route.fulfill({json:{currency:'usd',days:'1',time,asset:'gno-land',cachedStale:true,
+        const currency=u.searchParams.get('currency')
+        if(currency==='eur'){
+          attempts.push(Date.now())
+          if(attempts.length===1)return route.fulfill({status:503,headers:{'Retry-After':'2'},json:{error:'unavailable'}})
+        }
+        return route.fulfill({json:{currency,days:'1',time,asset:'gno-land',cachedStale:true,
           points:[[time-86400,0.03],[time-100,0.05],[time,0.06]]}})
       }
       assert.equal(u.pathname,'/live/prices')
@@ -48,7 +54,19 @@ const base='http://127.0.0.1:8188'
       const ids=[...document.querySelectorAll('[id]')].map(el=>el.id)
       return new Set(ids).size===ids.length
     }))
+    await page.selectOption('#currency','eur')
+    await page.waitForSelector('#chartResume')
+    assert.match(await page.innerText('#chartResume'),/Retrying/)
+    assert.equal(await page.locator('#priceCursor').count(),0)
+    assert.match(await page.innerText('#poolTrend output'),/GNS/)
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    await page.waitForSelector('#priceCursor')
+    assert.equal(attempts.length,2)
+    assert(attempts[1]-attempts[0]>=2000)
+    assert.match(await page.innerText('#plot output'),/€/)
+    assert.equal(await page.locator('#chartResume').count(),0)
     assert.deepEqual(errors,[])
+    console.log('PASS Retry-After and automatic recovery on a different currency')
     console.log('PASS independent pool history, delayed fiat label and recovery on mobile')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

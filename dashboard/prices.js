@@ -88,8 +88,24 @@ async function chart(retry=true){
     const late=v.cachedStale||now()-v.time>3600
     trend(v.points,plot,false,late)
     nextChart=now()+(late?60:300)
-  }catch{
+  }catch(e){
     if(turn!==serial||!plot.isConnected)return
+    if(e.retryAfter){
+      nextChart=now()+e.retryAfter+.25
+      const matching=history?.currency===unit&&history.days===span&&now()-history.time<3600
+      if(matching)trend(history.points,plot,false,true)
+      else plot.innerHTML=''
+      const note=document.createElement('div')
+      note.id='chartResume'
+      note.className=matching?'hint':'plotStatus'
+      note.setAttribute('role','status')
+      note.textContent=t('chartResume')+' '+formatTime(Math.ceil(nextChart))
+      plot.append(note)
+      setTimeout(()=>{
+        if(turn===serial&&plot.isConnected&&!document.hidden&&navigator.onLine!==false)chart()
+      },1000*e.retryAfter+300)
+      return
+    }
     if(retry===true&&navigator.onLine!==false){
       setTimeout(()=>{if(turn===serial&&plot.isConnected)chart(false)},3200)
       return

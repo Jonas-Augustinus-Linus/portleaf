@@ -188,7 +188,7 @@ def board(cache, key):
         tasks = {'pool': executor.submit(cache.get, ('pool', key), lambda: pool(key), 55, 360),
                  'current': executor.submit(cache.get, ('spot', key), lambda: spot(key), 2, 90)}
         if key == 'main':
-            tasks['fiat'] = executor.submit(cache.get, 'fiat', fiat, 180, 900)
+            tasks['fiat'] = executor.submit(cache.get, 'fiat', fiat, 180, 900, provider='coingecko')
         rows = {}
         for name, task in tasks.items():
             try:

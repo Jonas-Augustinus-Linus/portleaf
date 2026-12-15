@@ -328,5 +328,6 @@
   "newRecord": "Garder une photo ou un lien",
   "newActivity": "Voir les transactions récentes",
   "poolTrend": "Moyennes sur 5 min",
-  "poolPartial": "Seules les périodes avec assez de relevés sont affichées. Un tiret indique une moyenne indisponible."
+  "poolPartial": "Seules les périodes avec assez de relevés sont affichées. Un tiret indique une moyenne indisponible.",
+  "chartResume": "Graphique retardé. Nouvel essai à"
 }

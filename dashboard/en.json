@@ -328,5 +328,6 @@
   "newRecord": "Save a photo or link",
   "newActivity": "Show updated transactions",
   "poolTrend": "5-minute averages",
-  "poolPartial": "Only periods with enough pool observations are shown. A dash means the average is unavailable."
+  "poolPartial": "Only periods with enough pool observations are shown. A dash means the average is unavailable.",
+  "chartResume": "Chart delayed. Retrying at"
 }

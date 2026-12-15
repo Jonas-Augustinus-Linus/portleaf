@@ -17,7 +17,7 @@ from urllib.parse import parse_qsl, urlsplit
 from durable import COOKIE_AGE, notify_ready
 from hub import chain, signals, alerts, activity, bridge, markets, updates, dex, live
 import journal_server as journal
-from hub.transport import Invalid, Unavailable, Snapshots
+from hub.transport import Invalid, Unavailable, RetryLater, Snapshots
 
 ROOT=Path(__file__).resolve().parent
 APP=ROOT/'dashboard'
@@ -80,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
         self.connection.settimeout(18)
         self.cookies_out=[]
 
-    def reply(self,value,status=200,mime='application/json',asset=False):
+    def reply(self,value,status=200,mime='application/json',asset=False,retry_after=None):
         data=value if isinstance(value,bytes) else json.dumps(value,ensure_ascii=False,separators=(',',':')).encode()
         if asset:
             # Cache only static, public code and fonts. A weak validator works
@@ -90,6 +90,7 @@ class Handler(BaseHTTPRequestHandler):
                 status=304
         self.send_response(status)
         if status==429:self.send_header('Retry-After','4')
+        elif retry_after is not None:self.send_header('Retry-After',str(retry_after))
         encodable=self.command=='GET' and len(data)>480 and not mime.startswith(('font/','application/octet-stream'))
         if encodable:self.send_header('Vary','Accept-Encoding')
         if (status!=304 and self.command=='GET' and len(data)>480 and not mime.startswith(('font/','application/octet-stream')) and
@@ -214,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
             if set(params)-{'currency','days'}:raise Invalid('params')
             iso,days=params.get('currency','usd'),params.get('days','1')
             if iso not in ('usd','eur','krw') or days not in ('1','7'):raise Invalid('range')
-            return cache.get(('chart',iso,days),lambda:markets.curve(iso,days),fresh=300,stale=900)
+            return cache.get(('chart',iso,days),lambda:markets.curve(iso,days),fresh=300,stale=900,provider='coingecko')
         if path=='/live/solana':
             if params:raise Invalid('params')
             return cache.get('gno-solana',bridge.snapshot,fresh=60,stale=180)
@@ -321,6 +322,8 @@ class Handler(BaseHTTPRequestHandler):
         try:self.handle_request(write)
         except (BrokenPipeError,ConnectionResetError):pass
         except Invalid as exc:self.reply({'error':str(exc)},400)
+        except RetryLater as exc:
+            self.reply({'error':'unavailable'},503,retry_after=exc.delay)
         except Unavailable as exc:
             safe=str(exc) if str(exc) in ('missing','mismatch','bot_offline','stale','quote') else 'unavailable'
             self.reply({'error':safe},503)

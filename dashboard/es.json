@@ -328,5 +328,6 @@
   "newRecord": "Guardar foto o enlace",
   "newActivity": "Ver transacciones recientes",
   "poolTrend": "Medias de 5 min",
-  "poolPartial": "Solo se muestran los periodos con suficientes datos. Un guion indica que falta la media."
+  "poolPartial": "Solo se muestran los periodos con suficientes datos. Un guion indica que falta la media.",
+  "chartResume": "Gráfico con retraso. Nuevo intento a las"
 }

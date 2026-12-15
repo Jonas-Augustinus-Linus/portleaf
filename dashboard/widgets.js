@@ -101,7 +101,11 @@ export async function api(path,data,timeout=25000){
   if(data!==undefined)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json','X-Portleaf':'dashboard'},body:JSON.stringify(data)})
   const response=await fetch('/live/'+path,options)
   const value=await response.json()
-  if(!response.ok)throw Error(value.error)
+  if(!response.ok){
+    const error=Error(value.error),delay=Number(response.headers.get('Retry-After'))
+    if(Number.isInteger(delay)&&delay>=1&&delay<=86400)error.retryAfter=delay
+    throw error
+  }
   return value
 }
 export function invoke(view){

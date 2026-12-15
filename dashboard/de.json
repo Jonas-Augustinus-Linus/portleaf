@@ -328,5 +328,6 @@
   "newRecord": "Foto oder Link sichern",
   "newActivity": "Neue Transaktionen anzeigen",
   "poolTrend": "5-Minuten-Mittelwerte",
-  "poolPartial": "Nur Zeiträume mit genügend Messwerten werden angezeigt. Ein Strich steht für fehlende Mittelwerte."
+  "poolPartial": "Nur Zeiträume mit genügend Messwerten werden angezeigt. Ein Strich steht für fehlende Mittelwerte.",
+  "chartResume": "Diagramm verzögert. Neuer Versuch um"
 }
