@@ -14,7 +14,7 @@ assert.ok(target.origin==='http://127.0.0.1:8188'||(target.protocol==='https:'&&
    if(r.method()!=='GET'||!r.url().startsWith(target.origin+'/'))issues.push('outside read-only scope')
   })
   const wait=s=>page.waitForSelector(s)
-  const url=target.origin+'/?lang=en&chain=main#signals'
+  const url=target.origin+'/?lang=en&chain=main#bridgeView'
   const [reply]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/live/solana')),page.goto(url)])
   assert.equal(reply.status(),200)
   const source=await reply.json()
@@ -59,7 +59,7 @@ assert.ok(target.origin==='http://127.0.0.1:8188'||(target.protocol==='https:'&&
    fixture.solana={time:now,slot:100}
    fixture.routes.forEach(r=>r.supply=r.expected)
    change(fixture)
-   await page.goto(url.replace('#signals','&case='+(++scenario)+'#signals'))
+   await page.goto(url.replace('#bridgeView','&case='+(++scenario)+'#bridgeView'))
    await wait(selector)
   }
   await test(d=>{d.solana=null;d.routes.forEach(r=>r.supply=null)},'#sbReport .warning')

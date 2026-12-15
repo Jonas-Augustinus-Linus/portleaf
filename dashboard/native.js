@@ -276,7 +276,7 @@ async function proof(d,p,v){
     target.innerHTML='<div class="verified">'+icon('check')+t('nCheck')+'</div>'+
       line('blockNumber','#'+number(item.height))+'<code class="pub">'+item.hex+'</code>'+
       '<div class="nButtons">'+btn('proofCopy','copy','copy','secondary')+
-        btn('proofSave','JSON','save','secondary')+btn('proofPrint','paper','receipt','secondary')+btn('proofChat','telegram','send','secondary')+'</div>'+btn('proofArchive','nArchive','save','main wide')
+        btn('proofSave','JSON','save','secondary')+btn('proofPrint','paper','receipt','secondary')+(ui.preview?'':btn('proofChat','telegram','send','secondary'))+'</div>'+btn('proofArchive','nArchive','save','main wide')
     copy('proofCopy',item.hex)
     on('proofChat',async()=>{
       const seq=sheet(t('telegram'),waiting())
@@ -349,7 +349,7 @@ function bill(d,p,v){
     (open&&!owner&&d.address?btn('nPay','nPay','send','main wide'):'')+
     (open&&!d.address?msg('nHint'):'')+
     '<div class="nButtons">'+btn('nLink','nCopy','link','secondary')+(open&&owner?btn('nCancel','nCancel','','secondary'):'')+'</div>'+
-    (open&&owner?btn('nWatch','nAlert','alerts','secondary wide'):'')+msg('nShare')
+    (open&&owner&&!ui.preview?btn('nWatch','nAlert','alerts','secondary wide'):'')+msg('nShare')
   on('nWatch',()=>paymentAlert(d,p))
   copy('nLink',ticketLink(p))
   on('nSwitch',()=>change(1-d.actor))

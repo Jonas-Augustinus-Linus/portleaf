@@ -1,0 +1,272 @@
+"""Deterministic coverage for the public observation path. No real network or secrets."""
+from datetime import datetime, timezone
+from unittest import TestCase
+from unittest.mock import patch
+
+from hub import chain, dex, live, markets, updates
+from hub.transport import Invalid, Snapshots, Unavailable
+
+NOW = 1800000000
+TOP = dict(height=500, time=NOW, chain='gnoland-1')
+
+
+def blocks(a,b):
+    return [dict(height=h, num_txs=0, chain_id='gnoland-1',
+                 time=datetime.fromtimestamp(NOW+(h-500)*4, timezone.utc).isoformat())
+            for h in range(b,a-1,-1)]
+
+
+def snap(h):
+    return dict(TOP, height=h, indexed=h, blocks=[[h,NOW+(h-500)*4,0]])
+
+
+def event(path=markets.PATH, x='2000000', y='-4000000', zero='true'):
+    values = dict(poolPath=path,token0Amount=x,token1Amount=y,zeroForOne=zero)
+    return dict(type='Swap', pkg_path=markets.POOL+'/v1',
+                attrs=[dict(key=k,value=v) for k,v in values.items()])
+
+
+def tx(h, index=0):
+    return dict(block_height=h,index=index,hash='%064x'%(h*100+index),
+                success=True,response={'events':[event(),{},event()]})
+
+
+class MarketData(TestCase):
+    def test_provider_outage_coalesces_retries_without_extending_expiry(self):
+        now = [0]
+        cache = Snapshots(lambda:now[0])
+        attempts = []
+        def fail():
+            attempts.append(now[0])
+            raise Unavailable('upstream')
+        def get(loader):
+            return cache.get('chart',loader,fresh=300,stale=900)
+        for _ in range(3):
+            with self.assertRaises(Unavailable):
+                get(fail)
+        self.assertEqual(attempts,[0])
+        self.assertFalse(cache.get('other',lambda:dict(price=41))['cachedStale'])
+        now[0] = 30
+        self.assertEqual(get(lambda:dict(price=40))['price'],40)
+        now[0] = 925
+        result = get(fail)
+        self.assertTrue(result['cachedStale'])
+        self.assertEqual(result['asOf'],30)
+        now[0] = 932
+        with self.assertRaises(Unavailable):
+            get(fail)
+        self.assertEqual(attempts,[0,925])
+        now[0] = 955
+        self.assertFalse(get(lambda:dict(price=42))['cachedStale'])
+        self.assertEqual(get(fail)['price'],42)
+
+    def test_index_and_rpc_disagreement(self):
+        data = dict(latestBlockHeight=501,getBlocks=blocks(497,501))
+        with patch.object(chain,'tip',return_value=TOP), patch.object(chain,'graph',return_value=data):
+            fresh = live.head('main')
+            self.assertEqual(fresh['indexed'],500)
+            self.assertEqual(len(fresh['blocks']),4)
+            data['getBlocks'][2]['chain_id']='onyx-1'
+            delayed=live.head('main')
+            self.assertEqual(delayed['height'],500)
+            self.assertIsNone(delayed['indexed'])
+            self.assertIsNone(delayed['lag'])
+            self.assertEqual(delayed['blocks'],[])
+
+    def test_rolling_window_rechecks_boundary(self):
+        feed=live.Rolling()
+        def load(key,first,last):
+            return blocks(first,last),[]
+        with patch.object(chain,'window',side_effect=load) as read:
+            self.assertEqual(feed.get('main',240,snap(500))['start'],261)
+            self.assertEqual(feed.get('main',240,snap(501))['start'],262)
+            read.assert_called_with('main',500,501)
+            feed.get('main',240,snap(501))
+            self.assertEqual(read.call_count,2)
+            read.side_effect=lambda *a:(blocks(502,502)+blocks(500,500),[])
+            with self.assertRaisesRegex(Unavailable,'join'):
+                feed.get('main',240,snap(502))
+            self.assertNotIn(('main',240),feed.windows)
+            with self.assertRaises(Unavailable):
+                feed.get('main',240,dict(snap(502),cachedStale=True))
+
+    def test_display_price_identity_age_and_finite_numbers(self):
+        coin={'last_updated_at':NOW-1,'usd':0.4,'eur':False,'krw':float('inf'),'usd_24h_change':-101}
+        with patch.object(markets,'fetch',return_value={'gno-land':coin,'gno':{'usd':900}}), \
+             patch.object(markets.time,'time',return_value=NOW):
+            self.assertEqual(markets.fiat()['prices'],{'usd':{'price':0.4,'change':None}})
+            for bad in (-901,61):
+                coin['last_updated_at']=NOW+bad
+                with self.assertRaises(Unavailable):
+                    markets.fiat()
+
+    def test_chart_coverage_and_order(self):
+        points=[[(NOW-86400)*1000,0.4],[(NOW-2)*1000,0.5],[NOW*1000,0.7],[NOW*1000+50,0.6]]
+        with patch.object(markets,'fetch',return_value={'prices':points}), \
+             patch.object(markets.time,'time',return_value=NOW):
+            result=markets.curve('krw','1')
+            self.assertEqual(result['points'],[[NOW-86400,0.4],[NOW-2,0.5],[NOW,0.6]])
+            with self.assertRaises(Invalid):
+                markets.curve('other','1')
+            with self.assertRaises(Unavailable):
+                markets.curve('krw','7')
+            points.reverse()
+            with self.assertRaises(Unavailable):
+                markets.curve('krw','1')
+
+    def test_only_complete_observed_intervals(self):
+        slot = '(struct{(%s int64),(0 int64),("7879" string),(true bool)} gno.land/r/gnoswap/pool.Observation)\n(undefined)'
+        raw = ('(slice[(0 int64),(0 int64),(300 int64)] []int64)\n'
+               '(slice[("1" string),("2" string),("3" string)] []string)\n(undefined)')
+        with patch.object(markets,'_read',side_effect=[slot%(NOW-634),raw]) as read:
+            self.assertEqual(markets.shorter_history('main',TOP),['1','1.0001'])
+            self.assertEqual(read.call_args.args[-1],',[]uint32{600,300,0}')
+        for value in (slot%(NOW-599),slot%(NOW+10),'invalid'):
+            with patch.object(markets,'_read',return_value=value) as read:
+                self.assertEqual(markets.shorter_history('main',TOP),[])
+                self.assertEqual(read.call_count,1)
+        with self.assertRaises(Unavailable):
+            markets.observe(raw,3)
+
+    def test_pool_identity_and_optional_history(self):
+        a,b,_=chain.route('WUGNOT')
+        vals={'GetToken0Path':a,'GetToken1Path':b,'GetSlot0SqrtPriceX96':2**97,'GetLiquidity':1}
+        def reader(key,h,k,arg):
+            self.assertEqual((key,h),('main',500))
+            if k not in vals:
+                raise Unavailable('short')
+            return f'("{vals[k]}" string) (undefined)'
+        with patch.object(chain,'tip',return_value=TOP), patch.object(markets,'_read',side_effect=reader):
+            result=markets.pool('main')
+            self.assertEqual((result['spot'],result['mean'],result['history']),('4',{},[]))
+            vals['GetToken0Path']=b
+            with self.assertRaisesRegex(Unavailable,'pair'):
+                markets.pool('main')
+
+    def test_oracle_intervals_round_down_negative_ticks(self):
+        def data(inc):
+            a=','.join(f'({-n} int64)' for n in range(13))
+            b=','.join(f'("{n*inc}" string)' for n in range(13))
+            return f'(slice[{a}] []int64) (slice[{b}] []string) (undefined)'
+        self.assertEqual(markets.observe(data(1)),[markets.tick_price(-1)]*12)
+        with self.assertRaises(Unavailable):
+            markets.observe(data(0))
+        with self.assertRaises(Unavailable):
+            markets.consult('(1 int32) ("0" string) (undefined)')
+        self.assertEqual(markets.consult('(0 int32) ("10" string) (undefined)'),'1')
+
+    def test_slow_and_fast_price_reads_are_labelled(self):
+        slow=dict(TOP,spot='2')
+        fast=dict(TOP,spot='3',height=501,time=NOW+1)
+        with patch.object(markets,'pool',return_value=slow), patch.object(markets,'spot',return_value=fast), \
+             patch.object(markets,'fiat') as money:
+            row=markets.board(Snapshots(),'onyx')
+            money.assert_not_called()
+            self.assertNotIn('fiat',row)
+            pool=row['pool']
+            self.assertEqual((pool['height'],pool['observationHeight'],pool['spot']),(501,500,'3'))
+
+    def test_fee_inclusive_comparison_at_quote_height(self):
+        quote={'in':'1000000','out':'3980000','height':123}
+        raw=f'("{2**97}" string) (undefined)'
+        with patch.object(chain,'quote',return_value=quote), patch.object(markets,'_read',return_value=raw) as read:
+            result=markets.quote('main','WUGNOT','1')
+            self.assertEqual(float(result['poolDifference']),-0.5)
+            read.assert_called_once_with('main',123,'GetSlot0SqrtPriceX96')
+
+
+class DexData(TestCase):
+    def test_direction_decimals_and_unknown_tokens(self):
+        p=dex.pair('main',markets.PATH)
+        self.assertEqual((p['base'],p['quote'],p['fee']),('GNS','WUGNOT',3000))
+        fill=dex.decode('main',event())
+        self.assertTrue(fill['buy'])
+        self.assertEqual(fill['price'],'0.5')
+        self.assertFalse(dex.decode('main',event(x='-2',y='4',zero='false'))['buy'])
+        gn=next(k for k,(name,d) in dex.TOKENS['main'].items() if name=='GNOMI')
+        path=gn+':'+chain.TOKENS['WUGNOT']+':500'
+        self.assertEqual(dex.decode('main',event(path,'1','-500000'))['price'],'0.500000')
+        self.assertIsNone(dex.decode('onyx',event(path)))
+        self.assertIsNone(dex.decode('main',event('unlisted:token:3000')))
+        for ev in (event(y='0'),event(y='1'),event(zero='false'),event(x=str(2**63))):
+            with self.assertRaises(Unavailable):
+                dex.decode('main',ev)
+
+    def test_deduplicate_boundary_but_preserve_two_legs(self):
+        pages=[[tx(500),tx(499),tx(498)],[tx(498),tx(497)]]
+        stamps={h:(1000+h,1) for h in range(497,501)}
+        with patch.object(dex,'LIMIT',3),patch.object(dex,'query_events',side_effect=pages) as query, \
+             patch.object(dex,'block_times',return_value=stamps):
+            lo,a,b,rows=dex.events('main',497,500)
+            query.assert_called_with('main',497,498)
+        self.assertEqual((lo,a,b,len(rows)),(497,1497,1500,8))
+        self.assertEqual(len({(e['hash'],e['event']) for e in rows}),8)
+        with patch.object(dex,'query_events',return_value=[tx(500),tx(500)]):
+            with self.assertRaisesRegex(Unavailable,'duplicate'):
+                dex.events('main',497,500)
+
+    def test_summary_recent_prices_and_exact_quote_units(self):
+        r=dict(dex.decode('main',event()),height=500,time=NOW,index=0,event=1)
+        older=dict(r,height=499,time=NOW-50,price='0.25',quote='1000000',buy=False)
+        hidden=dict(time=NOW,index=1,height=500,event=0)
+        summary=dex.summarize('main',snap(500),NOW-86400,NOW,[older,hidden,r,dict(older,time=NOW-86401)])
+        self.assertFalse(summary['partial'])
+        self.assertEqual(summary['omitted'],1)
+        p=summary['pairs'][0]
+        self.assertEqual((p['count'],p['buys'],p['volume'],float(p['change'])),(2,1,'3000000',100.0))
+        self.assertEqual(p['last'],r['price'])
+
+    def test_empty_advance_and_capped_increment(self):
+        reader=dex.Markets()
+        trade=dict(dex.decode('main',event()),height=500,time=NOW,index=0,event=1)
+        with patch.object(dex,'events',return_value=(1,NOW-86400,NOW,[trade])) as read:
+            orig=reader.read('main',snap(500))
+            self.assertFalse(orig['partial'])
+            same=reader.read('main',snap(501))
+            self.assertEqual(same['version'],orig['version'])
+            read.assert_called_once()
+            read.return_value=(505,NOW+20,NOW+32,[])
+            partial=reader.read('main',snap(508))
+            self.assertTrue(partial['partial'])
+            self.assertEqual(partial['pairs'],[])
+            self.assertEqual(partial['start'],NOW+20)
+            with self.assertRaises(Invalid):
+                reader.selected('main',orig['pairs'][0]['id'])
+            with self.assertRaises(Unavailable):
+                reader.read('main',dict(snap(509),cachedStale=True))
+
+
+class Notices(TestCase):
+    def test_release_pins_version_and_prerelease(self):
+        v=dict(tag_name='v1.9.0',prerelease=True,draft=False,published_at='2026-12-14T01:00:00Z')
+        with patch.object(updates,'fetch',return_value=[v,dict(v,draft=True),dict(v,tag_name='../other')]):
+            items=updates.releases()['items']
+        self.assertEqual(len(items),1)
+        self.assertEqual(items[0]['state'],'preview')
+        self.assertEqual(items[0]['url'],'https://github.com/gnolang/gno/releases/tag/v1.9.0')
+
+    def test_separate_caches_and_source_failure(self):
+        def fail():
+            raise Unavailable('network')
+        sources={'status':(fail,180),'blog':(lambda:{'items':['ok']},300)}
+        with patch.object(updates,'SOURCES',sources):
+            data=updates.feed(Snapshots())['sources']
+        self.assertIsNone(data['status'])
+        self.assertEqual(data['blog']['items'],['ok'])
+
+    def test_use_only_approved_blog_route_and_channel(self):
+        text='### [Release](/r/gnoland/blog:p/post-1)\n12 Dec 2026\n### [Other](https://example.org)\n13 Dec 2026'
+        with patch.object(chain,'query',return_value=text):
+            rows=updates.blog()['items']
+            self.assertEqual([r['title'] for r in rows],['Release'])
+        self.assertFalse(updates.clean('<a>click</a>'))
+        self.assertEqual(updates.clean('A\u202eB'),'AB')
+        feed=('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015">'
+              '<entry><yt:channelId>'+updates.CHANNEL+'</yt:channelId><yt:videoId>abcdefghijk</yt:videoId>'
+              '<title>Gno</title><published>2026-12-15T00:00:00Z</published></entry></feed>')
+        with patch.object(updates,'fetch_bytes',return_value=feed.encode()) as read:
+            self.assertEqual(updates.videos()['items'][0]['url'],'https://www.youtube.com/watch?v=abcdefghijk')
+            for bad in [feed.replace(updates.CHANNEL,'other'),'<bad', '<!DOCTYPE feed>'+feed]:
+                read.return_value=bad.encode()
+                with self.assertRaises(Unavailable):
+                    updates.videos()

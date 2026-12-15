@@ -18,7 +18,8 @@ import time
 COOKIE_AGE = 90 * 86400
 ADDRESS = re.compile(r'g1[a-z0-9]{38}')
 TOKEN = re.compile(r'[a-f0-9]{64}')
-ROLE = {'realm': 'gno.land/r/demo/portleaf', 'native': 'gno.land/r/demo/portleaf/v1'}
+ROLE = {'realm': 'gno.land/r/demo/portleaf', 'native': 'gno.land/r/demo/portleaf/v1',
+        'journal': 'gno.land/r/demo/portleaf/journal'}
 SCHEMA = """
 CREATE TABLE identity(role TEXT PRIMARY KEY, treasury TEXT, seal TEXT);
 CREATE TABLE sessions(token_hash TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER NOT NULL);
@@ -70,7 +71,7 @@ def wallet_set(home):
 
 
 def session_owners(folder, value):
-    if folder == 'native':
+    if folder in ('native', 'journal'):
         require(isinstance(value, list) and len(value) == 2 and value[0] != value[1], 'invalid wallet pair')
         return set(value)
     require(isinstance(value, dict) and isinstance(value['activity'], list) and len(value['activity']) <= 20,

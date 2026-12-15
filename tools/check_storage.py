@@ -69,14 +69,14 @@ def fixture(root, native):
 
 
 @contextlib.contextmanager
-def worker(directory, native):
+def worker(directory, native, *, journal=False):
     port = spare()
     web = spare()
     while web == port:
         web = spare()
-    env = dict(os.environ, LAB_PORT=str(port), NATIVE_PORT=str(port), NATIVE_WEB_PORT=str(web),
+    env = dict(os.environ, LAB_PORT=str(port), NATIVE_PORT=str(port), JOURNAL_PORT=str(port), NATIVE_WEB_PORT=str(web),
                STATE_DIRECTORY=str(directory), CREDENTIALS_DIRECTORY=str(directory / 'credential'), PORT_ORIGIN='')
-    script = 'native_server.py' if native else 'server.py'
+    script = 'journal_server.py' if journal else 'native_server.py' if native else 'server.py'
     p = subprocess.Popen([sys.executable, '-B', script, '--persistent'], cwd=ROOT, env=env,
                          start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
     try:
@@ -120,7 +120,7 @@ def stack(root):
 
 def request(origin, path, data=None, token=None, client=None):
     native = not path.startswith('/api/')
-    headers = {'Content-Type':'application/json', 'Origin':origin, 'X-Portleaf':'native' if native else 'dev'}
+    headers = {'Content-Type':'application/json', 'Origin':origin, 'X-Portleaf':'journal' if path.startswith('/journal/') else 'native' if native else 'dev'}
     if token:
         headers['Cookie'] = ('leafdemo=' if native else 'portdev=') + token
     req = urllib.request.Request(origin + path, None if data is None else json.dumps(data).encode(), headers=headers)

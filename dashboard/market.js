@@ -1,6 +1,6 @@
-import {$,ui,t,esc,on,icon,btn,sheet,line,nav,title,label,warn,msg,waiting,ext,chainId,networkName,api,err,number,formatTime,value,appName,failure,invoke} from './widgets.js'
+import {$,ui,t,esc,on,icon,btn,sheet,closeSheet,line,nav,title,label,warn,msg,waiting,ext,chainId,networkName,api,err,number,formatTime,value,appName,failure,invoke} from './widgets.js'
 import {openIdentity,renderRows,showReceipt,walletSubmit} from './wallet.js'
-import {checkQuote,plan,units,wrapPlan} from './connect.js'
+import {checkQuote,plan,units,minimum} from './connect.js'
 const now=()=>Math.floor(Date.now()/1000)
 const other=s=>s==='GNS'?'WUGNOT':'GNS'
 const barHeight=(n,max)=>Math.max(2,Math.round(n*94/max))
@@ -126,19 +126,23 @@ export function ranksCard(){
   return '<section id="rankCard" class="panel">'+title('concentration',ui.view==='chain'?'':nav('chain','more'))+'<div id="rankTable">'+waiting()+'</div></section>'
 }
 export function pulseStatus(p){
-  if(!p)return
+  if(!p||ui.live?.chain===chainId())return
   const stale=p.cachedStale||now()-p.ended>120||p.lag>12
   const state=$('headStatus')
   if(!state)return
   state.className=stale?'late':'synced'
   state.innerHTML='<i></i><b>#'+number(p.height)+'</b><span>'+t(stale?'delayed':'indexed')+' · '+formatTime(p.ended)+'</span>'
 }
-export async function loadPulse(){
+export async function loadPulse(silent=false){
+  if(ui.pulseLoad===ui.version)return
+  ui.pulseLoad=ui.version
   const key=ui.key,version=ui.version,blocks=ui.blocks
   const home=ui.view==='home'
   for(const el of document.querySelectorAll('[data-blocks]'))el.onclick=()=>{ui.blocks=Number(el.dataset.blocks);invoke('chain')}
   try{
     const p=await api('pulse?chain='+key+'&blocks='+blocks)
+    if(silent&&(document.activeElement.closest('#pulseChart,#rankTable,#latestRows')||$('sheet').open))return
+    if(silent&&ui.pulse?.height===p.height&&ui.pulse?.cachedStale===p.cachedStale&&ui.pulse?.blocks===p.blocks&&$('pulseChart')?.querySelector('.stats'))return
     if(version!==ui.version)return
     if(p.chain!==chainId()||p.blocks!==blocks||p.bins.length!==24)throw Error('wrongData')
     ui.pulse=p
@@ -171,31 +175,41 @@ export async function loadPulse(){
     if($('latestRows'))renderRows($('latestRows'),p.recent,key)
   }catch(ex){
     if(version!==ui.version)return
+    if(silent&&$('pulseChart')?.querySelector('.stats')){if($('headStatus'))$('headStatus').textContent=t('delayed');return}
     for(const id of ['pulseChart','rankTable','chainTotals','latestRows'])if($(id))failure($(id),ex,()=>invoke(ui.view))
-    if($('headStatus'))$('headStatus').textContent=t('offline')
-  }
+    if($('headStatus')&&!ui.live)$('headStatus').textContent=t('offline')
+  }finally{if(ui.pulseLoad===version)ui.pulseLoad=null}
 }
 
+let tolerance=50
+export function switchPair(asset){
+  if(!['GNS','WUGNOT'].includes(asset))return
+  sell=asset
+  invoke('swap')
+}
 let sell='WUGNOT',raw='1'
 export function swapPanel(){
   const full=ui.view==='swap'
-  return '<section id="trade" class="panel">'+title('swap',full?'<a class="go" href="#lab">'+t('practice')+icon('more',15)+'</a>':nav('swap','expand'),'swap')+
-    '<div class="origin"><span>GnoSwap</span><b>'+networkName()+'</b></div><div id="tradeBox"></div></section>'
+  return '<section id="trade" class="panel">'+title('swap',full?nav('lab','practice'):nav('swap','expand'),'swap')+
+    '<div id="tradeBox"></div></section>'
 }
+
 export function loadSwap(auto=true){
   const key=ui.key,asset=sell,buy=other(asset),box=$('tradeBox')
   if(!box)return
-
-  box.innerHTML='<div class="trade-fields"><div class="trade-field"><div class="row"><label for="sellAmount">'+t('pay')+'</label><span id="offered"> </span></div>'+
-    '<div class="row"><input id="sellAmount" inputmode="decimal" maxlength="19" autocomplete="off" value="'+esc(raw)+'"><b>'+label(asset)+asset+'</b></div></div>'+
-    '<button id="reverse" aria-label="'+t('reverse')+'">'+icon('flip',19)+'</button>'+
-    '<div class="trade-field"><div class="row"><label for="result">'+t('receive')+'</label><span id="quoteTime"></span></div><div class="row"><output id="result">—</output><b>'+label(buy)+buy+'</b></div></div></div>'+
+  const percentage=n=>number(n/100,{maximumFractionDigits:2})+'%'
+  const token=(a,id)=>'<button class="tokenPick" id="'+id+'" title="'+t('chooseToken')+'">'+label(a)+a+'<span class="sr-only"> · '+t('chooseToken')+'</span>'+icon('down',14)+'</button>'
+  box.innerHTML='<div class="trade-fields"><div class="trade-field"><div class="row"><label for="sellAmount">'+t('pay')+'</label><span id="offered"></span></div>'+
+    '<div class="row"><input id="sellAmount" inputmode="decimal" maxlength="19" placeholder="0" autocomplete="off" value="'+esc(raw)+'">'+token(asset,'chooseSell')+'</div></div>'+
+    '<button id="reverse" aria-label="'+t('reverse')+'">'+icon('flip',20)+'</button>'+
+    '<div class="trade-field"><div class="row"><label for="result">'+t('estimatedOut')+'</label><span id="quoteTime"></span></div><div class="row"><output id="result" aria-live="polite">—</output>'+token(buy,'chooseBuy')+'</div></div></div>'+
     '<div id="quoteTerms" class="quote-meta"></div><div id="tradeError" role="status"></div>'+btn('getQuote','quoteNow','refresh','main wide')+
-    '<p class="fine">'+t('poolNote')+'</p>'
+    '<div class="origin"><span>GnoSwap · '+networkName()+'</span>'+nav('lab','practice')+'</div>'
   const button=$('getQuote'),input=$('sellAmount'),result=$('result'),terms=$('quoteTerms')
-  let seq=0,quote=null,timeout
+  let seq=0,quote=null,timeout,typing
   const dirty=()=>{
     clearTimeout(timeout)
+    clearTimeout(typing)
     seq++
     quote=null
     raw=input.value.trim().replace(',','.')
@@ -206,23 +220,68 @@ export function loadSwap(auto=true){
     button.disabled=false
     button.textContent=t('quoteNow')
   }
-  input.oninput=dirty
+  const change=()=>{
+    dirty()
+    if(!raw||/^0\.?0*$/.test(raw)){button.disabled=true;button.textContent=t('enterAmount');return}
+    try{units(raw)}catch{
+      button.disabled=true
+      $('tradeError').innerHTML=warn('badAmount')
+      return
+    }
+    if(!ui.saver)typing=setTimeout(()=>{if(input.isConnected)refresh()},500)
+  }
+  input.oninput=change
   input.onkeydown=e=>{if(e.key==='Enter'&&!quote)button.click()}
-  on('reverse',()=>{dirty();sell=buy;loadSwap()})
+  const reverse=()=>{dirty();sell=buy;loadSwap()}
+  on('reverse',reverse)
+  function choose(current){
+    const pane=sheet(t('chooseToken'),[asset,buy].map(k=>'<button class="pairPick" data-pick="'+k+'">'+label(k)+'<span>'+k+'<small>'+t(k==='GNS'?'gnsToken':'wrappedToken')+'</small></span>'+(current===k?icon('check'):'')+'</button>').join('')+
+      msg('pairScope')+(ui.view==='swap'&&!ui.preview?btn('showWrap','wrap','flip','secondary wide'):''))
+    for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{
+      if(pane!==ui.sheet)return
+      closeSheet()
+      if(b.dataset.pick!==current)reverse()
+    }
+    on('showWrap',()=>{closeSheet();$('wrapAmount')?.focus()})
+  }
+  on('chooseSell',()=>choose(asset))
+  on('chooseBuy',()=>choose(buy))
   const syncBalance=()=>{
     if(!input.isConnected)return
     const balance=ui.account?.[asset.toLowerCase()]
-    if(balance==null)return
+    if(balance==null){$('offered').replaceChildren();return}
+    if($('offered').contains(document.activeElement))return
     $('offered').innerHTML=t('balance')+' '+value(balance)+(BigInt(balance)>0n?' <button id="sellMax">'+t('maximum')+'</button>':'')
     on('sellMax',()=>{
       const val=String(balance).padStart(7,'0')
       input.value=val.slice(0,-6)+'.'+val.slice(-6)
-      dirty()
+      change()
     })
   }
   syncBalance()
-  if(ui.address)window.addEventListener('balance-loaded',syncBalance,{once:true})
+  if(ui.address)$('offered').addEventListener('balance-loaded',syncBalance)
+  function show(q){
+    const rate=Number(q.out)/Number(q.in)
+    const diff=Number(q.poolDifference)
+    const min=minimum(q.out,tolerance)
+    terms.innerHTML='<div class="row rate"><span>1 '+asset+' ≈ '+number(rate,{maximumSignificantDigits:7})+' '+buy+'</span>'+
+      '<button id="renew" class="text-button" title="'+t('refreshPrice')+'">'+icon('refresh',15)+formatTime(q.time)+'<span class="sr-only"> · '+t('refreshPrice')+'</span></button></div>'+
+      line('minOut',value(min)+' '+buy)+
+      '<details class="orderDetail" '+(ui.view==='swap'?'open':'')+'><summary>'+t('swapSettings')+' · '+percentage(tolerance)+'</summary>'+
+      '<div class="kv"><span>'+t('poolSlippage')+'</span><div class="segment">'+[10,50,100].map(n=>'<button aria-pressed="'+(n===tolerance)+'" data-slip="'+n+'">'+percentage(n)+'</button>').join('')+'</div></div>'+
+      (Number.isFinite(diff)?line('poolDiff',number(diff,{maximumFractionDigits:3,signDisplay:'exceptZero'})+'%'):'')+
+      '<p>'+t('minHelp')+' '+t('poolNote')+'</p></details>'
+    on('renew',refresh)
+    for(const el of terms.querySelectorAll('[data-slip]'))el.onclick=()=>{
+      tolerance=Number(el.dataset.slip)
+      show(q)
+      terms.querySelector('details').open=true
+      terms.querySelector('[data-slip="'+tolerance+'"]').focus({preventScroll:true})
+    }
+    $('tradeError').innerHTML=diff < -3?warn('wideDifference'):''
+  }
   const refresh=async()=>{
+    if(!input.isConnected)return
     dirty()
     const run=seq
     try{
@@ -235,10 +294,8 @@ export function loadSwap(auto=true){
       quote=q
       result.textContent=value(q.out)
       $('quoteTime').textContent='#'+number(q.height)
-      terms.innerHTML=line('minOut',value(q.minimum)+' '+buy)+line('poolSlippage','0.5%')+
-        '<button id="renew" class="text-button">'+icon('refresh',14)+t('refreshPrice')+' · '+formatTime(q.time)+'</button>'
-      on('renew',refresh)
-      button.textContent=t(ui.connected?'reviewSwap':'adena')
+      show(q)
+      button.textContent=t('reviewSwap')
       button.disabled=false
       timeout=setTimeout(()=>{
         if(run===seq&&input.isConnected){
@@ -253,156 +310,31 @@ export function loadSwap(auto=true){
       if(!input.isConnected||run!==seq)return
       button.disabled=false
       button.textContent=t('quoteNow')
-      $('tradeError').innerHTML=msg(err(e))
+      $('tradeError').innerHTML=warn(err(e))+nav('lab','practice')
     }
   }
   button.onclick=()=>{
     if(!quote)return refresh()
-    if(!ui.connected)return openIdentity()
-    const q=quote,amount=raw,who=ui.address
+    const q=quote,amount=raw,who=ui.address,bps=tolerance
     try{
-      const request=plan(q,who,key,asset,amount)
-      const funds=ui.account?.[asset.toLowerCase()]
+      checkQuote(q,key,asset,amount)
+      const details=line('networkLabel',networkName()+' · '+chainId())+
+        line('pay',value(q.in)+' '+asset)+line('estimatedOut',value(q.out)+' '+buy)+line('minOut',value(minimum(q.out,bps))+' '+buy)+
+        line('poolSlippage',percentage(bps))+line('deadline',formatTime(q.time+120))+
+        (Number(q.poolDifference)<-3?warn('wideDifference'):'')+msg('minHelp')
+      if(!ui.connected||ui.preview){
+        sheet(t('reviewSwap'),details+(ui.preview?msg('previewRead'):btn('connectTrade','adena','wallet','main wide'))+
+          '<a class="'+(ui.preview?'main':'secondary')+' wide" href="#lab">'+t('practice')+icon('right')+'</a>')
+        on('connectTrade',openIdentity)
+        return
+      }
+      const builder=()=>plan(q,who,key,asset,amount,now(),bps)
+      const request=builder(),funds=ui.account?.[asset.toLowerCase()]
       if(funds==null||BigInt(funds)<BigInt(q.in)||!ui.account?.gnot||BigInt(ui.account.gnot)===0n)throw Error('shortBalance')
-      sheet(t('reviewSwap'),line('networkLabel',networkName()+' · '+chainId())+
-        line('pay',value(q.in)+' '+asset)+line('receive',value(q.out)+' '+buy)+line('minOut',value(q.minimum)+' '+buy)+
-        line('poolSlippage','0.5%')+line('deadline',formatTime(q.time+120))+
-        '<p class="hint">'+t('approval')+'</p><details class="notes"><summary>'+t('messages')+' · 2</summary><pre>'+esc(JSON.stringify(request.messages,null,2))+'</pre></details>'+
+      sheet(t('reviewSwap'),details+msg('approval')+'<details class="notes"><summary>'+t('messages')+' · 2</summary><pre>'+esc(JSON.stringify(request.messages,null,2))+'</pre></details>'+
         warn(key==='main'?'realMoney':'testMoney')+msg('feeReview')+btn('submitSwap','walletReview','wallet','main wide'))
-      on('submitSwap',()=>walletSubmit(()=>plan(q,who,key,asset,amount),()=>window.dispatchEvent(new Event('after-trade'))))
+      on('submitSwap',()=>walletSubmit(builder,()=>window.dispatchEvent(new Event('after-trade'))))
     }catch(e){$('tradeError').innerHTML=warn(err(e))}
   }
-  if(auto)refresh()
-}
-
-export function feedsPanel(){
-  return '<section class="panel" id="oracle">'+title('prices',ui.view==='home'?nav('signals','more'):'<span class="originTag">Ethereum</span>','signals')+
-    '<div id="feedRows">'+waiting()+'</div></section>'
-}
-export async function loadFeeds(){
-  const box=$('feedRows')
-  if(!box)return
-  try{
-    const f=await api('feeds')
-    if(!box.isConnected)return
-    if(f.network!=='ethereum'||f.providers!==2)throw Error('wrongData')
-    box.innerHTML=f.rows.map((r,i)=>{
-      const stale=f.cachedStale||r.stale||now()-r.updated>r.heartbeat
-      return '<button class="priceRow" data-feed="'+i+'">'+label(r.ticker)+'<b>'+r.ticker+' / USD</b><span class="priceValue '+(stale?'late':'')+'">'+number(Number(r.price),{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:r.ticker==='USDC'?6:4})+'</span><small>'+t(stale?'delayed':'updated')+' · '+formatTime(r.updated,now()-r.updated>21600)+'</small></button>'
-    }).join('')+'<div class="note-line">Chainlink · Ethereum #'+number(f.height)+'</div>'
-    box.querySelectorAll('[data-feed]').forEach(el=>el.onclick=()=>{
-      const r=f.rows[Number(el.dataset.feed)]
-      sheet(r.ticker+' / USD',line('reference',esc(r.price)+' USD')+line('updated',formatTime(r.updated,true))+
-        line('heartbeat',number(r.heartbeat/60)+' '+t('minutes'))+line('round',esc(r.round))+
-        '<small>Ethereum · Chainlink</small><pre>'+esc(r.proxy)+'</pre>'+
-        '<small>RPC · #'+number(f.height)+'</small><pre>'+esc((f.sources||[]).join(' · '))+'</pre>'+msg('oracleNote')+
-        ext('https://etherscan.io/address/'+r.proxy,'Etherscan')+'<div class="group">'+nav('alerts','setAlert')+'</div>')
-    })
-  }catch(ex){failure(box,ex,loadFeeds)}
-}
-
-export function bridgePanel(){
-  return '<section class="panel" id="bridge">'+title('bridge',ext('https://docs.chain.link/ccip/directory/mainnet','CCIP'),'bridge')+
-    msg('noGnoBridge')+'<div id="laneOptions">'+waiting()+'</div><div id="laneStatus"></div><hr>'+
-    '<label class="input-label" for="messageID">'+t('messageID')+'</label>'+
-    '<input id="messageID" type="text" class="entry mono" placeholder="0x…" spellcheck="false" autocomplete="off" maxlength="66">'+
-    btn('track','track','search','secondary wide')+'<div id="ccipResult" role="status"></div><div class="note-line">'+
-    ext('https://ccip.chain.link/','CCIP Explorer')+ext('https://www.transporter.io/','Transporter')+'</div></section>'
-}
-export async function loadBridge(){
-  const box=$('laneOptions'),target=$('ccipResult')
-  if(!box)return
-  on('track',async()=>{
-    const id=$('messageID').value.trim()
-    if(!/^0x[0-9a-fA-F]{64}$/.test(id)){target.innerHTML=warn('invalidCCIP');return}
-    const b=$('track')
-    b.disabled=true
-    target.innerHTML=waiting()
-    try{
-      const result=await api('message',{id})
-      target.innerHTML=line('outcome',esc(result.status))+line('networkLabel',esc(result.network))+
-        line('lane',esc(result.source)+' → '+esc(result.destination))+
-        line('sentTime',formatTime(result.sent,true))+line('receivedTime',result.received?formatTime(result.received,true):'—')+
-        ext('https://ccip.chain.link/msg/'+result.id,'CCIP Explorer')
-    }catch(e){failure(target,e)}
-    finally{b.disabled=false}
-  })
-  try{
-    const data=await api('chains')
-    if(!box.isConnected)return
-    if(data.chains.length<2)throw Error()
-    const options=data.chains.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.name)+'</option>').join('')
-    box.innerHTML='<div class="routeSelect"><label>'+t('from')+'<select id="laneFrom">'+options+'</select></label>'+icon('right')+
-      '<label>'+t('to')+'<select id="laneTo">'+options+'</select></label></div>'
-    $('laneTo').selectedIndex=1
-    let id=0
-    const load=async()=>{
-      const seq=++id,out=$('laneStatus'),from=$('laneFrom').value,to=$('laneTo').value
-      if(from===to){out.innerHTML=msg('sameChain');return}
-      out.innerHTML=waiting()
-      try{
-        const result=await api('lane?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to))
-        if(seq!==id)return
-        out.innerHTML=line('estimate',number(Math.ceil(result.milliseconds/60000))+' '+t('minutes'))+
-          '<p class="hint">'+t(result.cachedStale?'lagNotice':'latencyNote')+' · '+formatTime(result.asOf)+'</p>'
-      }catch(e){if(seq===id)failure(out,e,load)}
-    }
-    on('laneFrom',load,'change')
-    on('laneTo',load,'change')
-    load()
-  }catch(e){failure(box,e,()=>invoke('signals'))}
-}
-
-export function conversion(){
-  return '<section class="panel" id="converter">'+title('wrap','<span class="statusTag">1 ∶ 1</span>','flip')+
-    msg('wrapHelp')+'<div id="wrapMode" class="segment tab-switch">'+
-    '<button data-wrap="GNOT" aria-pressed="true">GNOT → WUGNOT</button>'+
-    '<button data-wrap="WUGNOT" aria-pressed="false">WUGNOT → GNOT</button></div>'+
-    '<label class="input-label" for="wrapAmount">'+t('wrapAmount')+' · <span id="wrapIn">GNOT</span></label>'+
-    '<input id="wrapAmount" inputmode="decimal" maxlength="19" placeholder="1" autocomplete="off" class="entry">'+
-    '<div id="wrapError" role="status"></div>'+btn('wrapReview','wrapReview','wallet','secondary wide')+msg('wrapStep')+'</section>'
-}
-export function loadConversion(){
-  const key=ui.key,box=$('converter')
-  if(!box)return
-  const input=$('wrapAmount'),error=$('wrapError'),button=$('wrapReview')
-  let asset='GNOT',seq=0
-  function reset(){seq++;button.disabled=false;error.textContent=''}
-  for(const mode of box.querySelectorAll('[data-wrap]')){
-    mode.onclick=()=>{
-      asset=mode.dataset.wrap
-      for(const item of box.querySelectorAll('[data-wrap]'))item.setAttribute('aria-pressed',item===mode?'true':'false')
-      $('wrapIn').textContent=asset
-      reset()
-    }
-  }
-  input.oninput=reset
-  button.onclick=async()=>{
-    const raw=input.value.trim().replace(',','.')
-    const turn=++seq,who=ui.address
-    try{
-      const size=units(raw)
-      if(asset==='GNOT'&&size<1000n)throw Error('minimumDeposit')
-      if(!ui.connected||!who)return openIdentity()
-      const balance=ui.account?.[asset.toLowerCase()]
-      if(balance==null||BigInt(balance)<size||!ui.account?.gnot||BigInt(ui.account.gnot)<=(asset==='GNOT'?size:0n))
-        throw Error('shortBalance')
-      button.disabled=true
-      error.innerHTML=waiting('verifying')
-      const snapshot=await api('wrapper',{chain:key})
-      if(turn!==seq||!box.isConnected||who!==ui.address||!ui.connected||ui.key!==key||$('sheet').open)return
-      const request=wrapPlan(snapshot,who,key,asset,raw)
-      const target=asset==='GNOT'?'WUGNOT':'GNOT'
-      const token=asset
-      error.textContent=''
-      sheet(t('wrapReview'),line('networkLabel',networkName()+' · '+chainId())+
-        line('pay',value(size)+' '+asset)+line('receive',value(size)+' '+target)+
-        line('blockNumber','#'+number(snapshot.height))+
-        '<div class="verified">'+icon('check')+t('wrapSource')+'</div>'+
-        '<details class="notes"><summary>'+t('messages')+' · 1</summary><pre>'+esc(JSON.stringify(request.messages,null,2))+'</pre></details>'+
-        warn(key==='main'?'realMoney':'testMoney')+msg('feeReview')+btn('submitWrap','walletReview','wallet','main wide'))
-      on('submitWrap',()=>walletSubmit(()=>wrapPlan(snapshot,who,key,token,raw),()=>window.dispatchEvent(new Event('after-trade'))))
-    }catch(e){if(turn===seq&&box.isConnected)error.innerHTML=warn(e.message==='minimumDeposit'?'minimumDeposit':err(e))}
-    finally{if(turn===seq){button.disabled=false;if(error.querySelector('.wait'))error.textContent=''}}
-  }
+  if(auto&&raw)refresh()
 }

@@ -1,14 +1,30 @@
 # Portleaf
 
-A private Gno dashboard for finding transactions, checking receipts and attaching a specific document revision to a payment request. The dashboard starts in English. The other languages are Korean, French, German and Spanish.
+A lightweight dashboard for Gno.land. Browse live blocks, market pairs and project news before connecting a wallet. Inspect an actual transaction, check a file against its receipt or use a separate development chain for practice. The interface defaults to English and also supports Korean, French, German and Spanish.
+
+## Find a feature
+
+| Page | What to try |
+| --- | --- |
+| [Prices](http://127.0.0.1:8188/#prices) | Switch between USD, EUR and KRW, compare market history with up to one hour of five-minute WUGNOT/GNS pool averages, or save a dated observation. |
+| [DEX](http://127.0.0.1:8188/#dex) | Filter GnoSwap pools, sort by activity, watch a pair, read candles and follow a fill to its transaction. |
+| [Swap](http://127.0.0.1:8188/#swap) | Choose what to pay, reverse the direction, review the estimated and minimum return and practice with test credits. |
+| [Network](http://127.0.0.1:8188/#chain) | Check the block number, indexing delay, recent blocks and which apps received transactions. |
+| [News](http://127.0.0.1:8188/#news) | See the status page, releases, commits, network upgrades, blog, GovDAO and channel uploads. Each has its own time and source. |
+| [Record](http://127.0.0.1:8188/#record) | Save a small file, compressed photo, note, link, SHA-256 fingerprint or snapshot. Compare an exported proof with the journal. |
+| [Send](http://127.0.0.1:8188/#transfer) | Practice a six-decimal USD-test transfer between enrolled dev addresses. These units have no reserve, market value or redemption. Real USDC and USDT transfers are unavailable. |
+| [Forum](http://127.0.0.1:8188/#forum) | Open a board, start a topic or reply. Review the text, digest and costs before confirming. Select a post number to link directly to a reply. Save the visible posts on a page for offline reading. [Read without JavaScript](http://127.0.0.1:8188/r/demo/portleaf/journal:en/boards). |
+| [About](http://127.0.0.1:8188/#about) | Search the guide or read the [disclaimer](http://127.0.0.1:8188/#about/disclaimer). |
+
+The public demo and the private installation have independent test wallets and storage. The demo disables extension signing, pairing and Telegram. Everyone who can open a given site can read its shared test history. Keep keys, personal information and real money out of it.
 
 ## Keep private test data across restarts
 
-The [systemd installation](deploy/README.md) runs two independent disk-backed Gno development ledgers. The Drive ledger stores file versions, ownership, practice balances and swaps. The payment ledger stores wallet pairs, documents, payment requests and their proofs. Each has its own encrypted test keyring, validator and databases. The dashboard keeps alert settings separately.
+The [systemd installation](deploy/README.md) runs three independent disk-backed Gno development ledgers. The Drive ledger stores file versions, ownership, practice balances and swaps. The payment ledger stores wallet pairs, documents, payment requests and their proofs. The journal stores forum posts, personal records and USD-test transfers. Each has its own encrypted test keyring, validator and databases. The dashboard keeps alert settings separately.
 
 Use the same browser profile. The private gateway uses HTTP-only cookies to reopen test wallets for up to 90 days of inactivity. Losing the cookie ends access from that profile. A restart does not change the original wallet, file ID or receipt. Testers with access to a ledger can read its shared content. Keep real funds and sensitive data out of these ledgers. Keep any client-side file decryption keys separately.
 
-See the [recovery runbook](deploy/PERSISTENCE.md) for migration, backups, crash checks and the limits of same-host storage.
+See the [recovery runbook](deploy/PERSISTENCE.md) for migration, backups, crash checks and the limits of same-host storage. The [journal guide](deploy/JOURNAL.md) covers adding the service to an existing installation, posting limits, proof checks and isolation of a public demo.
 
 ## Try it locally
 
@@ -22,7 +38,7 @@ python3 -B tools/local_dev.py --smoke
 python3 -B tools/local_dev.py
 ```
 
-Open [the dashboard](http://127.0.0.1:8188/). The local launcher uses loopback ports 8186, 8188, 8189 and 8190. The smoke check uses spare ports. Both create new disposable development chains and temporary wallets. They never load the Telegram credential. Stopping the launcher resets both ledgers. Internet connectivity is needed for public data.
+Open [the dashboard](http://127.0.0.1:8188/). The local launcher uses loopback ports 8186, 8188, 8189, 8190 and 8193. The smoke check uses spare ports. Both create new disposable development chains and temporary wallets. They never load the Telegram credential. Stopping the launcher resets all three ledgers. Use `--demo` to run with the public demo restrictions on loopback. Internet connectivity is needed for public data.
 
 1. Open [Payment requests](http://127.0.0.1:8188/?lang=en#native). Start the two disposable wallets. With A, add a note, enter 1.200345 and review a request. Copy the link and check the amount and attachment.
 2. Switch to B. Verify the attachment and pay with test GNOT. Download the JSON receipt. Open the Gnoweb page to read the state rendered by the Gno realm without JavaScript.
@@ -87,22 +103,28 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [Gno reads](hub/chain.py) | Public mainnet and Onyx RPC and indexer data. The chain chart groups either 240 or 1,440 blocks into 24 ranges. One primary action is assigned per transaction. Direct activity covers recognized messages only. Each history page scans up to 30,000 blocks and shows up to 20 records. |
 | [Receipt checks](dashboard/verify.js) | Recompute the SHA-256 of raw transaction bytes from the node at the indexed height and position. Also compare execution success and gas used. Known GnoSwap event fields yield actual fills. Other fields including addresses, amount summaries and requested fees depend on the indexer. This is not a light client or independent consensus verification. |
 | [Wallet](dashboard/connect.js) | An explicitly connected Adena extension can request a real send, conversion or swap. Wallet actions can cost funds. Do not sign on a public network for this demo. The automated tests simulate declined prompts. No public transaction or public Portleaf deployment is needed. |
-| [Swap](dashboard/market.js) | One GnoSwap WUGNOT and GNS pool at 0.30%, with exact-amount approval. The displayed minimum uses a 0.5% tolerance. Quotes expire after 45 seconds. Check the exact contract, sender, output and network before any independent use. |
-| [Signals](hub/signals.py) | BTC, ETH, LINK and USDC against USD from Chainlink Ethereum proxy contracts. Two responses must agree at a common block. Feed age and stale snapshots are labeled. CCIP directory, estimated travel time and message lookup are informational. There is no GNOT/USD feed here. |
+| [Swap](dashboard/market.js) | One GnoSwap WUGNOT and GNS pool at 0.30%, with exact-amount approval. The default tolerance is 0.5%. Options are 0.1%, 0.5% and 1%. The minimum is rounded up in base units. Quotes expire after 45 seconds. Check the exact contract, sender, output and network before any independent use. |
+| [Prices](hub/markets.py) | GnoSwap pool reads and oracle observations plus a separate CoinGecko market reference for the gno-land asset. No fiat reference goes into the signing path. |
+| [Pool activity](hub/dex.py) | Successful Swap events with allowlisted package paths, token identities, decimals and fees. Each pool leg counts separately. Balances show token holdings. Partial intervals and skipped events are labelled. |
+| [Live blocks](hub/live.py) | A visible page polls the head roughly every 3.5 seconds. Cached data and late blocks are labelled. The activity window rechecks the join when it advances. |
+| [News](hub/updates.py) | Fixed public feeds with independent caches and direct links. A software release can precede a network upgrade. |
+| [CCIP](hub/signals.py) | Directory, travel time and message lookup are informational. No bridge transaction is signed. |
+| [Journal](journal/) | Separate development ledger for records, practice sends and forum entries. Only additions are supported. [Storage and proof details](deploy/JOURNAL.md). |
 | [Gno ↔ Solana](hub/bridge.py) | Read the mainnet GNOT and BUBBLE routes, pause flags, lock and claims at one Gno height. The bridge is in a testing phase. Solana's finalized Token-2022 mint supply is read separately at a recorded slot. Both asset quantities use six decimals. The flags cover Gno sends, return claims and Gno payouts. An unset flag does not guarantee delivery. The app never initiates a bridge transfer. |
 | [Drive and swap](realm/) | An isolated Gno realm for versioned files and a two-credit practice pool. New addresses receive 10,000 PORT and TIDE apiece. Files are chunked in 12 KiB parts and capped at 256 KiB. A persistent worker checks its upload journal at startup, discards a matching unfinished draft and keeps the last published version. The deposit estimate uses a reference rate of 100 µGNOT per payload byte. |
 | [Payment realm](native/) | Separate isolated Gno state at `gno.land/r/demo/portleaf/v1`. A request binds recipient, amount, expiration, file revision and digest. Exact payment is checked and forwarded in a single call. [Gnoweb view](http://127.0.0.1:8188/r/demo/portleaf/v1:en) uses realm Render output and a restrictive HTML reader. |
-| [Personal alerts](hub/alerts.py) | Private Telegram pairing, transaction alerts, one price threshold, opt-in Gno bridge pause changes, optional single-attempt development payment notifications, and manual receipt delivery. See [deployment](deploy/README.md). No arbitrary bot signing or transfers. |
+| [Personal alerts](hub/alerts.py) | Private Telegram pairing, transaction alerts, one GNOT/USD reference threshold, opt-in Gno bridge pause changes, optional single-attempt development payment notifications, and manual receipt delivery. See [deployment](deploy/README.md). No arbitrary bot signing or transfers. |
 
-Both development ledgers use `dev` but have different realms, keys and histories. All ledger bytes are visible to other testers with access, including older versions. For encrypted files only the encrypted copy is stored there. A private site does not make on-chain data confidential. Never use real documents, personal identifiers, real credentials or funds as fixtures. The small WebP and MP4 examples are included. Optional local conversion creates a still image or a muted clip of about four seconds. Long videos can be fingerprinted separately.
+All three development ledgers use `dev` but have different realms, keys and histories. All ledger bytes are visible to other testers with access, including older versions. For encrypted files only the encrypted copy is stored there. A private site does not make on-chain data confidential. Never use real documents, personal identifiers, real credentials or funds as fixtures. The small WebP and MP4 examples are included. Optional local conversion creates a still image or a muted clip of about four seconds. Long videos can be fingerprinted separately.
 
 ## Verify
 
-From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This runs both Gno packages, Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Run the separate storage test for changes to the persistent workers, even if the full preview checks pass.
+From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This runs all three Gno packages, Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Run the separate storage test for changes to the persistent workers, even if the full preview checks pass.
 
 | Command | Additional coverage |
 | --- | --- |
 | `python3 -B tools/check_storage.py` | Real disk-backed migration and crash test in temporary directories. Requires the [two additional binaries](deploy/PERSISTENCE.md). |
+| `python3 -B tools/check_journal.py` | Crash, restart and snapshot restoration with real Gno calls, persistent sessions, proof comparisons, replies and a transfer race. |
 | `python3 -B tools/check_preview.py --browser` | Both standalone readers and an actual Drive restart with a fresh Gno chain and wallet. |
 | `python3 -B tools/check_preview.py --full` | Core and browser checks plus the dashboard, mock Telegram, transfer budget, accessibility and standalone Drive. Requires public read APIs and free local ports 8186, 8188, 8189 and 8190. Starts and closes its own temporary services. |
 
@@ -113,6 +135,7 @@ Use `npm run test:recovery` for the isolated Drive test alone. It uses two dispo
 ```sh
 (cd realm && gno fmt -diff . && gno lint . && gno test -v .)
 (cd native && gno fmt -diff . && gno lint . && gno test -v .)
+(cd journal && gno fmt -diff . && gno lint . && gno test -v .)
 python3 -B -m unittest discover -s tests -v
 npm test
 ```
@@ -135,12 +158,14 @@ The last test requires two non-sensitive fixtures larger than 256 KiB. [Media sa
 
 ### Interpreting bridge readings
 
-On the mainnet Signals page the Gno/Solana snapshot and CCIP panels use separate sources. Gno's route code defines expected supply as locked minus owed minus voided plus lost. The Gno reader checks that sent minus paid equals locked, that each route is registered and unmigrated and that the destination program and domain match the published deployment. The Solana reader checks the genesis hash, token owner and mint metadata and reads the finalized slot time. The Gno flags remain available if Solana supply cannot be read. The difference between quantities may reflect pending transfers or the clocks of the two networks. This screen cannot prove a transfer, solvency or route safety. Use the [bridge status page](https://bridge.gno.world/status) for additional context.
+On the [Bridge page](http://127.0.0.1:8188/#bridgeView) with mainnet selected the Gno/Solana snapshot and CCIP panels use separate sources. Gno's route code defines expected supply as locked minus owed minus voided plus lost. The Gno reader checks that sent minus paid equals locked, that each route is registered and unmigrated and that the destination program and domain match the published deployment. The Solana reader checks the genesis hash, token owner and mint metadata and reads the finalized slot time. The Gno flags remain available if Solana supply cannot be read. The difference between quantities may reflect pending transfers or the clocks of the two networks. This screen cannot prove a transfer, solvency or route safety. Use the [bridge status page](https://bridge.gno.world/status) for additional context.
 
 ## Reference interfaces
 
 - Gno [network list](https://docs.gno.land/resources/gnoland-networks/), [RPC](https://docs.gno.land/resources/rpc-endpoints/) and [Gnoweb](https://docs.gno.land/users/explore-with-gnoweb/).
 - Adena [transaction requests](https://docs.adena.app/integrations/transactions/sign-and-send-a-transaction.md) and GnoSwap [dry runs](https://docs.gnoswap.io/contracts/router/router_dry.gno) and [exact input](https://docs.gnoswap.io/contracts/router/exact_in.gno).
-- Chainlink [Data Feeds](https://docs.chain.link/data-feeds/api-reference) and [CCIP directory](https://docs.chain.link/ccip/directory/mainnet).
+- GnoSwap [TWAP](https://docs.gnoswap.io/references/twap), [token metadata](https://github.com/onbloc/gno-token-resource), CoinGecko [simple price](https://docs.coingecko.com/reference/simple-price) and [market history](https://docs.coingecko.com/reference/coins-id-market-chart).
+- [Gno storage deposits](https://docs.gno.land/resources/storage-deposit/), [Circle listed addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses) and [Tether supported networks](https://tether.to/en/supported-protocols/).
+- Chainlink [CCIP directory](https://docs.chain.link/ccip/directory/mainnet).
 - Gno [bridge deployment](https://github.com/gnolang/bridges), [GNOT lock](https://gno.land/r/g1zdaz6sypk5tdsjc2fzsqrrn4ttn8qzmnl4waqp/hlgnot) and [BUBBLE lock](https://gno.land/r/g1zdaz6sypk5tdsjc2fzsqrrn4ttn8qzmnl4waqp/hlbubble). Solana [multiple accounts](https://solana.com/docs/rpc/http/getmultipleaccounts) and [block time](https://solana.com/docs/rpc/http/getblocktime).
 - Telegram [deep linking](https://core.telegram.org/bots/features#deep-linking) and [Bot API](https://core.telegram.org/bots/api).

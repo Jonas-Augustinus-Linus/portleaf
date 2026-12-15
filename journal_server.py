@@ -1,0 +1,167 @@
+"""Worker for development records and test sends. Only the gateway knows this loopback port."""
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler
+import json
+import os
+import re
+import secrets
+import signal
+import threading
+
+from durable import COOKIE_AGE, Ledger, SessionBook, WorkerHTTP, notify_ready
+from journal_node import JournalNode, Problem
+import journal_reader
+
+COOKIE = 'leafjournal'
+STATE = re.compile(r'/journal/state/([01])')
+LIST = re.compile(r'/journal/history/([01])/([0-9]{1,6})')
+ENTRY = re.compile(r'/journal/entry/([1-9][0-9]{0,11})')
+FORUM = re.compile(r'/journal/(head|boards|topics/(?:general|help|builders|markets|governance)/[0-9]{1,12}|thread/[1-9][0-9]{0,11}/[0-9]{1,7})')
+READ = (STATE, LIST, ENTRY, FORUM, journal_reader.PAGE)
+WRITE = ('/journal/start', '/journal/save', '/journal/send', '/journal/post')
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, value, status=200, sid=None, mime='application/json'):
+        raw = value if isinstance(value, bytes) else json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', mime)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Length', str(len(raw)))
+        if sid:
+            token = f'{COOKIE}={sid}; Path=/; SameSite=Strict; HttpOnly'
+            if self.server.node.ledger:
+                token += '; Max-Age='+str(COOKIE_AGE)
+            self.send_header('Set-Cookie', token)
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def operation(self):
+        s = self.server
+        node = s.node
+        path = self.path
+        if (self.headers.get('Host') != '127.0.0.1:'+str(s.server_port) or
+                self.headers.get('X-Portleaf') != 'journal' or self.headers.get('Origin') != s.origin):
+            return self.reply({'error': 'origin'},403)
+        if self.command=='GET' and (route := journal_reader.PAGE.fullmatch(path)):
+            return self.reply(journal_reader.page(node, route),mime='text/html; charset=utf-8')
+        jar = SimpleCookie()
+        jar.load(self.headers.get('Cookie',''))
+        cookie = jar.get(COOKIE)
+        sid = cookie.value if cookie else ''
+        users = s.sessions.get(sid)
+        if self.command == 'GET':
+            if route := FORUM.fullmatch(path):
+                return self.reply(node.state(None) if route[1]=='head' else node.forum(route[1]))
+            if route := STATE.fullmatch(path):
+                actor = int(route[1])
+                with node.lock:
+                    value = node.state(users[actor] if users else None)
+                    value.update(actor=actor, users=users or [])
+                    if users:
+                        value['history'] = node.history(users[actor])
+                        value['other'] = node.state(users[1-actor])['balance']
+                return self.reply(value,sid=sid if users and node.ledger else None)
+            if route := LIST.fullmatch(path):
+                if not users:
+                    return self.reply({'error': 'wallet'},401)
+                return self.reply(node.history(users[int(route[1])],int(route[2])))
+            if route := ENTRY.fullmatch(path):
+                return self.reply(node.proof(int(route[1])))
+            return self.reply({'error': 'missing'},404)
+        if path not in WRITE:
+            return self.reply({'error': 'missing'},404)
+        if (self.headers.get_content_type()!='application/json' or self.headers.get('Transfer-Encoding') or
+                len(self.headers.get_all('Content-Length',[]))!=1):
+            return self.reply({'error': 'format'},400)
+        length = int(self.headers['Content-Length'])
+        if not 0 < length <= (48000 if path=='/journal/save' else 12000 if path=='/journal/post' else 2048):
+            raise Problem('size')
+        body = json.loads(self.rfile.read(length))
+        if not isinstance(body,dict):
+            raise Problem('format')
+        if path == '/journal/start':
+            if body:
+                raise Problem('format')
+            with node.lock:
+                if not users:
+                    if len(s.sessions)>=128:
+                        raise Problem('full')
+                    users = [node.open_account(), node.open_account()]
+                    sid = secrets.token_hex(32)
+                    s.sessions[sid] = users
+            return self.reply({'users': users},sid=sid)
+        if not users:
+            return self.reply({'error':'wallet'},401)
+        actor = body['actor']
+        if type(actor) is not int or actor not in (0,1) or body.get('address') != users[actor]:
+            raise Problem('wallet')
+        base = {'actor','address','nonce'}
+        if path == '/journal/save' and set(body)==base|{'content','title','digest','kind','mime'}:
+            return self.reply(node.save(users[actor],body))
+        if path=='/journal/post' and set(body)==base|{'board','title','topic','text','digest'}:
+            return self.reply(node.post(users[actor],body))
+        if path == '/journal/send' and set(body)==base|{'to','amount'}:
+            return self.reply(node.send(users[actor], body['to'],body['amount'],body['nonce']))
+        raise Problem('format')
+
+    def respond(self):
+        self.connection.settimeout(15)
+        if not self.server.slots.acquire(blocking=False):
+            return self.reply({'error':'busy'},503)
+        try:
+            self.operation()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Problem as exc:
+            self.reply({'error': str(exc)},409)
+        except (KeyError, TypeError, ValueError, RecursionError):
+            self.reply({'error':'format'},400)
+        except Exception:
+            self.reply({'error':'node'},503)
+        finally:
+            self.server.slots.release()
+
+    do_GET = do_POST = respond
+
+
+def make_server(port=8193, *, ledger=None):
+    server = WorkerHTTP(('127.0.0.1',port),Handler)
+    server.slots = threading.BoundedSemaphore(8)
+    server.origin = 'http://127.0.0.1:'+str(server.server_port)
+    try:
+        server.node = JournalNode(ledger=ledger)
+        server.sessions = SessionBook(ledger)
+        return server
+    except BaseException:
+        server.server_close()
+        raise
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--persistent', action='store_true')
+    args = parser.parse_args()
+    os.umask(0o077)
+
+    def stop(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM,stop)
+    ledger = Ledger.service('journal') if args.persistent else None
+    server = make_server(int(os.environ.get('JOURNAL_PORT','8193')),ledger=ledger)
+    try:
+        notify_ready()
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        server.node.close()
+    if ledger:
+        from ledger_admin import backup
+        backup(ledger.root.parent,ledger.folder,ledger.key)

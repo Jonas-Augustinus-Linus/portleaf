@@ -6,7 +6,8 @@ test "$(id -u)" = 0 || { echo "Run as the server administrator." >&2; exit 1; }
 case "$1" in
     lab) folder=realm ;;
     native) folder=native ;;
-    *) echo "Select lab or native." >&2; exit 2 ;;
+    journal) folder=journal ;;
+    *) echo "Select lab, native or journal." >&2; exit 2 ;;
 esac
 role=$1
 action=$2

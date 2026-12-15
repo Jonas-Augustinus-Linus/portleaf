@@ -23,7 +23,9 @@ class Activity:
             self.recent.popitem(last=False)
 
     def index(self,key,count):
-        data=chain.pulse(key,count,details=True)
+        return self.retain(key,count,chain.pulse(key,count,details=True))
+
+    def retain(self,key,count,data):
         if '_records' not in data:
             return data
         if len(data['_records'])>4500:

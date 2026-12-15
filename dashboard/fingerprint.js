@@ -17,7 +17,7 @@ export function parseMarker(text){
   }catch{return null}
 }
 
-async function digest(file,display,active){
+export async function digest(file,display,active){
   if(!validSize(file?.size))throw Error()
   if(file.size<=chunk)return await sha(await file.arrayBuffer())
   const {sha256}=await import('./sha256.js')

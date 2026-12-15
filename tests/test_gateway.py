@@ -76,10 +76,11 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(conn.return_value.request.call_args.args[:2],('GET','/api/state'))
 
     def test_read_snapshots(self):
-        with patch('hub.chain.pulse',return_value={'total':23}) as get:
+        with patch('hub.live.latest',return_value={'indexed':345}), \
+                patch('hub.live.Rolling.get',return_value={'total':23}) as get:
             for _ in range(3):
                 self.assertEqual(self.req('/live/pulse?chain=onyx&blocks=240')['total'],23)
-            get.assert_called_once_with('onyx',240,details=True)
+            get.assert_called_once_with('onyx',240,{'indexed':345})
 
     def test_telegram_disabled(self):
         r=self.req('/live/alerts/status',{})

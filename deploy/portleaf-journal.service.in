@@ -1,0 +1,43 @@
+# Portleaf private Gno development ledger
+[Unit]
+Description=Portleaf records, test transfers and forum on a persistent private Gno network
+After=network.target
+
+[Service]
+Type=notify
+DynamicUser=yes
+StateDirectory=portleaf-journal
+StateDirectoryMode=0700
+LoadCredentialEncrypted=ledger-key:/etc/portleaf/journal.cred
+KillMode=mixed
+TimeoutStartSec=120s
+TimeoutStopSec=180s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
+TasksMax=256
+MemoryMax=2G
+Environment=HOME=/tmp
+Environment=GNOROOT=__GNO__/gno
+Environment=PATH=__GNO__/bin:/usr/bin:/bin
+Environment=JOURNAL_PORT=8193
+WorkingDirectory=/srv/portleaf/current-journal
+ExecStart=/usr/bin/python3 -B journal_server.py --persistent
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

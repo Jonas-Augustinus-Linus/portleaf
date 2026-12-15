@@ -35,7 +35,7 @@ const message='0xe364a6e4fcd258ecad9903c5540e788a20e45edf5d5535aeb16ef302f6aba19
   await click('#representative')
   await wait('.verified')
   await esc()
-  console.log('PASS index, ranked activity, proof from block, Chainlink, real quote')
+  console.log('PASS index, ranked activity, proof from block, market prices, real quote')
   await click('#watchNow')
   await page.fill('#address','not valid')
   await click('#watch')
@@ -87,7 +87,8 @@ const message='0xe364a6e4fcd258ecad9903c5540e788a20e45edf5d5535aeb16ef302f6aba19
   await page.selectOption('#chainSelect','onyx')
   await wait('#chainTotals .kv')
   assert.ok((await page.textContent('#chainTotals')).includes('onyx-1'))
-  await goto('signals')
+  await goto('prices')
+  await click('#priceLinks a[href="#bridgeView"]')
   await wait('#laneStatus .kv')
   await page.fill('#messageID',message)
   await click('#track')
@@ -102,6 +103,16 @@ const message='0xe364a6e4fcd258ecad9903c5540e788a20e45edf5d5535aeb16ef302f6aba19
   await click('#connectAdena')
   await wait('#identityMsg .warning')
   await esc()
+  // Watch-only and receipt checks above used live data. A mock extension
+  // cannot depend on a public address retaining its tokens during this test.
+  // Give it exactly one micro-WUGNOT and check both sides of that boundary.
+  await page.route('**/live/account',route=>{
+    const payload=route.request().postDataJSON()
+    assert.equal(payload.chain,'main')
+    assert.equal(payload.address,addr)
+    return route.fulfill({json:{chain:'gnoland-1',height:100,time:Math.floor(Date.now()/1000),
+      address:addr,gnot:'4000000',gns:'2000000',wugnot:'1',activity:{height:100,start:1,entries:[],before:null}}})
+  })
   await page.evaluate(who=>{
     window.testWallet={allow:false,network:'gnoland-1',who,calls:[]}
     window.adena={
@@ -159,6 +170,11 @@ const message='0xe364a6e4fcd258ecad9903c5540e788a20e45edf5d5535aeb16ef302f6aba19
   await esc()
   assert.equal(await page.evaluate(()=>window.testWallet.calls[2].messages[0].value.send),'1000ugnot')
   await click('[data-wrap=WUGNOT]')
+  await page.fill('#wrapAmount','0.000002')
+  await click('#wrapReview')
+  await wait('#wrapError .warning')
+  assert.match(await page.innerText('#wrapError'),/balance/)
+  assert.equal(await page.evaluate(()=>window.testWallet.calls.length),3)
   await page.fill('#wrapAmount','0.000001')
   await click('#wrapReview')
   await wait('#submitWrap')

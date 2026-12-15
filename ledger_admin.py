@@ -14,7 +14,12 @@ import time
 from durable import (COOKIE_AGE, Ledger, ROLE, SCHEMA, SessionBook, password_from_service,
                      private, require, seal, service_directory, token_hash, wallet_set)
 from native_node import NativeNode
+from journal_node import JournalNode
 from port import DevNode, ROOT
+
+
+def node_class(folder):
+    return {'native': NativeNode, 'realm': DevNode, 'journal': JournalNode}[folder]
 
 
 def encode(data):
@@ -30,6 +35,8 @@ def snapshot(node, folder, accounts):
         row.pop('height')
         row.pop('persistent', None)
         state[address] = row
+        if folder == 'journal':
+            continue
         page = 0
         while True:
             listing = json.loads(node.render(f'mine/{address}/{page}'))
@@ -43,6 +50,13 @@ def snapshot(node, folder, accounts):
                 break
             page += 1
     invoices, proofs = [], []
+    if folder == 'journal':
+        for number in range(1, node.state(None)['last'] + 1):
+            # Read each committed payload and transaction back, including
+            # events older than an owner's most recent history page.
+            item = node.proof(number)
+            item.pop('content', None)
+            (proofs if item['entry']['kind'] == 'send' else files).append(item)
     if folder == 'native':
         for number in range(1, node.state(None)['requests'] + 1):
             bill = node.invoice(number)
@@ -126,7 +140,7 @@ def prepare(root, folder, key, source):
         # The first boot is the only one allowed to create the disk databases.
         for first in (True, False):
             ledger = Ledger(stage, folder, key, bootstrap=first)
-            node = (NativeNode if folder == 'native' else DevNode)(ledger=ledger)
+            node = node_class(folder)(ledger=ledger)
             try:
                 actual = snapshot(node, folder, ledger.owners)
                 require(actual == record['evidence'], 'restored ledger differs from source')
@@ -165,7 +179,7 @@ def fresh(root, folder, key, *, examples=True):
     require(not (private(root) / 'live').exists(), 'refusing to replace live data')
     with tempfile.TemporaryDirectory(dir=root, prefix='initial-') as tmp:
         source = Path(tmp) / 'export'
-        node = (NativeNode if folder == 'native' else DevNode)()
+        node = node_class(folder)()
         try:
             if folder == 'realm' and examples:
                 for name in ('Studio.webp', 'Orbit.mp4', 'Horizon.webp'):
@@ -192,7 +206,7 @@ def file_digests(directory):
 
 def verify_live(root, folder, key):
     ledger = Ledger(root, folder, key)
-    node = (NativeNode if folder == 'native' else DevNode)(ledger=ledger)
+    node = node_class(folder)(ledger=ledger)
     try:
         data = snapshot(node, folder, ledger.owners)
         return dict(ledger=folder, signers=len(ledger.owners), files=len(data['files']),

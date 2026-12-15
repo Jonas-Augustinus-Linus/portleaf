@@ -1,27 +1,28 @@
 # Private installation
 
-Keep the three services on loopback. Only the gateway belongs behind a private authenticated HTTPS origin. The development nodes use persistent private test keyrings and independent ledger directories. Do not proxy their RPC, native Gnoweb listener or worker ports. Never expose this preview with public forwarding.
+Keep the four services on loopback. Only the gateway belongs behind a private authenticated HTTPS origin. The development nodes use persistent private test keyrings and independent ledger directories. Do not proxy their RPC, native Gnoweb listener or worker ports. Use a separate installation and separate workers for a public demo. See the [isolation checklist](JOURNAL.md).
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `/srv/portleaf/current-dashboard` | Read-only source including `gateway.py`, `durable.py`, `hub`, `dashboard` and `web` |
+| `/srv/portleaf/current-dashboard` | Read-only source including the root Python files, `hub`, `dashboard` and `web` |
 | `/srv/portleaf/current-lab` | Read-only source including `*.py` at the repository root, `realm`, `examples` and `web` |
 | `/srv/portleaf/current-native` | Read-only source including `*.py` at the repository root and `native` |
+| `/srv/portleaf/current-journal` | Read-only source including the root Python files, `hub`, `dashboard`, `web` and `journal` |
 | `__GNO__/bin` and `__GNO__/gno` | Matching `gnokey`, `gnodev`, `portleaf-node`, `gnoweb` executables and Gno v1.8.1 source |
-| `/var/lib/portleaf-lab` and `/var/lib/portleaf-native` | Per-service `live/` data, plus up to three recent cold copies under `snapshots/` |
-| `/etc/portleaf/lab.cred` and `/etc/portleaf/native.cred` | Host-encrypted keyring credentials required at every boot |
+| `/var/lib/portleaf-ROLE` for `lab`, `native` and `journal` | Per-service `live/` data, plus up to three recent cold copies under `snapshots/` |
+| `/etc/portleaf/ROLE.cred` for each ledger | Host-encrypted keyring credentials required at every boot |
 | `/var/lib/portleaf-hub` | Private SQLite state, managed by the gateway systemd service |
 | `/etc/portleaf/telegram.cred` | Optional encrypted credential that belongs to this host |
 
 For a new installation follow [the storage runbook](PERSISTENCE.md) alongside these steps. If a temporary worker is running, keep it alive until migration and recovery tests have passed.
 
 1. Choose a server with systemd, Tailscale and Python 3.11 or later. Install the Gno tools and the code above as unprivileged-service-readable, root-owned files. Point each `current-*` link at the corresponding versioned directory.
-2. Render the three `*.service.in` templates in this folder. Replace `__ORIGIN__` with the exact private HTTPS origin including the port, without a trailing slash. Replace `__GNO__` with the root above. Check for pre-existing services and ports first. Install each resulting file without the `.in` suffix in `/etc/systemd/system`. Verify the units and run `systemctl daemon-reload`. Install `ledgerctl` and provision each empty ledger once, as described in the runbook.
-3. Enable and start `portleaf-lab`, `portleaf-native` and `portleaf-hub` in that order. The lab uses 8186. The native worker uses 8191 with Gnoweb at 8192. The hub uses 8188. The latter two worker ports differ from the laptop defaults.
+2. Render the four `*.service.in` templates in this folder. Replace `__ORIGIN__` with the exact private HTTPS origin including the port, without a trailing slash. Replace `__GNO__` with the root above. Check for pre-existing services and ports first. Install each resulting file without the `.in` suffix in `/etc/systemd/system`. Verify the units and run `systemctl daemon-reload`. Install `ledgerctl` and provision each empty ledger once, as described in the runbook.
+3. Enable and start `portleaf-lab`, `portleaf-native`, `portleaf-journal` and `portleaf-hub` in that order. The lab uses 8186. The native worker uses 8191 with Gnoweb at 8192. The journal worker uses 8193. The hub uses 8188. The native ports differ from the laptop defaults.
 4. Expose only `http://127.0.0.1:8188` through Tailscale Serve on a dedicated private HTTPS port. Use the exact origin from step 2. Keep Funnel off. The proxy must preserve the host and replace user identity headers. Restrict access in the tailnet. A share link alone does not grant access.
-5. Read `/api/state` and `/native/state/0` through the private origin. Expect `chain=dev`, `persistent=true` and two different realm names. Check `/r/demo/portleaf/v1:en/functions` and the wallet page. Verify the existing development receipts before and after a gateway update.
+5. Read `/api/state`, `/native/state/0` and `/journal/head` through the private origin. Expect `chain=dev`, `persistent=true` and three different realm names. Check `/r/demo/portleaf/v1:en/functions` and the wallet page. Verify the existing development receipts before and after a gateway update.
 6. To roll back the gateway, point only `current-dashboard` at a compatible version and restart `portleaf-hub`. Keep the workers, their credentials, the Gno runtime and the data directories paired. Read the [recovery procedure](PERSISTENCE.md) before rolling back a worker.
 
 ## Telegram
@@ -32,7 +33,7 @@ A Telegram token is optional. The bot must be dedicated to this app with no webh
 - Run `python3 -B tools/setup_telegram.py --target root@your-private-host --terminal` on your own interactive terminal. A hidden prompt reads the token. Omitting `--terminal` instead opens a one-use loopback listener and prints a short-lived local link. Do not share that link.
 - The helper checks Telegram `getMe` and `getWebhookInfo`. It sends the token via SSH stdin to `systemd-creds`. It refuses to replace an existing credential. The encrypted credential is unlocked using the server's host key when the service starts. Root on that host can access it. A host migration requires provisioning again.
 - Open **Alerts** and request a one-use link. Start the dedicated bot in a direct Telegram chat. Enter the six-digit code on the same browser. Pairing expires after five minutes and five incorrect code attempts invalidate it. The site never asks for the bot token.
-- Address, price and bridge alerts start disabled. You can follow one Gno address on one network and one price threshold. A new watch starts with the next indexed block. A price crossing requires a prior observation. Polling runs roughly every 100 seconds when the gateway and bot are available. Address notices are best-effort, limited to the newest three of the latest 20 actions per pass.
+- Address, price and bridge alerts start disabled. You can follow one Gno address on one network and one GNOT/USD reference threshold. A new watch starts with the next indexed block. A price crossing requires a prior observation. Polling runs roughly every 100 seconds when the gateway and bot are available. Address notices are best-effort, limited to the newest three of the latest 20 actions per pass.
 - The bridge setting watches both GNOT and BUBBLE mainnet flags. Its first fresh snapshot sets a baseline. Higher Gno blocks can send one summary if a flag changes. Stale or unavailable reads cannot update the baseline. Brief changes between observations may be missed. The private database keeps the latest reference block and pause flags until this setting is disabled or the chat is unlinked. A delivery attempt is recorded before sending to avoid duplicate alerts on uncertain responses.
 - A payment issuer can opt in to a single delivery attempt for each open test invoice. The service checks the session and issuing wallet, pins the ID and reference and retrieves the development proof before sending a minimal receipt. Pending references are private service state. Delivery is best-effort and does not retry after an ambiguous Telegram response. Unfollow from Alerts, disconnect from the site, or use `/stop`. Reopening an invalidated test chain will not restore old invoices.
 - Supported commands are `/help`, `/last`, `/balance`, `/chain`, `/bridge`, `/price` and `/stop`. The bot cannot sign or submit transactions. Telegram receives the chat ID and selected message text. The gateway stores a hashed browser session binding, chat ID, settings, cursors, pending references and update offsets. Never log bot API URLs, secrets, cookies, personal messages or database contents.
@@ -77,8 +78,8 @@ The build includes the MIT notice and embeds both script and style hashes in the
 ## Private dashboard update checklist
 
 - Compare the candidate commit with the deployed version. Check local test results and any review or CI status separately. Run `python3 -B tools/check_preview.py --full` on a separate development machine with free loopback ports.
-- Record the current dashboard link, both ledger process IDs and the exact JSON for a known test receipt. Confirm the gateway still serves only private HTTPS. There is no database or ledger migration for Drive backups.
-- Stage the whole dashboard in a new directory. Verify all file hashes and imports as the gateway account before switching the link. The receipt exporter and Drive backup both use `web/zip.js`. Include all of `web`, `dashboard`, `hub` and `gateway.py` together. The standalone lab also needs its matching `server.py` when installed separately.
+- Record the current dashboard link, the three ledger process IDs and the exact JSON for a known test receipt. Confirm the gateway still serves only private HTTPS. There is no database or ledger migration for Drive backups.
+- Stage the whole dashboard in a new directory. Verify all file hashes and imports as the gateway account before switching the link. The receipt exporter and Drive backup both use `web/zip.js`. Include all of `web`, `dashboard`, `hub` and the root Python files together. The standalone lab also needs its matching `server.py` when installed separately.
 - Switch the dashboard link and restart only the hub. Confirm the ledger process IDs and known receipt are unchanged. Reopen the original receipt, download its offline ZIP, and check a sample Drive ZIP without publishing it. Check all supported languages and the lightweight home page.
 - Monitor service restarts, response times, HTTP errors and receipt consistency for 15 minutes. If a required asset, ledger read, verified receipt or export fails after the switch, restore the previous dashboard link and restart only the hub. Verify the same records again. A dashboard rollback cannot recover a restarted development chain.
-- Keep the preview private. Do not include exported user files, demo wallet state or credentials in a source release.
+- Keep the private origin restricted to the tailnet. Do not include exported user files, demo wallet state or credentials in a source release.

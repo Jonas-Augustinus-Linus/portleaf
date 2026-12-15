@@ -1,0 +1,296 @@
+import {$,ui,t,esc,icon,on,cut,btn,msg,copy,number,invoke,featureCSS,nav,sheet,saveBlob,line} from './widgets.js'
+import {encode,decode,unpack,sha,journal,readState,devIdentity,bindIdentity,review,failPage,when,shareURL,badge,resultID} from './journal.js'
+import {address} from './connect.js'
+
+const sections=['general','help','builders','markets','governance']
+const pictures=['forum','info','cube','dex','check']
+const topic=id=>'forum/topic/'+id
+const permalink=(id,entry)=>topic(id)+'/post/'+entry
+const unsafeChars=s=>/[\p{C}\p{Z}]/u.test(s.replaceAll(' ',''))
+const board=k=>'forum/'+k
+const label=k=>t('f_'+k)
+let tickAt=0,watch=null,success=null
+const muted=new Set()
+try{
+  const saved=JSON.parse(localStorage.getItem('leaf.muted')||'[]')
+  if(Array.isArray(saved))for(const who of saved)if(address(who))muted.add(who)
+}catch{}
+function filterAuthor(who){
+  if(!address(who))return
+  muted.has(who)?muted.delete(who):muted.add(who)
+  try{localStorage.setItem('leaf.muted',JSON.stringify([...muted]))}catch{}
+}
+function route(){
+  const [,name,a,b,c,overflow]=location.hash.split('/')
+  if(overflow!==undefined)throw Error('missing')
+  if(c!==undefined){
+    if(name==='topic'&&b==='post'&&[a,c].every(x=>/^[1-9][0-9]{0,11}$/.test(x))&&Number(c)>=Number(a)){
+      return {path:'thread/'+a+'/0',id:Number(a),page:0,target:Number(c)}
+    }
+    throw Error('missing')
+  }
+  if(!name&&a===undefined)return {path:'boards'}
+  if(name==='topic'&&/^[1-9][0-9]{0,11}$/.test(a)&&(b==null||b==='latest'||/^[0-9]{1,7}$/.test(b))){
+    const last=b==='latest',page=last?0:Number(b||0)
+    return {path:'thread/'+a+'/'+page,id:Number(a),page,last}
+  }
+  if(sections.includes(name)&&b===undefined&&(a==null||/^[0-9]{1,12}$/.test(a)))return {path:'topics/'+name+'/'+(a||'0'),section:name,cursor:Number(a||0)}
+  throw Error('missing')
+}
+function initial(who){
+  return '<span class="forum-avatar" aria-hidden="true">'+esc(who.slice(2,4).toUpperCase())+'</span>'
+}
+function author(who,s){
+  return '<span class="forum-name" title="'+esc(who)+'">'+esc(cut(who,7,5))+(s.users.includes(who)?' · '+t('fYou'):'')+'</span>'
+}
+function topicName(entry){
+  return muted.has(entry.starter||entry.owner)?t('fHidden'):esc(entry.title)
+}
+function latest(r,s){
+  if(!r)return '<span class="lastPost noPosts">'+t('fQuiet')+'</span>'
+  return '<a class="lastPost" href="#'+topic(r.topic)+'/latest">'+when(r.time)+author(r.owner,s)+'</a>'
+}
+function boards(data,s){
+  return '<div class="forum-table boardRows"><div class="forum-row forum-th"><span>'+t('fBoard')+'</span><span>'+t('fTopics')+'</span><span>'+t('fPosts')+'</span><span>'+t('fLatest')+'</span></div>'+
+    data.boards.map(r=>'<div class="forum-row"><a class="board" href="#'+board(r.board)+'"><span class="board-icon">'+icon(pictures[sections.indexOf(r.board)],23)+'</span><span><b>'+label(r.board)+'</b><small>'+t('fDesc_'+r.board)+'</small></span></a>'+
+      '<span class="forum-stat">'+number(r.topics)+'<small> '+t('fTopics')+'</small></span><span class="forum-stat">'+number(r.posts)+'<small> '+t('fPosts')+'</small></span>'+
+      (!r.latest?latest(null,s):'<a class="lastPost" href="#'+topic(r.latest.topic)+'/latest"><b dir="auto">'+topicName(r.latest)+'</b>'+when(r.latest.time)+'</a>')+
+      '</div>').join('')+'</div>'
+}
+function pageLink(path,k){return '<a class="secondary" href="#'+path+'">'+t(k)+'</a>'}
+function subjects(data,state,r){
+  if(!data.topics.length)return '<div class="topic-empty">'+icon('forum',34)+'<h3>'+t('fFirst')+'</h3>'+msg('fDesc_'+r.section)+'</div>'
+  return '<div class="forum-table topicRows"><div class="forum-row forum-th"><span>'+t('fSubject')+'</span><span>'+t('fReplies')+'</span><span>'+t('fLatest')+'</span></div>'+
+    data.topics.map(({first,latest:r,count})=>'<div class="forum-row" data-topic><a class="board" href="#'+topic(first.id)+'">'+initial(first.owner)+
+     '<span><b dir="auto">'+topicName(first)+'</b><small>'+author(first.owner,state)+' · '+when(first.time)+'</small></span></a>'+
+     '<span class="forum-stat">'+number(count-1)+'<small> '+t('fReplies')+'</small></span>'+latest(r,state)+'</div>').join('')+'</div>'+
+    '<p id="filterNone" hidden>'+t('fNoMatch')+'</p><div class="pager">'+(r.cursor?pageLink(board(r.section),'fRecent'):'')+
+    (data.next?pageLink(board(r.section)+'/'+data.next,'nOlder'):'')+'</div>'
+}
+async function thread(data,state,r){
+  if(!data.rows?.length)throw Error('missing')
+  const posts=await Promise.all(data.rows.map(async({entry:e,content},i)=>{
+    const bytes=unpack(content)
+    if(e.kind!=='post'||e.topic!==r.id||!address(e.owner)||e.size!==bytes.length||e.size>4096||await sha(bytes)!==e.digest)throw Error('mismatch')
+    const hidden=muted.has(e.owner)
+    return '<article class="post'+(e.id===r.target?' found-post':'')+'" id="post-'+e.id+'"><div class="author">'+initial(e.owner)+author(e.owner,state)+
+      '<button data-hide="'+esc(e.owner)+'" class="text-button">'+t(hidden?'fShow':'fHide')+'</button></div>'+
+      '<div class="postContent"><div class="postStamp"><a href="#'+permalink(r.id,e.id)+'" title="'+t('fPermalink')+'">#'+number(r.page*8+i+1)+icon('link',13)+'</a>'+when(e.time)+'</div>'+
+      '<p dir="auto">'+(hidden?t('fHidden'):esc(decode(bytes)))+'</p>'+
+      '<div class="post-end"><a href="#record/'+e.id+'">'+icon('check',15)+t('fProof')+' · #'+number(e.height)+'</a>'+
+      '<code>SHA-256 '+esc(cut(e.digest,8))+'</code></div></div></article>'
+  }))
+  const pages=Math.ceil(data.count/8)
+  const path=topic(r.id)+'/'
+  return posts.join('')+'<div class="pager">'+(r.page?pageLink(path+(r.page-1),'fPrevious'):'')+
+    (pages>1?'<span>'+number(r.page+1)+' / '+number(pages)+'</span>':'')+(data.more?pageLink(path+(r.page+1),'fNext'):'')+
+    btn('keepPage','fKeep','save','text-button')+
+    (!data.more?btn('replyEnd','fReply','forum','secondary'):'')+'</div>'
+}
+// Export exactly the visible page from the bytes already checked in thread().
+// Hidden bodies are omitted entirely. There are no scripts or online dependencies.
+async function keepPage(data,r){
+  const version=ui.version,head=esc($('forumTitle').textContent)
+  const posts=data.rows.map(({entry:e,content},i)=>{
+    if(muted.has(e.owner))return ''
+    return '<article><h2>#'+(r.page*8+i+1)+' · <bdi>'+esc(e.owner)+'</bdi></h2>'+
+      '<small>'+new Date(e.time*1000).toISOString()+' · '+t('jBlock')+' '+e.height+' · '+t('record')+' #'+e.id+'</small>'+
+      '<p dir="auto">'+esc(decode(unpack(content)))+'</p><code>SHA-256 '+esc(e.digest)+'</code></article>'
+  }).filter(Boolean)
+  if(!posts.length){sheet(t('fKeep'),msg('fHidden'));return}
+  const name='Portleaf-topic-'+r.id+'-p'+(r.page+1)+'.html'
+  const context=label(r.section)+' · #'+r.id+' · '+(r.page+1)+' / '+Math.ceil(data.count/8)
+  const policy="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  const html='<!doctype html><html lang="'+ui.lang+'"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+
+    '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">'+
+    '<title>Portleaf · '+head+'</title><style>body{max-width:46rem;margin:auto;padding:4vw;color:#122a46;font:16px/1.6 Ubuntu,system-ui,sans-serif;overflow-wrap:anywhere}'+
+    'header,article{padding:1rem 0;border-bottom:1px solid #bdcfe3}b{color:#0a59be}h1{line-height:1.25;margin:.5em 0}h2{margin:0;font-size:1rem}'+
+    'article p{white-space:pre-wrap}code,small{font-size:13px;color:#405571}footer{margin:1rem 0}</style>'+
+    '<header><b>Portleaf · Gno dev</b><div>'+context+'</div><h1 dir="auto">'+head+'</h1><small>'+t('fCopyHint')+'</small></header>'+
+    '<main>'+posts.join('')+'</main><footer><code>gno.land/r/demo/portleaf/journal</code></footer></html>'
+  const bytes=encode(html),digest=await sha(bytes)
+  if(version!==ui.version||$('sheet').open)return
+  sheet(t('fKeep'),msg('fCopyHint')+line('fPosts',number(posts.length))+line('jBytes',number(bytes.length)+' B')+
+    '<p>'+t('fChecksum')+'</p><code class="proofPath" id="pageFingerprint">'+digest+'</code>'+
+    btn('copyPageSHA','copy','copy','secondary wide')+btn('downloadPage','download','save','main wide'))
+  copy('copyPageSHA',digest)
+  on('downloadPage',()=>saveBlob(name,bytes,'text/html;charset=utf-8'))
+}
+function composer(s,r,old){
+  const reply=!!r.id
+  sheet(t(reply?'fReply':'fNew'),'<form id="forumForm"><label class="input-label" for="boardName">'+t('fBoard')+'</label>'+
+    '<select id="boardName" class="entry" '+(r.section?'disabled':'')+'>'+sections.map(k=>'<option value="'+k+'" '+(k===r.section?'selected':'')+'>'+label(k)+'</option>').join('')+'</select>'+
+    (reply?'<p class="replyName" dir="auto">'+topicName(r.first)+'</p>':'<label class="input-label" for="fTitle">'+t('fSubject')+'</label><input id="fTitle" class="entry" dir="auto" required maxlength="128" autocomplete="off">'+
+    '<small id="titleSize"></small>')+
+    '<label class="input-label" for="fText">'+t('fBody')+'</label><textarea required id="fText" class="entry" rows="7" dir="auto" maxlength="4096"></textarea>'+
+    '<small id="bodySize"></small><div id="authorSelect">'+devIdentity(s)+'</div>'+msg('fWarning')+
+    '<div id="draftErr" role="alert"></div>'+btn('previewPost','fPreview','eye','main wide')+'</form>')
+  function select(fresh){
+    s=fresh
+    $('authorSelect').innerHTML=devIdentity(s)
+    bindIdentity(s,select)
+  }
+  select(s)
+  function counts(){
+    const name=reply?'':$('fTitle').value.trim(),text=$('fText').value.trim()
+    const n=encode(name).length,k=encode(text).length
+    if(!reply)$('titleSize').textContent=number(n)+' / 128 B'
+    $('bodySize').textContent=number(k)+' / '+number(4096)+' B'
+    const invalid=unsafeChars(name)||unsafeChars(text.replace(/[\t\n]/g,''))
+    $('draftErr').textContent=n>128?t('jNameErr'):k>4096?t('fBodyErr'):invalid?t('fCharacters'):''
+    $('previewPost').disabled=invalid||n>128||k>4096||!k||(!reply&&!n)
+  }
+  counts()
+  on('forumForm',counts,'input')
+  on('forumForm',async e=>{
+    e.preventDefault()
+    if($('previewPost').disabled)return
+    const form=e.currentTarget,title=reply?'':$('fTitle').value.trim(),text=$('fText').value.trim(),section=$('boardName').value
+    const {isRecoveryKey}=await import('/lock.js')
+    if(!form.isConnected)return
+    if(isRecoveryKey(title,encode(text))||/-----BEGIN [^-\n]*PRIVATE KEY-----/.test(title+'\n'+text)){$('draftErr').textContent=t('jSecret');return}
+    const digest=await sha(encode(text))
+    if(!form.isConnected||text!==$('fText').value.trim()||(!reply&&title!==$('fTitle').value.trim())||
+      section!==$('boardName').value||$('switchBook')?.disabled)return
+    const data={board:section,topic:r.id||0,title,text,digest}
+    const shown='<b>'+label(section)+'</b><h3 class="draft-title" dir="auto">'+(reply?topicName(r.first):esc(title))+'</h3><pre dir="auto" class="entryText">'+esc(text)+'</pre>'
+    review(s,'post',data,shown,proof=>{
+      success=proof
+      invoke(topic(proof.entry.topic)+(reply?'/latest':''))
+    },()=>composer(s,r,data))
+  },'submit')
+  if(old){
+    if(!reply)$('fTitle').value=old.title
+    $('fText').value=old.text
+    $('boardName').value=old.board
+    counts()
+  }
+  $(reply?'fText':'fTitle').focus()
+}
+function bindRows(s,r,data){
+  const boardRows=$('forumContent')
+  function filter(){
+    const q=$('subjectFilter')?.value.toLocaleLowerCase(ui.lang).trim()||''
+    let count=0
+    for(const row of boardRows.querySelectorAll('[data-topic]')){
+      row.hidden=!row.querySelector('.board').textContent.toLocaleLowerCase(ui.lang).includes(q)
+      if(!row.hidden)count++
+    }
+    if($('filterNone'))$('filterNone').hidden=count!==0
+  }
+  on('subjectFilter',filter,'input')
+  filter()
+  on('replyEnd',()=>composer(s,r))
+  on('keepPage',()=>keepPage(data,r).catch(()=>{if(boardRows.isConnected)sheet(t('fKeep'),msg('unavailable'))}))
+  for(const el of boardRows.querySelectorAll('[data-hide]'))el.onclick=async()=>{
+    filterAuthor(el.dataset.hide)
+    if(!el.isConnected)return
+    const fragment=await thread(data,s,r)
+    if(!el.isConnected)return
+    boardRows.innerHTML=fragment
+    $('forumTitle').textContent=muted.has(r.first.owner)?t('fHidden'):r.first.title
+    bindRows(s,r,data)
+  }
+}
+async function paint(s,r,data,version){
+  if(r.id){
+    r.section=r.first.board
+  }
+  const name=r.id?topicName(r.first):r.section?label(r.section):t('fIndex')
+  const html=r.id?await thread(data,s,r):r.section?subjects(data,s,r):boards(data,s)
+  if(version!==ui.version)return
+  const banner=success&&success.entry.topic===r.id?badge(success)+'<a class="go" href="#'+resultID(success)+'">'+t('fProof')+icon('more')+'</a>':''
+  const reader='/r/demo/portleaf/journal:'+ui.lang+'/'+r.path
+  const intro='<div class="forum-heading"><div><div class="breadcrumbs">'+(r.section?'<a href="#forum">'+t('forum')+'</a>'+icon('more',13):'')+
+    (r.id?'<a href="#'+board(r.section)+'">'+label(r.section)+'</a>'+icon('more',13):'')+
+    '<span id="forumLive">Gno dev · #'+number(s.height)+'</span></div><h2 id="forumTitle" dir="auto">'+name+'</h2></div>'+
+    '<div class="forum-buttons"><a class="text-button" title="'+t('fReaderNote')+'" href="'+reader+'">'+t('fReader')+icon('arrow',14)+'</a>'+(r.id?btn('copyTopic','fCopyTopic','link','secondary'):'')+
+    btn('newTopic',r.id?'fReply':'fNew','forum')+'</div></div>'
+  $('page').innerHTML='<div class="forumLayout">'+intro+(banner?'<div class="forumNotify">'+banner+'</div>':'')+
+    '<div class="forumNotice">'+icon('info')+'<p>'+t('fWarning')+' '+t('fHideInfo')+'</p>'+nav('about/safety','jRules')+'</div>'+
+    (r.section&&!r.id&&data.topics.length?'<label class="filterBox">'+icon('search')+'<input type="search" id="subjectFilter" placeholder="'+t('fFilter')+'" aria-label="'+t('fFilter')+'"></label>':'')+
+    '<div id="forumRefresh" hidden>'+btn('loadPosts','fUpdate','refresh','secondary')+'</div>'+
+    '<section id="forumContent" aria-labelledby="forumTitle">'+html+'</section>'+
+    '<div class="forumFoot">'+(s.active?'<span>'+t('fYou')+' · '+author(s.address,s)+'</span>':'')+
+    nav('record','jHistory')+'<span>'+t(s.persistent?'jRetain':'jReset')+'</span></div></div>'
+  success=null
+  if(r.id)copy('copyTopic',shareURL(r.target?permalink(r.id,r.target):topic(r.id)+(r.page?'/'+r.page:'')))
+  on('newTopic',()=>composer(s,r))
+  on('loadPosts',()=>invoke(r.id?topic(r.id)+'/latest':location.hash.slice(1)))
+  bindRows(s,r,data)
+  if(r.last){
+    const url=new URL(location.href)
+    url.hash=topic(r.id)+'/'+r.page
+    history.replaceState(null,'',url)
+  }
+  if(r.last||r.target){
+    const post=$('post-'+(r.target||data.rows.at(-1).entry.id))
+    if(post){
+      const rect=post.getBoundingClientRect()
+      if(rect.bottom>innerHeight||rect.top<0)post.scrollIntoView({block:rect.height>innerHeight?'start':'center'})
+    }
+  }
+  watch={version,r,s,stamp:signature(data,r)}
+  tickAt=Date.now()
+}
+// The immutable sequence in each topic is sorted by ledger entry ID. A
+// permalink can jump to a particular reply without loading the whole topic.
+async function resolveThread(r,initial,version){
+  r.first=r.page?(await journal('entry/'+r.id)).entry:initial.rows[0].entry
+  if(r.first.id!==r.id||r.first.topic!==r.id||r.first.kind!=='post'||!address(r.first.owner))throw Error('mismatch')
+  const read=async page=>{
+    if(version!==ui.version)throw Error('missing')
+    r.page=page
+    r.path='thread/'+r.id+'/'+page
+    return journal(r.path)
+  }
+  const end=Math.floor((initial.count-1)/8)
+  if(r.last&&end>0)return read(end)
+  if(!r.target)return initial
+  let lo=1,hi=end,page=initial
+  while(true){
+    if(page.rows.some(row=>row.entry.id===r.target))return page
+    if(r.target<page.rows[0].entry.id)hi=r.page-1
+    else lo=r.page+1
+    if(hi<lo)throw Error('missing')
+    page=await read(Math.floor((hi+lo)/2))
+  }
+}
+export async function mount(){
+  const version=ui.version
+  featureCSS('journal')
+  watch=null
+  try{
+    const r=route()
+    const [s,initial]=await Promise.all([readState(),journal(r.path)])
+    if(version!==ui.version)return
+    const data=r.id?await resolveThread(r,initial,version):initial
+    if(data.boards&&muted.size){
+      // The latest reply can have a different author from the title.
+      await Promise.all(data.boards.map(async({latest})=>{
+        if(latest&&latest.id!==latest.topic)latest.starter=(await journal('entry/'+latest.topic)).entry.owner
+      }))
+    }
+    if(version===ui.version)await paint(s,r,data,version)
+  }catch(e){if(version===ui.version)failPage(e,'forum')}
+}
+function signature(data,r){
+  return r.id?data.count:r.section?data.topics[0]?.latest.id:data.boards.map(b=>b.posts).join(',')
+}
+// Announce new activity without interrupting reading, selection or a reply.
+window.addEventListener('forum-tick',async()=>{
+  if(!watch||watch.version!==ui.version||Date.now()-tickAt<9000||$('sheet').open||document.hidden)return
+  const {version,r,s}=watch
+  tickAt=Date.now()
+  try{
+    const head=await journal('head')
+    if(version!==ui.version||$('sheet').open)return
+    $('forumLive').textContent='Gno dev · #'+number(head.height)
+    if(head.last!==s.last){
+      const data=await journal(r.path)
+      if(version!==ui.version)return
+      if(signature(data,r)!==watch?.stamp)$('forumRefresh').hidden=false
+      s.last=head.last
+    }
+  }catch{if(version===ui.version)$('forumLive').textContent='Gno dev · '+t('delayed')}
+})

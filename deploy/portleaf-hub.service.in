@@ -1,8 +1,8 @@
 # Portleaf private dashboard
 [Unit]
 Description=Portleaf personal dashboard and opt-in notifications
-After=network-online.target portleaf-lab.service portleaf-native.service
-Wants=network-online.target portleaf-lab.service portleaf-native.service
+After=network-online.target portleaf-lab.service portleaf-native.service portleaf-journal.service
+Wants=network-online.target portleaf-lab.service portleaf-native.service portleaf-journal.service
 
 [Service]
 Type=notify
@@ -28,6 +28,7 @@ MemoryMax=600M
 TasksMax=196
 Environment=PORT_ORIGIN=__ORIGIN__
 Environment=NATIVE_PORT=8191
+Environment=JOURNAL_PORT=8193
 WorkingDirectory=/srv/portleaf/current-dashboard
 ExecStart=/usr/bin/python3 -B gateway.py
 Restart=on-failure

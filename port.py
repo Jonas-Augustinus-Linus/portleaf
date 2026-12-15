@@ -185,12 +185,16 @@ class DevNode:
         data.update(address=who, realm=self.realm, limit=MAX_BYTES,persistent=bool(getattr(self,'ledger',None)))
         return data
 
+    def gas_limit(self, action, args):
+        return 300000000
+
     def _tx(self, who, action, args):
         if self._rpc('/status')['node_info']['network'] != 'dev':
             raise Problem('network')
+        gas = self.gas_limit(action, args)
         cmd = [self.keytool, 'maketx', action, '-home', self.key_home, '-insecure-password-stdin',
-               '-remote', self.rpc, '-chainid', 'dev', '-gas-wanted', '300000000',
-               '-gas-fee', '300000ugnot', *args, who]
+               '-remote', self.rpc, '-chainid', 'dev', '-gas-wanted', str(gas),
+               '-gas-fee', str((gas + 999) // 1000)+'ugnot', *args, who]
         result = subprocess.run(cmd, input=self.password, timeout=35, capture_output=True)
         text = (result.stdout + result.stderr).decode(errors='replace')
         height = re.search(r'HEIGHT:\s+(\d+)', text)
@@ -202,8 +206,11 @@ class DevNode:
             self.ledger.checkpoint(result['height'], result['hash'])
         return result
 
+    def deposit_limit(self, name, values):
+        return 100000000
+
     def _call(self, who, name, *values):
-        args = ['-max-deposit', '100000000ugnot', '-pkgpath', self.realm, '-func', name]
+        args = ['-max-deposit', str(self.deposit_limit(name, values))+'ugnot', '-pkgpath', self.realm, '-func', name]
         for value in values:
             args += ['-args', str(value)]
         return dict(self._tx(who, "call", args), action=name)

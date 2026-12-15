@@ -23,6 +23,11 @@ const second={height:96,start:1,entries:[item(6)],before:null}
   const calls=[],issues=[]
   page.on('pageerror',e=>issues.push(e.message))
   await page.route('**/live/**',async r=>{
+    if(r.request().method()==='GET'){
+      const u=new URL(r.request().url())
+      assert.equal(u.pathname+u.search,'/live/head?chain=main')
+      return r.fulfill({json:{chain:'gnoland-1',height:100,time:Math.floor(Date.now()/1000),lag:0}})
+    }
     calls.push(new URL(r.request().url()).pathname)
     const payload=r.request().postDataJSON()
     assert.equal(payload.chain,'main')

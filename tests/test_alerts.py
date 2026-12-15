@@ -85,7 +85,7 @@ class TestAlerts(unittest.TestCase):
 
     @staticmethod
     def options():
-        return dict(address=ALICE,chain='main',watch=True,price='ETH',threshold='2000',direction='above',lang='ko')
+        return dict(address=ALICE,chain='main',watch=True,price='GNOT',threshold='2000',direction='above',lang='ko')
 
     def test_alert_cursor_and_no_backfill(self):
         self.link()
@@ -112,10 +112,10 @@ class TestAlerts(unittest.TestCase):
         self.service.configure(SID,dict(self.options(),address='',watch=False))
         self.sent.clear()
         for price,stale in [('1800',False),('2100',True),('2300',False),('2200',False),('1850',False),('2100',False)]:
-            with patch('hub.alerts.signals.feeds',return_value={'rows':[{'ticker':'ETH','price':price,'stale':stale,'updated':self.now,'heartbeat':3600}]}):
+            with patch('hub.alerts.markets.alert_prices',return_value={'rows':[{'ticker':'GNOT','price':price,'stale':stale,'updated':self.now,'heartbeat':3600}]}):
                 self.service.poll()
         self.assertEqual(len(self.sent),2)
-        self.assertTrue(all('ETH' in text for _,text in self.sent))
+        self.assertTrue(all('GNOT' in text for _,text in self.sent))
 
     def test_deny_forwarded_or_non_receipt(self):
         self.link()
@@ -179,7 +179,7 @@ class TestAlerts(unittest.TestCase):
         self.service.configure(SID,opts)
         self.sent.clear()
         def poll(price):
-            with patch('hub.alerts.signals.feeds',return_value={'rows':[{'ticker':'ETH','price':price,'stale':False,'updated':self.now,'heartbeat':3600}]}):
+            with patch('hub.alerts.markets.alert_prices',return_value={'rows':[{'ticker':'GNOT','price':price,'stale':False,'updated':self.now,'heartbeat':3600}]}):
                 self.service.poll()
         poll('1950')
         self.service.configure(SID,dict(opts,lang='es'))
@@ -315,4 +315,3 @@ class TestAlerts(unittest.TestCase):
                           self.bridge_state(9,False)]),patch.object(self.service,'send',side_effect=Unavailable()) as send:
             for _ in range(3):self.service.poll()
             self.assertEqual(send.call_count,1)
-

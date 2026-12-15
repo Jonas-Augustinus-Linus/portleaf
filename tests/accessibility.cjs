@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const origin=new URL(process.env.DASHBOARD||'http://127.0.0.1:8188')
 assert.ok(origin.origin==='http://127.0.0.1:8188'||(origin.protocol==='https:'&&origin.hostname.endsWith('.ts.net')))
-const routes={home:'.rank',wallet:'#history',swap:'#getQuote',chain:'.hits button',signals:'#track',drive:'#upload',lab:'#amount',alerts:'#botView',native:'#nStart'}
+const routes={home:'.rank',wallet:'#history',swap:'#getQuote',chain:'.hits button',prices:'.priceRow',news:'.story',dex:'#marketTable',forum:'.boardRows',record:'#jSource',transfer:'#enrolBook',about:'.guideBody',bridgeView:'#track',drive:'#upload',lab:'#amount',alerts:'#botView',native:'#nStart'}
 const urls=['en','de','fr','ko','es']
 const sizes=[320,360,640,1280]
 ;(async()=>{
@@ -33,14 +33,17 @@ const sizes=[320,360,640,1280]
         const names=[]
         if(root.scrollWidth>w+1)names.push('page '+root.scrollWidth)
         const nav=document.querySelector('#nav')
-        if(nav&&w<=500&&nav.scrollWidth>nav.clientWidth+2)names.push('navigation '+nav.scrollWidth)
+        if(nav&&w<=500&&nav.scrollWidth>nav.clientWidth+2){
+          const menu=document.querySelector('#tools')
+          if(!menu?.offsetWidth||getComputedStyle(nav).overflowX!=='auto')names.push('unreachable navigation')
+        }
         for(const el of document.querySelectorAll('#nav a,.stats small')){
           if(el.scrollWidth>el.clientWidth+2)names.push('text '+el.innerText)
         }
         if(modal&&modal.scrollWidth>modal.clientWidth+2)names.push('dialog '+modal.scrollWidth)
         for(const e of document.querySelectorAll('main button,main input,main select,main a,dialog[open] input,dialog[open] button')){
           const r=e.getBoundingClientRect()
-          if(r.width>0&&(r.left< -2||r.right>w+2)&&!e.closest('nav'))names.push((e.id||e.className||e.tagName)+' '+Math.round(r.left)+','+Math.round(r.right))
+          if(r.width>0&&(r.left< -2||r.right>w+2)&&!e.closest('nav,.dScroll,#chapters'))names.push((e.id||e.className||e.tagName)+' '+Math.round(r.left)+','+Math.round(r.right))
         }
         return [...new Set(names)].slice(0,8)
       },width)
@@ -92,7 +95,7 @@ const sizes=[320,360,640,1280]
       if(route!=='home')await page.evaluate(h=>{location.hash='#'+h},route)
       await wait('.view-'+route)
       await wait(ready)
-      if(route==='signals'){
+      if(route==='bridgeView'){
         await wait('#laneOptions select,#laneOptions .load-error')
         await wait('#sbReport,#sbIssue')
         if(lang==='en'&&await page.isVisible('#sbReport')){

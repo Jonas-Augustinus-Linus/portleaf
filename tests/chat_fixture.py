@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from gateway import make_gateway
-from hub import chain, signals, bridge
+from hub import chain, markets, bridge
 
 address='g1dntglm6rhslff3h834rxe6g9sj5xwnyfcnp6ct'
 tx_hash=chain.txhash('ab'*32)
@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as temp:
     alerts.bridge_source=lambda:{'time':int(alerts.clock()),'chain':'gnoland-1','height':height,
         'routes':[{'token':token,'route':parts[0],'paused':{'sends':paused,'credits':False,'payouts':False}}
                   for token,parts in bridge.ROUTES.items()]}
-    signals.feeds=lambda:{'rows':[{'ticker':'ETH','price':price,'stale':False,'updated':int(alerts.clock()),'heartbeat':3600}]}
+    markets.alert_prices=lambda:{'rows':[{'ticker':'GNOT','price':price,'stale':False,'updated':int(alerts.clock()),'heartbeat':3600}]}
     alerts.username='PortleafMockBot'
     alerts._call=lambda *args,**kwargs: (_ for _ in ()).throw(RuntimeError('remote disabled'))
     alerts.send=lambda chat,text:inbox.append(text) if chat==77 else None

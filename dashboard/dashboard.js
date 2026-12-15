@@ -1,13 +1,17 @@
-import {$,ui,t,query,languages,icon,btn,sheet,closeSheet,warn,msg,panel,title,nav,ext,on,waiting,failure,networkName,chainId,invoke,bootAddress,setAddress} from './widgets.js'
-import {identity,walletPanel,historyPanel,loadWallet,openIdentity,lookup,showReceipt} from './wallet.js'
-import {pulseCard,ranksCard,loadPulse,pulseStatus,swapPanel,loadSwap,feedsPanel,loadFeeds,bridgePanel,loadBridge,conversion,loadConversion} from './market.js'
+import {$,ui,t,query,languages,api,formatTime,number,strings,featureCSS,icon,btn,sheet,closeSheet,warn,msg,panel,title,nav,ext,on,waiting,failure,networkName,chainId,invoke,bootAddress,setAddress} from './widgets.js'
+import {identity,walletPanel,historyPanel,loadWallet,openIdentity,lookup,showReceipt,send} from './wallet.js'
+import {pulseCard,ranksCard,loadPulse,pulseStatus,swapPanel,loadSwap} from './market.js'
 
-const routes=['home','wallet','drive','swap','chain','signals']
-const views=[...routes,'alerts','lab','activity','native']
-let first=true
+import {pricesPanel,loadPrices} from './prices.js'
+const routes=['home','wallet','swap','drive','prices','dex','chain','news','forum','about']
+const views=[...routes,'alerts','lab','activity','native','record','transfer','bridgeView']
+let first=true,observer
 function view(){
   const h=location.hash.slice(1)
   if(/^tx\/[a-f0-9]{64}$/.test(h))return 'wallet'
+  if(h==='signals')return 'prices'
+  if(h==='bridge')return 'bridgeView'
+  if(['forum','about','record','dex'].includes(h.split('/')[0]))return h.split('/')[0]
   if(views.includes(h))return h
   if(query.has('file')||h==='files')return 'drive'
   return 'home'
@@ -16,7 +20,7 @@ function about(){
   sheet(t('sources'),'<p>'+t('accountScope')+'</p>'+
     ext('https://docs.gno.land/resources/gnoland-networks/','Gno · RPC & Indexer')+
     '<p>'+t('classify')+'</p>'+ext('https://docs.gnoswap.io/contracts/router/router_dry.gno','GnoSwap · DrySwapRoute')+
-    '<p>'+t('oracleNote')+'</p>'+ext('https://docs.chain.link/data-feeds/api-reference','Chainlink Data Feeds')+
+    '<p>'+t('oracleNote')+'</p>'+ext('https://docs.gnoswap.io/references/twap','GnoSwap')+' · '+ext('https://www.coingecko.com/en/coins/gno-land','CoinGecko')+
     '<p>'+t('bSource')+'</p>'+ext('https://github.com/gnolang/bridges','Gno ↔ Solana')+
     '<p>'+t('noGnoBridge')+'</p>'+ext('https://docs.chain.link/ccip/directory/mainnet','CCIP')+
     '<p>'+t('driveScope')+'</p><code>gno.land/r/demo/portleaf</code>')
@@ -38,22 +42,36 @@ function frame(){
     render()
   }
   document.title='Portleaf · '+t(ui.view)
+  $('visit').hidden=!ui.preview
+  $('visitLabel').textContent=t('visitLabel')
+  $('visitInfo').textContent=t('visitInfo')
+  $('terms').textContent=t('disclaimer')
+  $('tools').innerHTML=icon('home',19)
+  $('tools').setAttribute('aria-label',t('allTools'))
+  $('tools').onclick=moreMenu
   $('nav').innerHTML=routes.map(k=>'<a href="#'+k+'" '+(ui.view===k?'class="active" aria-current="page"':'')+'>'+icon(k,16)+'<span>'+t(k)+'</span></a>').join('')
+  const selected=$('nav').querySelector('.active')
+  $('nav').scrollLeft=selected?Math.max(0,selected.offsetLeft-$('nav').clientWidth/2+selected.offsetWidth/2):0
   $('lang').value=ui.lang
   $('lang').setAttribute('aria-label',t('language'))
+  $('bell').hidden=ui.preview
   $('bell').innerHTML=icon('alerts',21)
   $('bell').title=t('alerts')
   $('bell').setAttribute('aria-label',t('alerts'))
   $('bell').classList.toggle('current',ui.view==='alerts')
   identity()
-  const demo=['drive','lab','native'].includes(ui.view)
-  $('identity').hidden=ui.view==='native'
+  const demo=['drive','lab','native','record','forum','transfer'].includes(ui.view)
+  const general=['news','about'].includes(ui.view)
+  const links={lab:'swap',native:'drive',drive:'record',record:'drive',transfer:'wallet',forum:'news'}
+  $('identity').hidden=['native','forum','record','transfer'].includes(ui.view)
   if(ui.view==='native')$('identity').disabled=true
   $('context').innerHTML='<div class="heading"><h1>'+t(ui.view==='home'?'dash':ui.view)+'</h1>'+
-    (demo?'<span class="labLabel">Gno · dev</span>':'<select id="chainSelect" aria-label="'+t('networkLabel')+'"><option value="main">'+t('mainnet')+'</option><option value="onyx">'+t('testnet')+'</option></select>')+'</div>'+
-    '<div class="page-tools">'+(demo?(ui.view==='native'?nav('drive'):nav(ui.view==='drive'?'native':'swap')):('<div id="headStatus"><b>'+chainId()+'</b></div>'+
+    (general?'':demo?'<a class="labLabel" href="#about/safety">Gno · dev</a>':'<select id="chainSelect" aria-label="'+t('networkLabel')+'"><option value="main">'+t('mainnet')+'</option><option value="onyx">'+t('testnet')+'</option></select>')+'</div>'+
+    '<div class="page-tools">'+(general?(ui.view==='news'?nav('forum','joinForum'):''):demo?nav(links[ui.view]):('<div id="headStatus"><b>'+t('liveWait')+'</b></div>'+
     '<button class="refreshHub" id="sync" aria-label="'+t('refresh')+'" title="'+t('refresh')+'">'+icon('refresh')+'</button>'))+'</div>'
-  if(!demo){
+  $('networkDelay').hidden=true
+  $('networkDelay').innerHTML=t('lagNotice')+' '+nav('news')+(ui.key==='main'?' '+ext('https://status.gno.land/','Gno.land'):'')
+  if(!demo&&!general){
     $('chainSelect').value=ui.key
     on('chainSelect',e=>{
       ui.key=e.target.value
@@ -61,13 +79,15 @@ function frame(){
       url.searchParams.set('chain',ui.key)
       history.replaceState(null,'',url)
       bootAddress()
+      ui.live=null
       ui.pulse=null
       render()
     },'change')
-    if(ui.pulse)pulseStatus(ui.pulse)
+    if(ui.live)liveStatus(ui.live)
+    else if(ui.pulse)pulseStatus(ui.pulse)
     on('sync',render)
   }
-  $('foot').textContent=t(demo?'driveScope':'foot')
+  $('foot').textContent=t(ui.view==='native'?'nTest':demo?'driveScope':'foot')
   $('sources').innerHTML=icon('info',15)+t('sources')
   $('sources').onclick=about
 }
@@ -81,7 +101,31 @@ function nativePanel(){
   return panel('nativeIntro',title('native',nav('native','more'),'file')+msg('nHelp')+'<small class="nTestLabel">'+t('nTest')+'</small>')
 }
 function sourcesPanel(){
-  return panel('hubLinks',title('shortcuts')+'<div class="launch">'+['drive','alerts','chain','signals'].map(k=>'<a href="#'+k+'">'+icon(k,19)+'<span>'+t(k)+'</span>'+icon('more')+'</a>').join('')+'</div>')
+  return panel('hubLinks',title('shortcuts')+'<div class="launch">'+['drive','record','native','chain','prices','bridgeView',...(ui.preview?[]:['alerts'])].map(k=>'<a href="#'+k+'">'+icon(k,19)+'<span>'+t(k)+'</span>'+icon('more')+'</a>').join('')+'</div>')
+}
+function moreMenu(){
+  sheet(t('allTools'),'<div class="launch allLinks">'+[...routes,'record','transfer','native','bridgeView','lab',...(ui.preview?[]:['alerts'])].map(k=>'<a href="#'+k+'">'+icon(k,19)+'<span>'+t(k)+'</span>'+icon('more')+'</a>').join('')+'</div>')
+}
+function shortcuts(){
+  return '<div class="launch quick" aria-label="'+t('directTools')+'">'+[["send","send",""],["swap","swap","swap"],["saveShort","record","record"],["requestPay","file","native"]].map(([k,i,to])=>{
+    const body='<span>'+icon(i,22)+'</span>'+t(k)
+    return to?'<a href="#'+to+'">'+body+'</a>':'<button id="quickSend">'+body+'</button>'
+  }).join('')+'</div>'
+}
+function chooseSend(){
+  sheet(t('chooseSend'),(ui.preview?msg('previewRead'):btn('sendNative','send','send','main wide')+'<p class="hint">GNOT · '+networkName()+'</p>')+
+    '<a href="#transfer" class="secondary wide">'+icon('send')+t('usdTest')+'</a>'+msg('noStable')+nav('native','tryWallet'))
+  on('sendNative',()=>ui.connected?send():openIdentity())
+}
+function shortNews(){
+  return panel('headlines',title('updateList',nav('news','more'),'news')+'<div id="topNews">'+waiting()+'</div>')
+}
+function startNews(){
+  const version=ui.version
+  import('./news.js').then(s=>{if(ui.version===version)s.news(ui.view==='home')}).catch(e=>{if(version===ui.version)failure($('topNews')||$('page'),e,render)})
+}
+function bookIntro(){
+  return '<div class="bookIntro"><a href="#record">'+icon('record',21)+t('newRecord')+icon('more',15)+'</a><a href="#transfer">'+icon('send',18)+t('usdTest')+icon('more',15)+'</a></div>'
 }
 function attachInvoice(doc){
   if(ui.view!=='drive'||ui.busy||!(doc?.file instanceof File)||doc.file.size>262144||
@@ -96,27 +140,59 @@ async function render(){
   if(ui.busy)return
   if($('sheet').open)closeSheet()
   if($('modal').open)$('modal').close()
+  observer?.disconnect()
+  observer=null
   const version=++ui.version
+  ui.watchHead=null
   ui.view=view()
   frame()
   const page=$('page')
   page.className='view-'+ui.view
   page.setAttribute('aria-busy','false')
   $('error').textContent=''
+  previousNews=Date.now()
+  previousPrice=Date.now()
+  if($('headStatus'))refreshVisible()
+  let routesModule
+  if(['native','alerts','swap','bridgeView'].includes(ui.view)){
+    page.innerHTML=waiting()
+    try{
+      const [,module]=await Promise.all([strings('extras'),['swap','bridgeView'].includes(ui.view)?import('./routes.js'):null])
+      if(version!==ui.version)return
+      routesModule=module
+      if(ui.view==='native'){
+        featureCSS('bills')
+        if(ui.preview){
+          ui.dictionary.nSaved=t('visitInfo')+' '+t('previewSession')
+          ui.dictionary.nScope=ui.dictionary.nShare=t('visitInfo')
+        }
+      }
+    }catch(e){if(version===ui.version)failure(page,e,render);return}
+  }
   switch(ui.view){
     case 'home':
-      page.innerHTML='<div class="home-grid">'+walletPanel()+pulseCard()+ranksCard()+swapPanel()+'<div class="stack nIntroWrap">'+historyPanel()+nativePanel()+'</div>'+feedsPanel()+'</div>'
+      page.innerHTML='<div class="home-grid">'+pricesPanel()+'<div class="stack homeUser">'+walletPanel()+shortcuts()+'</div>'+
+        '<div class="stack homeData">'+pulseCard()+ranksCard()+historyPanel()+'</div><div class="stack homeActions">'+swapPanel()+shortNews()+nativePanel()+'</div></div>'
+      on('quickSend',chooseSend)
       loadPulse()
       loadWallet()
-      if(ui.saver){
-        $('feedRows').innerHTML=msg('saverHint')+btn('saverLoad','saverLoad','refresh','secondary wide')
-        on('saverLoad',()=>{$('feedRows').innerHTML=waiting();loadFeeds()})
-      }else loadFeeds()
+      loadPrices()
+      if(ui.saver&&'IntersectionObserver' in window){
+        observer=new IntersectionObserver(entries=>{
+          if(entries.some(e=>e.isIntersecting)&&ui.version===version){
+            observer?.disconnect()
+            observer=null
+            startNews()
+          }
+        },{rootMargin:'180px'})
+        observer.observe($('headlines'))
+      }else startNews()
       loadSwap(!ui.saver)
       break
     case 'wallet':
-      page.innerHTML=two(walletPanel()+assetPanel()+nativePanel()+sourcesPanel(),historyPanel(),'wallet-layout')
+      page.innerHTML=two(walletPanel()+shortcuts()+assetPanel()+nativePanel()+sourcesPanel(),historyPanel(),'wallet-layout')
       loadWallet()
+      on('quickSend',chooseSend)
       if(/^#tx\/[a-f0-9]{64}$/.test(location.hash)){
         const tx=location.hash.slice(4)
         const url=new URL(location.href)
@@ -132,21 +208,45 @@ async function render(){
       loadPulse()
       break
     case 'swap':
-      page.innerHTML=two(swapPanel()+conversion()+panel('tradingNote',title('aboutTrade')+msg('exactPool')+
+      page.innerHTML=two(swapPanel()+routesModule.conversion()+panel('tradingNote',title('aboutTrade')+msg('exactPool')+
         '<div class="note-line">'+ext('https://gnoswap.io/','GnoSwap')+nav('lab','practice')+'</div>'),
         walletPanel()+assetPanel()+historyPanel(),'swap-layout')
       loadSwap()
-      loadConversion()
+      routesModule.loadConversion()
       loadWallet()
       break
-    case 'signals':
-      page.innerHTML=two(panel('solana',waiting())+feedsPanel(),bridgePanel()+panel('signalInfo',title('feedHelp')+msg('oracleNote')+'<div class="note-line">'+nav('alerts','setAlert')+
-        ext('https://data.chain.link/','Chainlink')+'</div>'))
-      loadFeeds()
-      loadBridge()
+    case 'prices':
+      page.innerHTML=two(pricesPanel()+panel('signalInfo',title('feedHelp')+msg('oracleNote')+nav('about/prices','about')),
+        panel('poolRates',waiting())+panel('priceLinks',title('shortcuts')+'<div class="launch">'+[...['dex','swap','bridgeView'],...(ui.preview?[]:['alerts'])].map(k=>nav(k)).join('')+'</div>'),'prices-layout')
+      loadPrices()
+      break
+    case 'bridgeView':
+      page.innerHTML=two(panel('solana',waiting()),routesModule.bridgePanel())
+      routesModule.loadBridge()
       import('./solana.js').then(s=>{if(ui.version===version)s.loadSolana()}).catch(e=>{if(ui.version===version)failure($('solana'),e,render)})
       break
+    case 'news':
+      page.innerHTML=waiting()
+      startNews()
+      break
+    case 'dex':
+    case 'about':
+    case 'forum':
+    case 'record':
+    case 'transfer':{
+      page.innerHTML=waiting()
+      try{
+        const [component]=await Promise.all(ui.view==='dex'?[import('./dex.js'),strings('exchange')]:
+          ui.view==='about'?[import('./about.js'),strings('guide')]:
+          ui.view==='forum'?[import('./forum.js'),strings('book')]:[import('./journal.js'),strings('book')])
+        if(version!==ui.version)return
+        if(['forum','record','transfer'].includes(ui.view))$('foot').textContent=t('jNetwork')
+        await component.mount()
+      }catch(e){if(version===ui.version)failure(page,e,render)}
+      break
+    }
     case 'alerts':{
+      if(ui.preview){page.innerHTML=panel('readOnly',msg('previewRead')+nav('home'));break}
       page.innerHTML=waiting()
       const module=await import('./notices.js')
       if(version!==ui.version)return
@@ -168,7 +268,14 @@ async function render(){
     }
     case 'drive':
     case 'lab':{
-      page.innerHTML='<div id="workspace">'+waiting()+'</div>'
+      page.innerHTML=(ui.view==='drive'?bookIntro():'')+'<div id="workspace">'+waiting()+'</div>'
+      if(!$('fileStyles')){
+        const link=document.createElement('link')
+        link.id='fileStyles'
+        link.rel='stylesheet'
+        link.href='/style.css'
+        $('hubStyles').before(link)
+      }
       const target=$('workspace')
       try{
         const drive=await import('/app.js')
@@ -187,6 +294,10 @@ async function localize(lang){
   if(!dict.ok)throw Error()
   ui.dictionary=await dict.json()
   ui.lang=lang
+  if(ui.preview){
+    const d=ui.dictionary
+    d.foot=d.previewRead
+  }
   await render()
 }
 on('lang',async e=>{
@@ -226,7 +337,7 @@ function invalidate(){
   $('error').textContent=t('walletChanged')
 }
 function detect(){
-  if(typeof window.adena?.On!=='function'||ui.bound)return
+  if(ui.preview||typeof window.adena?.On!=='function'||ui.bound)return
   ui.bound=true
   try{
     window.adena.On('changedAccount',invalidate)
@@ -246,14 +357,63 @@ function connectivity(){
 }
 window.addEventListener('offline',connectivity)
 window.addEventListener('online',connectivity)
-function refreshVisible(){
-  if(ui.pulse)pulseStatus(ui.pulse)
-  if(navigator.onLine===false||ui.saver||document.hidden||ui.busy||$('sheet').open||$('modal').open)return
-  if(ui.view==='chain'||ui.view==='home')loadPulse()
-  if(ui.view==='home'||ui.view==='signals')loadFeeds()
+function liveStatus(head){
+  const box=$('headStatus')
+  if(!box)return
+  if(!head||navigator.onLine===false){
+    $('networkDelay').hidden=navigator.onLine===false
+    box.className='late'
+    box.textContent=t('offline')
+    return
+  }
+  const stale=head.cachedStale||Math.abs(Date.now()/1000-head.time)>20||head.lag==null||head.lag>3
+  $('networkDelay').hidden=!stale
+  box.className=stale?'late':'synced'
+  box.innerHTML='<i></i><b><span class="liveLabel">'+t(stale?'delayed':'liveNow')+' · </span>#'+number(head.height)+'</b>'+
+    '<span>'+formatTime(head.time)+(head.lag>0?' · '+t('indexLag')+' '+number(head.lag):'')+'</span>'
+  box.title=chainId()+' · '+formatTime(head.time,true)
+}
+let previousNews=0,previousPrice=0
+async function refreshVisible(){
+  const version=ui.version, key=ui.key
+  if(ui.live)liveStatus(ui.live)
+  if(ui.view==='dex'&&!document.hidden)window.dispatchEvent(new Event('dex-clock'))
+  if(ui.refresh===version||navigator.onLine===false||document.hidden||ui.busy||$('sheet').open||$('modal').open)return
+  if(ui.view==='forum'){
+    window.dispatchEvent(new Event('forum-tick'))
+    return
+  }
+  if(!observer&&['home','news'].includes(ui.view)&&Date.now()-previousNews>180000){previousNews=Date.now();startNews()}
+  if(!$('headStatus'))return
+  ui.refresh=version
+  try{
+    const p=await api('head?chain='+key,undefined,10000)
+    if(version!==ui.version||key!==ui.key)return
+    if(p.chain!==chainId()||!Number.isSafeInteger(p.height)||!Number.isSafeInteger(p.time))throw Error()
+    const before=ui.live
+    ui.live=p
+    liveStatus(p)
+    const changed=p.indexed&&p.indexed!==before?.indexed
+    if(['home','prices'].includes(ui.view)&&Date.now()-previousPrice>(changed?2600:25000)){
+      previousPrice=Date.now()
+      loadPrices(true)
+    }
+    if(changed){
+      ui.watchHead?.(p)
+      if(['home','chain'].includes(ui.view)&&ui.pulse?.height!==p.indexed)loadPulse(true)
+      if(ui.view==='dex')window.dispatchEvent(new Event('dex-tick'))
+    }
+  }catch{
+    if(version===ui.version){
+      ui.live=ui.live?{...ui.live,cachedStale:true}:null
+      liveStatus(ui.live)
+    }
+  }finally{if(ui.refresh===version)ui.refresh=null}
 }
 bootAddress()
 detect()
 localize(ui.lang).catch(()=>{$('page').textContent='Portleaf · Unable to load. Reload to retry.'})
-setInterval(refreshVisible,90000)
+setInterval(refreshVisible,3500)
 document.addEventListener('visibilitychange',refreshVisible)
+window.addEventListener('online',refreshVisible)
+window.addEventListener('offline',()=>liveStatus(ui.live))

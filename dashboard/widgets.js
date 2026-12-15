@@ -15,6 +15,7 @@ function saveData(){
   return Boolean(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType))
 }
 export const ui={
+  preview:document.documentElement.dataset.mode==='preview',
   saver:saveData(),
   key:query.get('chain')==='onyx'?'onyx':'main', lang:languages.includes(query.get('lang'))?query.get('lang'):'en',
   dictionary:{}, view:'home', address:'',connected:false,account:null, busy:false, version:0, sheet:0, blocks:1440, clock:0
@@ -46,6 +47,12 @@ export function appName(path){
   return label.startsWith('gnoswap/')?'GnoSwap · '+label.slice(8):label
 }
 const paths={
+ forum:'M3 4h13v10H7l-4 4zM9 17h7l5 4V9h-2M6 8h7M6 11h4',transfer:'M4 7h16l-4-4M20 17H4l4 4',bridgeView:'M3 8v12m18-12v12M1 15h22M3 8q9 11 18 0M8 12v3m8-3v3',
+ news:'M4 4h13v16H4zM17 8h4v10a2 2 0 0 1-2 2h-2M7 8h7M7 12h7M7 16h4',
+ about:'M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zm10 1v15',
+ prices:'M3 4v16h18M6 15l5-6 4 3 6-8',
+ dex:'M6 3v4m-2 0h4v8H4zM6 15v5m6-16v7m-2 0h4v6h-4zm2 6v4m6-19v4m-2 0h4v7h-4zm2 7v6',
+ record:'M3 6h18v14H3zM6 6l2-3h8l2 3M12 10v6m-3-3h6',
  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  wallet:'M20 8V5H5a2 2 0 000 4h16v11H5a2 2 0 01-2-2V7m18 5h-5v4h5',
  drive:'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2z',
@@ -101,19 +108,38 @@ export function invoke(view){
   if(location.hash==='#'+view)window.dispatchEvent(new Event('hashchange'))
   else location.hash=view
 }
+export function featureCSS(file){
+  if(!document.getElementById('style-'+file)){
+    const link=document.createElement('link')
+    link.id='style-'+file
+    link.rel='stylesheet'
+    link.href='/'+file+'.css'
+    document.head.append(link)
+  }
+}
+const catalogs={}
+export async function strings(feature){
+  const lang=ui.lang,k=feature+'-'+lang
+  if(!catalogs[k]){
+    const response=await fetch('/'+k+'.json')
+    if(!response.ok)throw Error('unavailable')
+    catalogs[k]=await response.json()
+  }
+  if(ui.lang===lang)Object.assign(ui.dictionary,catalogs[k])
+}
 export function closeSheet(){
   if(ui.busy)return
   ui.sheet++
   $('sheet').close()
   $('sheetBody').replaceChildren()
 }
-export function sheet(title,body,lock=false){
+export function sheet(title,body,lock=false,dismiss=closeSheet){
   const modal=$('sheet')
   const seq=++ui.sheet
   ui.busy=lock
   $('sheetBody').innerHTML='<div class="title"><h2 id="sheetTitle">'+esc(title)+'</h2>'+(lock?'':'<button id="dismiss" class="icon" aria-label="'+t('close')+'">'+icon('close')+'</button>')+'</div>'+body
-  on('dismiss',closeSheet)
-  modal.oncancel=e=>{e.preventDefault();closeSheet()}
+  on('dismiss',dismiss)
+  modal.oncancel=e=>{e.preventDefault();dismiss()}
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
   return seq

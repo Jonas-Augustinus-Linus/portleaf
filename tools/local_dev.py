@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start both disposable Gno chains with the loopback dashboard, without any Telegram credential."""
+"""Start three disposable Gno chains with the loopback dashboard, without any Telegram credential."""
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 import argparse
@@ -19,6 +19,7 @@ sys.path.insert(0,str(ROOT))
 from gateway import make_gateway
 from native_server import make_server as make_native
 from server import make_server as make_lab
+from journal_server import make_server as make_journal
 
 
 def spare():
@@ -28,7 +29,7 @@ def spare():
 
 
 @contextmanager
-def preview(*,spare_ports=False):
+def preview(*,spare_ports=False,public=False):
     """Own the servers for one run, including cleanup on a failed check."""
     def port(standard):
         return 0 if spare_ports else standard
@@ -44,7 +45,8 @@ def preview(*,spare_ports=False):
         print('Preparing private Gno test data…',flush=True)
         lab=serve(make_lab(port(8186)))
         native=serve(make_native(port(8189),spare() if spare_ports else 8190))
-        hub=serve(make_gateway(port(8188),lab,storage,native_port=native))
+        journal=serve(make_journal(port(8193)))
+        hub=serve(make_gateway(port(8188),lab,storage,native_port=native,journal_port=journal,preview=public))
         url='http://127.0.0.1:'+str(hub)
         yield url
 
@@ -56,17 +58,18 @@ def smoke(url):
             if r.headers.get('X-Content-Type-Options')!='nosniff':raise RuntimeError('headers')
             return r.read()
     if b'/hub-ko.json' not in read('/?lang=ko'):raise RuntimeError('dashboard')
-    for path,realm in [('/api/state','gno.land/r/demo/portleaf'),('/native/state/0','gno.land/r/demo/portleaf/v1')]:
+    for path,realm in [('/api/state','gno.land/r/demo/portleaf'),('/native/state/0','gno.land/r/demo/portleaf/v1'),('/journal/state/0','gno.land/r/demo/portleaf/journal')]:
         d=json.loads(read(path))
         if (d['chain'],d['realm'])!=('dev',realm):raise RuntimeError('unexpected chain')
     if b'Pay(id, recipient, ugnot, fingerprint)' not in read('/r/demo/portleaf/v1:en/functions'):
         raise RuntimeError('native page')
-    print('PASS two isolated Gno ledgers, gateway and native page',flush=True)
+    print('PASS three isolated Gno ledgers, gateway and native page',flush=True)
 
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--smoke',action='store_true',help='Use spare loopback ports, read both chains and exit')
+    parser.add_argument('--smoke',action='store_true',help='Use spare loopback ports, read all three chains and exit')
+    parser.add_argument('--demo',action='store_true',help='Run locally with public demo restrictions')
     opts=parser.parse_args()
     os.umask(0o077)
     os.environ.pop('PORT_ORIGIN',None)
@@ -74,11 +77,11 @@ def main():
         parser.error('Set GNOROOT and put matching gnokey and gnodev binaries on PATH.')
     stop=threading.Event()
     for sig in (signal.SIGTERM,signal.SIGINT):signal.signal(sig,lambda *_:stop.set())
-    with preview(spare_ports=opts.smoke) as url:
+    with preview(spare_ports=opts.smoke,public=opts.demo) as url:
         if opts.smoke:
             smoke(url)
             return
-        print('Portleaf · '+url+' · CTRL+C resets both test chains.',flush=True)
+        print('Portleaf · '+url+' · CTRL+C resets all three test chains.',flush=True)
         stop.wait()
 
 

@@ -54,14 +54,18 @@ function networkInfo(key){
   return {chainId:chains[key],rpcUrl:origins[key]}
 }
 
-export function plan(q,who,key,asset,amount,when=now()){
+export function minimum(out,bps=50){
+  demand([10,50,100].includes(bps),'wrongData')
+  return String((BigInt(out)*BigInt(10000-bps)+9999n)/10000n)
+}
+export function plan(q,who,key,asset,amount,when=now(),bps=50){
   demand(address(who),'badAddress')
   checkQuote(q,key,asset,amount,when)
   const input=tokens[asset],output=tokens[asset==='WUGNOT'?'GNS':'WUGNOT']
   const call=(pkg_path,func,args)=>({type:'/vm.m_call',value:{caller:who,send:'',pkg_path,func,args}})
   return {networkInfo:networkInfo(key),messages:[
     call(input.split('.').slice(0,-1).join('.'),'Approve',[spender,q.in]),
-    call(router,'ExactInSwapRoute',[input,output,q.in,q.path,'100',q.minimum,String(q.time+120),''])
+    call(router,'ExactInSwapRoute',[input,output,q.in,q.path,'100',minimum(q.out,bps),String(q.time+120),''])
   ]}
 }
 
@@ -80,20 +84,21 @@ export async function readAccount(ext,key){
 }
 
 export async function connect(ext,key){
-  demand(ext&&typeof ext.AddEstablish==='function','getAdena')
+  const {establish}=await import('./signer.js')
   demand(Object.hasOwn(chains,key),'wrongChain')
-  const reply=await ext.AddEstablish('Portleaf',[chains[key]])
+  const reply=await establish(ext,chains[key])
   demand(reply?.status==='success','noWallet')
   return readAccount(ext,key)
 }
 
 export async function submit(ext,key,who,build){
+  const {sign}=await import('./signer.js')
   demand(await readAccount(ext,key)===who,'walletChanged')
   demand(globalThis.navigator?.onLine!==false,'notConfirmed')
   const req=build()
   demand(req?.networkInfo?.chainId===chains[key]&&req.networkInfo.rpcUrl===origins[key],'wrongChain')
   demand(req.messages.every(m=>(m.value.caller||m.value.from_address)===who),'walletChanged')
-  const result=await ext.DoContract(req)
+  const result=await sign(ext,req)
   demand(result?.status==='success'&&result.data?.hash,'notConfirmed')
   return {hash:unpackHash(result.data.hash),chain:chains[key]}
 }

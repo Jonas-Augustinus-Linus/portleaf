@@ -261,7 +261,11 @@ def window(key, start, end):
     if len(blocks)!=end-start+1 or blocks[0]['height']!=end or blocks[-1]['height']!=start:
         raise Unavailable('blocks')
     txs=data['getTransactions']
-    if sum(b['num_txs'] for b in blocks)>len(txs):
+    total=sum(b['num_txs'] for b in blocks)
+    # The indexer returns null for a window of empty blocks.
+    if txs is None and total==0:txs=[]
+    if not isinstance(txs,list):raise Unavailable('transactions')
+    if total>len(txs):
         if end-start<120:
             raise Unavailable('window_limit')
         mid=(start+end)//2

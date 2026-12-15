@@ -8,10 +8,10 @@
 | Gno state and transactions | `live/chain/` contains Pebble databases, consensus logs and a private validator. Bootstrap material is in `live/genesis.json`. |
 | Receipts from a migrated dev chain | `live/history.json` holds original transaction bytes and block times. New blocks continue above the old tip. |
 | Browser access and recent Drive activity | `live/ledger.sqlite` stores session digests, address mappings, an expiry and the last 20 Drive events per wallet. It also records the last acknowledged transaction and any incomplete upload. |
-| Dashboard alerts | The gateway has its own private state directory. Keep that directory separate from both ledgers. |
+| Dashboard alerts | The gateway has its own private state directory. Keep that directory separate from all three ledgers. |
 | Personal decryption keys | Only the device that saved the key has it. Keep each recovery key separate from its ciphertext. |
 
-The two roles are `lab` and `native`. They both use the development chain ID `dev`. Never exchange their data, credentials or validators. Shared records remain readable by testers with access. Use test files and test assets only.
+The three roles are `lab`, `native` and `journal`. They use the development chain ID `dev`. Never exchange their data, credentials or validators. Shared records remain readable by testers with access. Use test files and test assets only.
 
 The private gateway sets Secure, HttpOnly, SameSite=Strict cookies. A recognized wallet receives a persistent cookie on start or on a state read. A returning user needs the same browser profile and cookie. The server renews access on use, at most once a day. After 90 days of inactivity the mapping expires. Clearing cookies, changing host or using a different browser can also end access. A public address cannot authorize signing. The site has no wallet recovery by address. These cookies are unrelated to an external wallet extension or an optional watch-only address.
 
@@ -24,9 +24,12 @@ export GNOROOT=/absolute/path/to/gno
 deploy/build-ledger "$GNOROOT" /absolute/path/to/runtime/bin
 export PATH="/absolute/path/to/runtime/bin:$PATH"
 python3 -B tools/check_storage.py
+python3 -B tools/check_journal.py
 ```
 
-The integration check uses fresh localhost ports, isolated development wallets and a scratch directory. It imports both histories, verifies a paid invoice, creates and revises files, stops processes during a write, reopens the same wallets, restores a verified snapshot at new paths, and tests missing state and credential failures. It never opens the installed ledgers.
+The storage integration check uses fresh localhost ports, isolated development wallets and a scratch directory. It imports both histories, verifies a paid invoice, creates and revises files, stops processes during a write, reopens the same wallets, restores a verified snapshot at new paths, and tests missing state and credential failures. It never opens the installed ledgers.
+
+The journal check starts a separate empty Gno node. It registers test accounts, publishes records and replies, checks nonce conflicts, forces process death, reopens sessions and compares every saved proof after restoring a cold copy. The checks use temporary data only.
 
 ## Install once
 
@@ -40,7 +43,8 @@ install -m 0700 deploy/ledgerctl /usr/local/lib/portleaf/ledgerctl
 systemctl daemon-reload
 /usr/local/lib/portleaf/ledgerctl lab init
 /usr/local/lib/portleaf/ledgerctl native init
-systemctl enable --now portleaf-lab portleaf-native portleaf-hub
+/usr/local/lib/portleaf/ledgerctl journal init
+systemctl enable --now portleaf-lab portleaf-native portleaf-journal portleaf-hub
 ```
 
 The offline helper generates each new [systemd credential](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html) in a pipe, encrypted with the host key. Never print a credential, send it to a terminal or store it in the repository. A fresh lab includes the three example files. Each import boots twice and verifies all available versions, wallet state and paid proofs before installing `live/`. Routine startup never initializes a ledger or reseeds the files.
@@ -59,7 +63,7 @@ Keep the source alive and pause writes for the final copy. A disposable process 
 
 ## Check service continuity
 
-Read `/api/state` and `/native/state/0` from the private origin. Both must show `persistent: true`. Compare a known paid request at `/native/proof/ID` and a known document at `/native/content/FILE/REVISION` before and after a controlled service restart. For Drive, use `/api/manifest/FILE/REVISION` and `/api/content/FILE/REVISION`. Compare the file bytes and invoice reference.
+Read `/api/state`, `/native/state/0` and `/journal/head` from the private origin. All must show `persistent: true`. Compare a known paid request at `/native/proof/ID` and a known document at `/native/content/FILE/REVISION` before and after a controlled service restart. For Drive, use `/api/manifest/FILE/REVISION` and `/api/content/FILE/REVISION`. Compare the file bytes and invoice reference. For the journal verify `/journal/boards`, an existing `/journal/entry/ID` when available, and the plain reader at `/r/demo/portleaf/journal:en/boards`. See [journal upgrades](JOURNAL.md).
 
 The worker validates the ledger identity and key inventory, guards against a second writer, and refuses missing stores or a rolled-back tip. An interrupted multipart upload has a journal entry. Recovery only cancels a matching unpublished draft. If Publish already committed, that version remains available. Inspect file history or the payment request before retrying an interrupted operation.
 

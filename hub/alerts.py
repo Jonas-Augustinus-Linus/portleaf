@@ -11,7 +11,7 @@ import threading
 import time
 from decimal import Decimal
 
-from . import chain, signals, bridge
+from . import chain, markets, bridge
 from .alert_text import LANGS, notice, quantity, txt
 from .transport import Invalid, Unavailable, fetch
 
@@ -220,8 +220,8 @@ class Alerts:
             if text=='/bridge':
                 response=self._bridge_message(lang,self._bridge_read())
             elif text=='/price':
-                rows=signals.feeds()['rows']
-                response='Chainlink · Ethereum\n'+'\n'.join(r['ticker']+' / USD  '+(r['price'] if not r['stale'] else '—') for r in rows)
+                rows=markets.alert_prices()['rows']
+                response='Gno.land · CoinGecko\n'+'\n'.join(r['ticker']+' / USD  '+(r['price'] if not r['stale'] else '—') for r in rows)
             elif text=='/chain':
                 p=chain.pulse(key,240)
                 response='%s · #%s\n240 %s · %s %s · %s %s'%(p['chain'],p['height'],txt(lang,'blocks'),p['total'],txt(lang,'tx'),p['wallets'],txt(lang,'addresses'))
@@ -273,7 +273,7 @@ class Alerts:
             raise Invalid('options')
         if not isinstance(price,str) or not isinstance(threshold,str):
             raise Invalid('price')
-        if price and (price not in signals.PROXIES or not re.fullmatch(r'[0-9]{1,10}(\.[0-9]{1,8})?',threshold) or
+        if price and (price != 'GNOT' or not re.fullmatch(r'[0-9]{1,10}(\.[0-9]{1,8})?',threshold) or
                       Decimal(threshold)<=0):
             raise Invalid('price')
         opts={'chain':key,'address':who if watch else '','watch':watch,'lang':lang,'price':price,'bridge':bridge_watch,
@@ -398,7 +398,7 @@ class Alerts:
         with self.lock,self.db:
             if not self._active(row):return
             if crossed==1 and row['crossing']==0:
-                self.send(row['chat'],'Portleaf · Chainlink (Ethereum)\n%s / USD  %s %s %s\n%s UTC'%(
+                self.send(row['chat'],'Portleaf · Gno.land · CoinGecko\n%s / USD  %s %s %s\n%s UTC'%(
                     opt['price'],now,'≥' if high else '≤',target,time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime(tick['updated']))))
             self.db.execute('update linked set crossing=? where sid=?',(crossed,row['sid']))
 
@@ -459,7 +459,7 @@ class Alerts:
                 try:
                     if prices is None:
                         prices={}
-                        prices={r['ticker']:r for r in signals.feeds()['rows']}
+                        prices={r['ticker']:r for r in markets.alert_prices()['rows']}
                     self._price(row,opt,prices)
                 except (Invalid,Unavailable,ValueError,KeyError,TypeError):pass
             if opt.get('bridge'):

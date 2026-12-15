@@ -1,0 +1,52 @@
+.guideGrid{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:clamp(24px,5vw,72px);max-width:1120px;margin:auto;align-items:start}
+.guideMenu{position:sticky;top:20px;min-width:0;background:white;border:1px solid var(--border);padding:17px;border-radius:14px;max-height:calc(100vh - 36px);overflow:auto}
+.guideTop,.guideFind,#chapters a,.guideBody .crumb,.guideStart a,.guideInfo,.guideWarning,.guideRefs,.guideLinks,.guideNext{display:flex;align-items:center;gap:10px}
+.guideTop svg{color:var(--blue)}
+.guideTop span{margin-left:auto;color:var(--muted);font-size:13px}
+.guideFind{border:1px solid #d0deec;background:#fafcff;border-radius:8px;color:var(--muted);padding:9px 11px;margin-block:15px}
+.guideFind input{min-width:0;width:100%;border:0;background:none;color:var(--ink);font-size:14px;padding:0}
+#chapters{position:relative}
+#chapters a{font-size:14px;line-height:1.4;padding:11px 10px;color:#324c64;justify-content:start;border-radius:8px}
+#chapters a span{font-size:12px;font-weight:400;color:#546d84;font-variant-numeric:tabular-nums}
+#chapters a:hover{color:var(--blue);background:#f6f9fd}
+#chapters [aria-current=page]{background:#eaf2ff;color:#064cb2}
+.guideBody{max-width:800px;background:white;padding:clamp(22px,4vw,50px);border:1px solid var(--border);border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.guideBody .crumb{color:var(--muted);font-size:14px;margin-bottom:16px}
+.guideBody .crumb a{color:var(--blue)}
+#chapterTitle{font-size:clamp(28px,3vw,38px);letter-spacing:-.04em;line-height:1.18}
+.guideBody .lead{font-size:19px;line-height:1.58;color:#294967;margin:14px 0 26px}
+.guideBody h3{font-size:21px;line-height:1.4;letter-spacing:-.025em;margin:30px 0 8px}
+.guideBody p{font-size:16px;color:#324b66;line-height:1.76}
+.guideStart{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.guideStart a{justify-content:start;align-items:start;padding:15px;border-radius:10px;border:1px solid var(--border)}
+.guideStart a:hover{background:#f9fbff;border-color:#aac4ee}
+.guideStart svg{color:var(--blue)}
+.guideStart svg:last-child{margin-left:auto;align-self:center}
+.guideStart b{display:block;font-size:16px}
+.guideStart small{display:block;font-size:14px;line-height:1.45;color:var(--muted);font-weight:400;margin-top:5px}
+.guideInfo,.guideWarning{align-items:flex-start;background:#eff6ff;color:var(--blue);padding:14px 16px;border-radius:10px}
+.guideInfo svg{margin-top:3px}
+.guideInfo p{font-size:14px;line-height:1.6}
+.guideWarning{align-items:center;margin-top:24px;background:none;padding:0}
+.guideRefs,.guideLinks{flex-wrap:wrap;margin-top:20px;gap:8px 18px}
+.guideRefs span{color:var(--muted);font-size:13px}
+.guideLinks .go{background:#eff6ff;padding:10px 14px;border-radius:8px}
+.guideRefs .ext{display:inline-flex;font-size:14px}
+.guideNext{align-items:stretch;justify-content:space-between;border-top:1px solid var(--border);margin-top:32px;padding-top:20px}
+.guideNext a{display:block;color:var(--blue);font-size:15px;max-width:49%;text-align:start}
+.guideNext a:last-child{text-align:end}
+.guideNext small{display:block;color:var(--muted);font-size:13px;margin-bottom:3px}
+@media(max-width:800px){
+ .guideGrid{grid-template-columns:1fr;gap:14px}
+ .guideMenu{position:relative;top:0;padding:13px}
+ .guideFind{margin-block:9px}
+ #chapters{display:flex;overflow:auto;scrollbar-width:thin;gap:4px}
+ #chapters a{flex:none;min-height:40px;padding:6px 9px}
+ .guideStart{grid-template-columns:minmax(0,1fr)}
+ .guideBody{padding:20px}
+ .guideBody .lead{font-size:17px}
+ .guideBody h3{font-size:19px}
+ .guideBody p{font-size:15px}
+ .guideStart a{padding:12px}
+ .guideBody .crumb{font-size:13px;flex-wrap:wrap}
+}

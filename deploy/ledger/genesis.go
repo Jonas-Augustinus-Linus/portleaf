@@ -44,7 +44,7 @@ func convert(r io.Reader, w io.Writer, validator crypto.PubKey, treasury, realm 
 	state, ok := doc.AppState.(gnoland.GnoGenesisState)
 	if !ok || doc.ChainID != "dev" || doc.InitialHeight > 1 || state.InitialHeight > 1 ||
 		len(state.PastChainIDs) != 0 || len(state.Txs) != 1 || len(state.Txs[0].Tx.Msgs) != 1 ||
-		len(state.Balances) != 2 || len(doc.Validators) != 1 || (realm != lab && realm != lab+"/v1") {
+		len(state.Balances) != 2 || len(doc.Validators) != 1 || (realm != lab && realm != lab+"/v1" && realm != lab+"/journal") {
 		return fmt.Errorf("unexpected source chain")
 	}
 	msg, ok := state.Txs[0].Tx.Msgs[0].(vm.MsgAddPackage)

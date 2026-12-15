@@ -54,7 +54,7 @@ const assert=require('node:assert/strict')
   const alerts=await simulate({poll:true,height:201,price:'1700.30'})
   assert.equal(alerts.length,2)
   assert.ok(alerts[0].includes('받은 금액 · 1.230045 GNOT'))
-  assert.ok(alerts[1].includes('Chainlink'))
+  assert.ok(alerts[1].includes('GNOT / USD')&&alerts[1].includes('CoinGecko'))
   assert.deepEqual(await simulate({poll:true,height:202,price:'1800'}),[])
   const paused=(await simulate({text:'/bridge'}))[0]
   assert.ok(paused.includes('GNOT · Gno → Solana · 중단'))

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {address,units,wrapPlan,plan,checkQuote,submit,connect,sendPlan,unpackHash,receiptVersion} from '../dashboard/connect.js'
+import {address,units,minimum,wrapPlan,plan,checkQuote,submit,connect,sendPlan,unpackHash,receiptVersion} from '../dashboard/connect.js'
 const user='g1dntglm6rhslff3h834rxe6g9sj5xwnyfcnp6ct'
 const other='g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5'
 const path='gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000'
@@ -95,4 +95,17 @@ test('v3 storage amounts and byte counts survive legacy formatting without chang
   delete missing.checks.storage
   assert.throws(()=>receiptVersion(missing,'portleaf.gno.v3'))
   assert.equal(live.checks.storage.locked,'158400')
+})
+
+test('the selected tolerance is rounded up in base units and rechecked at review',()=>{
+ for(const [bps,limit] of [[10,'3996000'],[50,'3980000'],[100,'3960000']]){
+  const tx=plan(quote,user,'onyx','WUGNOT','1',20045,bps)
+  assert.equal(tx.messages[1].value.args[5],limit)
+  assert.equal(minimum('1',bps),'1')
+  assert.equal(minimum('4000001',bps),String(BigInt(limit)+1n))
+ }
+ for(const bps of ['10',0,-1,51,1000,10000,null]){
+  assert.throws(()=>plan(quote,user,'onyx','WUGNOT','1',20001,bps))
+ }
+ assert.throws(()=>plan(quote,user,'onyx','WUGNOT','1',20046,100))
 })

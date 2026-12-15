@@ -1,0 +1,64 @@
+.nGrid{display:grid;align-items:start;grid-template-columns:minmax(320px,.87fr) minmax(0,1.13fr);grid-template-rows:auto 1fr;grid-template-areas:"desk right" "history right";gap:var(--gutter)}
+.nGrid>*,.nFields>*{min-width:0;overflow-wrap:anywhere}
+.nHistory{grid-area:history}
+#nRight{grid-area:right}
+.nDesk{grid-area:desk;border-radius:15px;padding:24px;background:#122e4f;color:white}
+.nDesk h2{margin-top:24px}.nDesk p{line-height:1.65;color:#eaf1ff;margin:12px 0 21px}
+.nDesk .nRow{color:#deedff}
+.nDesk a,.nDesk button:not(.white){color:#e0fbfd}
+.nDesk .nRow>*{display:inline-flex;align-items:center;gap:6px}
+.nRow,.nButtons,.nTicket,.nSeats{display:flex;align-items:center;gap:12px}
+.nRow{flex-wrap:wrap;justify-content:space-between}
+.nButtons{margin:15px 0;flex-wrap:wrap;gap:10px}
+.nButtons>button{flex:1 1 auto}.nButtons .secondary{font-size:14px}
+.nSeats{margin:22px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.nSeats button{min-height:49px;background:#203f64;border-radius:9px;border:1px solid #49729d;flex-wrap:wrap;gap:7px;padding:9px}
+.nSeats button[aria-pressed=true]{background:#204e63;border-color:var(--mint)}
+.nSeats strong{font-size:18px;color:var(--mint)}
+.nBalance{font-size:26px;letter-spacing:-.04em;color:white}
+.nDesk .nRow+.nRow{margin-top:12px}
+.nDesk #nCopy{min-width:36px;min-height:36px}
+.nFields{padding:0;margin:22px 0 0;border:0;min-width:0}
+.nFields .trade-field .input-label{margin:0 0 9px}
+.nFields .trade-field .row{display:flex;align-items:center;min-width:0;gap:12px}
+.nFields select{width:100%;text-overflow:ellipsis}
+.nFields:disabled{opacity:.66}
+.nItem,.nTicket{font-size:15px;padding:12px 0;width:100%;border-top:1px solid #e0e9f2}
+.nTicket{justify-content:flex-start;text-align:left}
+.nTicket>span{flex:1}
+.nTicket small,.nItem small{display:block;color:var(--muted);margin-top:4px}
+.nItem .nRow{margin-top:6px}
+.nBadge{font-size:13px;padding:6px 10px;color:#475e78;background:#eef3f9;border-radius:7px}
+.nBadge.complete{background:#e0f6ee;color:#066d57}
+.nName span,.nFace,.nDetails code,.nRow code{overflow-wrap:anywhere;text-align:left}
+.nFace{background:#f0f5fb;border-radius:11px;padding:18px}
+.nFace strong{font-size:29px}
+.nRef{margin-top:14px}
+.nDetails{margin:14px 0;font-size:14px}.nDetails summary{cursor:pointer;color:var(--blue);padding:7px 0}
+#nRight .kv b{max-width:72%}
+#nRight #nProof .verified{padding:11px 14px;border-radius:9px;background:#e8f9f2;color:#086955;font-size:14px;line-height:1.55}
+#nRight .wide,.nFields .wide,#sheetBody #docSubmit,#nConfirm,#nMake,#nDownload{margin-top:12px}
+#docText{min-height:132px;resize:vertical}
+#docFile{font-size:14px}
+@media(max-width:820px){
+ .nGrid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"desk" "right" "history"}
+ .nDesk{padding:18px}
+}
+@media(max-width:520px){
+ .nFace strong,.nBalance{font-size:22px}
+ .nDesk .nRow code,.nSeats code,.nTicket small{font-size:12px}
+ .nSeats{margin:15px 0}
+ .nButtons button{font-size:14px;padding:10px 13px}
+ .nDesk .nRow{font-size:14px}
+}
+
+.nDesk .nRow small{color:#d4eaff}.nDesk .nRow a:hover{color:#7ef4dd}
+#nRight .nFace strong{color:var(--navy)}
+.nGrid .nRow>.nTicket{min-height:48px}
+.nGrid .nRow button,.nGrid a.ext{min-height:30px}
+.nGrid .nDetails summary{min-height:34px}
+.nGrid .nName{min-height:34px}
+.nGrid .nName>svg{flex:none}
+#nRight .kv b code{white-space:normal;word-break:break-all}
+.nDesk .nRow code{font-size:13px}
+@media(max-width:500px){.nDesk .nRow code{font-size:12px}.nSeats{gap:8px}}

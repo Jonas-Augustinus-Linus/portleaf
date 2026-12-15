@@ -19,17 +19,18 @@ class PreviewAssets(unittest.TestCase):
             self.assertEqual(len(entries), len(dict(entries)), 'duplicate key')
             return dict(entries)
 
-        for folder in ['dashboard', 'web']:
+        for folder, prefix in [('web','')]+[('dashboard',part) for part in
+                                                  ('','book-','guide-','bulletin-','exchange-','extras-')]:
             baseline = None
             for lang in LANGS:
-                with self.subTest(folder=folder, lang=lang):
-                    catalog = ROOT / folder / (lang + '.json')
+                with self.subTest(folder=folder, lang=lang, prefix=prefix):
+                    catalog = ROOT / folder / (prefix + lang + '.json')
                     values = json.loads(catalog.read_text(encoding='utf-8'), object_pairs_hook=unique)
                     self.assertTrue(all(isinstance(v, str) and v.strip() for v in values.values()))
                     if baseline is None:
                         baseline = set(values)
                     self.assertEqual(set(values), baseline)
-                    route = '/' + ('hub-' if folder == 'dashboard' else '') + catalog.name
+                    route = '/' + ('hub-' if folder == 'dashboard' and not prefix else '') + catalog.name
                     self.assertEqual(STATIC[route][0], catalog)
 
     def test_dashboard_routes(self):

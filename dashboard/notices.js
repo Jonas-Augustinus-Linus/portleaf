@@ -85,8 +85,8 @@ function options(box,status){
     '<div id="alertWallet"><label class="input-label">'+t('networkLabel')+'<select id="noticeChain" class="entry"><option value="main">'+t('mainnet')+'</option><option value="onyx">'+t('testnet')+'</option></select></label>'+
     '<label class="input-label">'+t('watchAddress')+'<input id="watchWho" value="'+esc(s.address||ui.address||'')+'" class="entry mono" maxlength="40" placeholder="g1…"></label>'+
     (ui.address?btn('useMe','useMe','wallet','text-button'):'')+msg('txScope')+msg('aWindow')+'</div><hr>'+
-    '<label class="choice"><input id="watchPrice" type="checkbox" '+(s.price?'checked':'')+'>'+t('priceNotice')+'</label>'+
-    '<div id="priceControls"><div class="routeSelect"><label>'+t('asset')+'<select id="alertAsset">'+['ETH','BTC','LINK','USDC'].map(k=>'<option value="'+k+'">'+k+' / USD</option>').join('')+'</select></label><span></span>'+
+    '<label class="choice"><input id="watchPrice" type="checkbox" '+(s.price==='GNOT'?'checked':'')+'>'+t('priceNotice')+'</label>'+
+    '<div id="priceControls"><div class="routeSelect"><label>'+t('asset')+'<select id="alertAsset">'+['GNOT'].map(k=>'<option value="'+k+'">'+k+' / USD</option>').join('')+'</select></label><span></span>'+
     '<label>'+t('direction')+'<select id="direction"><option value="above">'+t('above')+'</option><option value="below">'+t('below')+'</option></select></label></div>'+
     '<label class="input-label">'+t('threshold')+' · USD<input id="threshold" class="entry" inputmode="decimal" maxlength="19" type="text" value="'+esc(s.threshold||'')+'"></label>'+msg('crossNote')+'</div>'+
     '<hr><label class="choice"><input id="watchBridge" type="checkbox" '+(s.bridge?'checked':'')+'>'+t('bWatch')+'</label>'+msg('bWatchHelp')+
@@ -102,7 +102,7 @@ function options(box,status){
   on('unlink',unlink)
   $('noticeChain').value=s.watch?s.chain:ui.key
   $('direction').value=s.direction||'above'
-  $('alertAsset').value=s.price||'ETH'
+  $('alertAsset').value='GNOT'
   on('useMe',()=>{$('watchWho').value=ui.address;$('noticeChain').value=ui.key})
   function sync(){
     $('priceControls').hidden=!$('watchPrice').checked

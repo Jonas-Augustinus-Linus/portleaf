@@ -28,6 +28,11 @@ async function run(browser,lang){
   page.on('pageerror',e=>problems.push(e.message))
   let history=0,records=0
   await page.route('**/live/**',async r=>{
+    if(r.request().method()==='GET'){
+      const u=new URL(r.request().url())
+      assert.equal(u.pathname+u.search,'/live/head?chain=onyx')
+      return r.fulfill({json:{chain:'onyx-1',height:50174,time:Math.floor(Date.now()/1000),lag:0}})
+    }
     const path=new URL(r.request().url()).pathname
     calls.push(path)
     assert.deepEqual(r.request().postDataJSON().chain,'onyx')

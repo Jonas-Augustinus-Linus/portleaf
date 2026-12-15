@@ -1,0 +1,119 @@
+/* GnoSwap trades. Wide tables scroll within labeled, keyboard accessible regions. */
+.view-dex{font-variant-numeric:tabular-nums}
+#dexStats,.dexGrid,.poolStats,.candle-box{display:grid}
+#dexTime,#dexStats>div,.marketSearch,.marketSearch label,.dFilter,.dFilters,.dBalance,#poolPeriod,#poolLast,#pairName,.dAxis,#candleInfo,#candleInfo div,.dScroll th button{display:flex;align-items:center;gap:8px}
+#dexStats{grid-template-columns:1fr .75fr .75fr 1.35fr;background:#102e51;color:white;padding:18px 4px;border-radius:14px}
+#dexStats>div{flex-direction:column;align-items:flex-start;padding:0 clamp(14px,2.5vw,35px);border-left:1px solid #395572;gap:4px}
+#dexStats>div:first-child{border:0}
+#dexStats span{font-size:13px;color:#c8e0f9}
+#dexStats strong{font-size:clamp(19px,2vw,24px);letter-spacing:-.03em}
+#dexStats>div:nth-last-child(1) strong{color:#8aebda}
+#dexTime{justify-content:space-between;flex-wrap:wrap;font-size:13px;margin:11px 2px 16px;color:var(--muted)}
+.dLate{color:#985000;font-weight:500}
+.dexGrid{grid-template-columns:minmax(0,1.26fr) minmax(0,1fr);gap:16px;align-items:start}
+.dexGrid .panel,#tape.panel{min-width:0;padding:20px;overflow:hidden}
+#dexList.entire{grid-column:1/-1}
+#detailPool,#tape{scroll-margin-top:16px}
+#tape{margin-top:16px}
+#tape .p-title{justify-content:flex-start;flex-wrap:wrap}
+#dMarketName{font-size:15px;font-weight:500;color:var(--muted)}
+#tradeCount{font-size:14px;font-weight:500;color:var(--blue);background:#e7f0ff;border-radius:7px;padding:3px 7px}
+#moreTrades{margin-top:15px}
+.dFilter,.dFilters{background:#f0f4f9;color:#415871;font-size:13px;border-radius:9px;gap:3px}
+.dFilter{padding:7px 12px;gap:6px}
+.dFilters{display:inline-flex;padding:3px}
+.dFilters button{padding:6px 11px;min-height:28px;border-radius:7px;font-size:13px}
+.dFilters button[aria-pressed=true]{background:white;color:#1550bd;box-shadow:0 1px 3px #16375619}
+.dFilter[aria-pressed=true]{background:#fff3d3;color:#765406}
+#watchMarket[aria-pressed=true] path,[data-star][aria-pressed=true] path{fill:#ffbf25;stroke:#996806}
+.marketSearch,.marketSearch label,.marketSearch select{min-width:0}
+.marketSearch{justify-content:space-between;margin:14px 0}
+.marketSearch label,.marketSearch select{padding:8px 12px;min-height:38px;border-radius:8px;border:1px solid #cddae7;font-size:14px;color:#364e6a;background:white}
+.marketSearch label{flex:1}
+.marketSearch input{padding:0;min-width:0;width:100%;background:none;border:0;color:var(--ink)}
+.marketSearch select{max-width:49%}
+.dScroll{width:100%;overflow-x:auto;scrollbar-width:thin}
+#dexList .dScroll{max-height:610px}
+.view-dex table{width:100%;font-size:13px;border-collapse:collapse;white-space:nowrap;letter-spacing:-.015em}
+.view-dex thead{position:sticky;top:0;color:var(--muted);z-index:1;background:#f6f8fb}
+.dScroll th,.dScroll td{padding:11px 9px;border-bottom:1px solid #e8edf2;text-align:right}
+.dScroll th{font-weight:500;font-size:12px}
+.dScroll th button{font-size:inherit;min-height:25px;justify-content:flex-end;width:100%;gap:2px}
+#dexList .dScroll td,#dexList .dScroll th{padding:9px 6px}
+#dexList .dScroll tr> :first-child{padding-inline:0 2px;text-align:center}
+#dexList .dScroll th:nth-child(2),#tape tr> :first-child,#tape tr> :nth-child(2){text-align:left}
+#dexList th:nth-child(2) button{justify-content:start}
+#marketBody tr{cursor:pointer}
+#marketBody tr.chosen{background:#eaf3ff;box-shadow:inset 3px 0 0 var(--blue)}
+#marketBody tr:hover,#dexTrades tr:hover{background:#f3f8ff}
+#marketBody [data-star]{min-width:29px;min-height:36px;color:#526783}
+#marketBody [data-pair]{font-size:13px;flex-direction:column;align-items:flex-start;min-height:37px;line-height:1.35;color:#536b83;gap:0}
+.view-dex [data-pair] b,#pairName b{font-size:1.09em;color:var(--ink)}
+#marketBody small{display:block;color:var(--muted);font-size:11px;font-weight:400;margin-top:2px}
+.view-dex .up{color:#00725c;font-weight:500}
+.view-dex .down{color:#ba2f44;font-weight:500}
+.view-dex .neutral{color:var(--muted)}
+#dexNoPairs,#tapeBlank,.dexQuiet{padding:32px 12px;font-size:14px;text-align:center;color:var(--muted)}
+#pairName{gap:4px;color:var(--muted);flex-wrap:wrap}
+#pairName small{border-radius:6px;padding:3px 7px;color:#405c78;background:#f0f4f9;font-weight:500;letter-spacing:0;margin-left:5px}
+#poolLast{font-size:15px;margin-top:11px;flex-wrap:wrap}
+#poolLast strong{font-size:clamp(20px,1.75vw,26px);letter-spacing:-.035em}
+#poolLast small{color:var(--muted);font-size:12px}
+#poolPeriod,.dBalance{justify-content:space-between;flex-wrap:wrap}
+#poolPeriod,.dBalance,#tradeSide{margin-top:14px;color:var(--muted);font-size:13px}
+#poolChart{margin:10px 0 15px}
+.candle-box{grid-template-columns:minmax(0,1fr) 76px;gap:6px}
+.candle-area{position:relative;height:188px}
+.candle-area svg,.candle-area input{position:absolute;width:100%;height:100%;inset:0;margin:0;cursor:crosshair}
+.candle-area input{opacity:0;touch-action:pan-y}
+.candle-area:focus-within{outline:2px solid #1257cc;outline-offset:2px}
+.candle-grid{stroke:#d7e2eb;stroke-dasharray:4 4}
+.candle-area g{stroke:currentColor;fill:currentColor;stroke-width:1.25}
+.candle-area rect{stroke:none}
+.candle-area .green{color:#079980}
+.candle-area .red{color:#dc4056}
+.candle-area .even{color:#226de2}
+.candle-area .volBar{opacity:.5}
+#dMark{fill:#e8f1fa}
+.candle-labels{display:flex;justify-content:space-between;flex-direction:column;font-size:11px;text-align:right;color:var(--muted);padding-top:4px}
+.candle-labels small{font-size:11px}
+.dAxis{margin:4px 82px 0 0;justify-content:space-between;color:var(--muted);font-size:11px;gap:2px}
+#candleInfo{min-height:61px;line-height:1.4;gap:6px 10px;flex-wrap:wrap;background:#f5f8fb;border-radius:8px;margin-top:9px;padding:9px 12px;color:var(--muted);font-size:12px}
+#candleInfo div{justify-content:space-between;flex-wrap:wrap;gap:4px 9px;width:100%}
+#candleInfo b{font-weight:500;color:var(--ink)}
+.poolStats{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+#dexMetrics{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;border-block:1px solid var(--border);padding:14px 0}
+.poolStats small{font-size:12px;color:var(--muted)}
+.poolStats b{font-size:14px;display:block;overflow-wrap:anywhere;line-height:1.4;font-weight:500;margin-top:3px}
+#balances{min-height:78px}
+#tape .dScroll{margin-top:12px}
+#poolHelp{padding:18px 8px;color:var(--muted);line-height:1.65;font-size:14px}
+#poolHelp summary{cursor:pointer;color:var(--blue);font-weight:500}
+#poolHelp code{display:block;overflow-wrap:anywhere;margin-block:9px}
+#poolHelp a{display:inline-flex;margin-right:18px}
+@media(max-width:1130px){
+ .dexGrid{grid-template-columns:minmax(0,1fr)}
+ #dexList .dScroll{max-height:370px}
+ .candle-area{height:218px}
+}
+@media(max-width:680px){
+ #dexStats{grid-template-columns:1fr 1fr;padding:14px 0;row-gap:14px}
+ #dexStats>div{padding:0 12px}
+ #dexStats>div:nth-child(odd){border:0}
+ #dexStats span{font-size:12px}
+ #dexStats strong{font-size:16px}
+ .dexGrid .panel,#tape.panel{padding:14px}
+ #detailPool .p-title{flex-wrap:wrap}
+ .candle-box{grid-template-columns:minmax(0,1fr) 64px;gap:3px}
+ .candle-area{height:154px}
+ .candle-labels,.dAxis{font-size:10px}
+ .dAxis{margin-right:66px}
+ #tape tr> :first-child{white-space:normal;min-width:80px}
+ #tape .dScroll td,#tape .dScroll th{padding:10px 7px}
+ #candleInfo{min-height:90px}
+ #candleInfo div span{flex-basis:46%}
+ #dexList .dScroll{max-height:324px}
+ #dexTime{font-size:12px}
+ #poolPeriod{gap:4px}
+ #marketBody [data-pair]{font-size:12px}
+}
