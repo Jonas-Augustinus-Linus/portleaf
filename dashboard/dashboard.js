@@ -1,8 +1,6 @@
 import {$,ui,t,query,languages,api,formatTime,number,strings,featureCSS,icon,btn,sheet,closeSheet,warn,msg,panel,title,nav,ext,on,waiting,failure,networkName,chainId,invoke,bootAddress,setAddress} from './widgets.js'
 import {identity,walletPanel,historyPanel,loadWallet,openIdentity,lookup,showReceipt,send} from './wallet.js'
-import {pulseCard,ranksCard,loadPulse,pulseStatus,swapPanel,loadSwap} from './market.js'
-
-import {pricesPanel,loadPrices,priceClock} from './prices.js'
+let activity,pricing
 const routes=['home','wallet','swap','drive','prices','dex','chain','news','forum','about']
 const views=[...routes,'alerts','lab','activity','native','record','transfer','bridgeView']
 let first=true,observer
@@ -25,6 +23,21 @@ function about(){
     '<p>'+t('noGnoBridge')+'</p>'+ext('https://docs.chain.link/ccip/directory/mainnet','CCIP')+
     '<p>'+t('driveScope')+'</p><code>gno.land/r/demo/portleaf</code>')
 }
+// Keep the active tab in view after rotation or a change to the header width.
+const strip=$('nav')
+function edges(){
+  const x=strip.scrollLeft
+  strip.classList.toggle('leftEdge',x>1)
+  strip.classList.toggle('rightEdge',x+strip.clientWidth+1<strip.scrollWidth)
+}
+function alignTabs(){
+  const item=strip.querySelector('.active')
+  strip.scrollLeft=item?item.offsetLeft-(strip.clientWidth-item.offsetWidth)/2:0
+  edges()
+}
+strip.addEventListener('scroll',edges,{passive:true})
+if(window.ResizeObserver)new ResizeObserver(alignTabs).observe(strip)
+else window.addEventListener('resize',alignTabs)
 function frame(){
   document.documentElement.lang=ui.lang
   $('skip').textContent=t('skip')
@@ -50,8 +63,6 @@ function frame(){
   $('tools').setAttribute('aria-label',t('allTools'))
   $('tools').onclick=moreMenu
   $('nav').innerHTML=routes.map(k=>'<a href="#'+k+'" '+(ui.view===k?'class="active" aria-current="page"':'')+'>'+icon(k,16)+'<span>'+t(k)+'</span></a>').join('')
-  const selected=$('nav').querySelector('.active')
-  $('nav').scrollLeft=selected?Math.max(0,selected.offsetLeft-$('nav').clientWidth/2+selected.offsetWidth/2):0
   $('lang').value=ui.lang
   $('lang').setAttribute('aria-label',t('language'))
   $('bell').hidden=ui.preview
@@ -60,6 +71,7 @@ function frame(){
   $('bell').setAttribute('aria-label',t('alerts'))
   $('bell').classList.toggle('current',ui.view==='alerts')
   identity()
+  alignTabs()
   const demo=['drive','lab','native','record','forum','transfer'].includes(ui.view)
   const general=['news','about'].includes(ui.view)
   const links={lab:'swap',native:'drive',drive:'record',record:'drive',transfer:'wallet',forum:'news'}
@@ -70,7 +82,7 @@ function frame(){
     '<div class="page-tools">'+(general?(ui.view==='news'?nav('forum','joinForum'):''):demo?nav(links[ui.view]):('<div id="headStatus"><b>'+t('liveWait')+'</b></div>'+
     '<button class="refreshHub" id="sync" aria-label="'+t('refresh')+'" title="'+t('refresh')+'">'+icon('refresh')+'</button>'))+'</div>'
   $('networkDelay').hidden=true
-  $('networkDelay').innerHTML=t('lagNotice')+' '+nav('news')+(ui.key==='main'?' '+ext('https://status.gno.land/','Gno.land'):'')
+  $('networkDelay').innerHTML='<span id="sourcesAt">'+t('lagNotice')+'</span> '+nav('news')+(ui.key==='main'?' '+ext('https://status.gno.land/','Gno.land'):'')
   if(!demo&&!general){
     $('chainSelect').value=ui.key
     on('chainSelect',e=>{
@@ -84,7 +96,7 @@ function frame(){
       render()
     },'change')
     if(ui.live)liveStatus(ui.live)
-    else if(ui.pulse)pulseStatus(ui.pulse)
+    else if(ui.pulse)activity?.pulseStatus(ui.pulse)
     on('sync',render)
   }
   $('foot').textContent=t(ui.view==='native'?'nTest':demo?'driveScope':'foot')
@@ -154,11 +166,22 @@ async function render(){
   previousPrice=Date.now()
   if($('headStatus'))refreshVisible()
   let routesModule
-  if(['native','alerts','swap','bridgeView'].includes(ui.view)){
+  const cards=['home','chain','swap'].includes(ui.view)
+  const prices=['home','prices'].includes(ui.view)
+  const extras=['native','alerts','swap','bridgeView'].includes(ui.view)
+  if(cards||prices||extras){
     page.innerHTML=waiting()
     try{
-      const [,module]=await Promise.all([strings('extras'),['swap','bridgeView'].includes(ui.view)?import('./routes.js'):null])
+      // A direct visit to the forum, guide or a file does not load a market.
+      const [market,feed,module]=await Promise.all([
+        cards?import('./market.js'):null,
+        prices?import('./prices.js'):null,
+        ['swap','bridgeView'].includes(ui.view)?import('./routes.js'):null,
+        extras?strings('extras'):null
+      ])
       if(version!==ui.version)return
+      if(market)activity=market
+      if(feed)pricing=feed
       routesModule=module
       if(ui.view==='native'){
         featureCSS('bills')
@@ -171,12 +194,12 @@ async function render(){
   }
   switch(ui.view){
     case 'home':
-      page.innerHTML='<div class="home-grid">'+pricesPanel()+'<div class="stack homeUser">'+walletPanel()+shortcuts()+'</div>'+
-        '<div class="stack homeData">'+pulseCard()+ranksCard()+historyPanel()+'</div><div class="stack homeActions">'+swapPanel()+shortNews()+nativePanel()+'</div></div>'
+      page.innerHTML='<div class="home-grid">'+pricing.pricesPanel()+'<div class="stack homeUser">'+walletPanel()+shortcuts()+'</div>'+
+        '<div class="stack homeData">'+activity.pulseCard()+activity.ranksCard()+historyPanel()+'</div><div class="stack homeActions">'+activity.swapPanel()+shortNews()+nativePanel()+'</div></div>'
       on('quickSend',chooseSend)
-      loadPulse()
+      activity?.loadPulse()
       loadWallet()
-      loadPrices()
+      pricing?.loadPrices()
       if(ui.saver&&'IntersectionObserver' in window){
         observer=new IntersectionObserver(entries=>{
           if(entries.some(e=>e.isIntersecting)&&ui.version===version){
@@ -187,7 +210,7 @@ async function render(){
         },{rootMargin:'180px'})
         observer.observe($('headlines'))
       }else startNews()
-      loadSwap(!ui.saver)
+      activity?.loadSwap(!ui.saver)
       break
     case 'wallet':
       page.innerHTML=two(walletPanel()+shortcuts()+assetPanel()+nativePanel()+sourcesPanel(),historyPanel(),'wallet-layout')
@@ -202,7 +225,7 @@ async function render(){
       }
       break
     case 'chain':
-      page.innerHTML=two(pulseCard()+ranksCard(),panel('metrics',title('summary',ui.key==='main'?btn('compareNodes','nodeCheck','cube','text-button'):'')+'<div id="chainTotals">'+waiting()+'</div>')+
+      page.innerHTML=two(activity.pulseCard()+activity.ranksCard(),panel('metrics',title('summary',ui.key==='main'?btn('compareNodes','nodeCheck','cube','text-button'):'')+'<div id="chainTotals">'+waiting()+'</div>')+
         panel('chainRecent',title('latest',btn('searchRecent','lookup','search','text-button'))+'<div id="latestRows">'+waiting()+'</div>'),'chain-layout')
       on('searchRecent',lookup)
       on('compareNodes',async()=>{
@@ -212,20 +235,20 @@ async function render(){
           if(ticket===ui.sheet)await module.compare(ticket)
         }catch(e){if(ticket===ui.sheet)failure($('nodeReport'),e)}
       })
-      loadPulse()
+      activity?.loadPulse()
       break
     case 'swap':
-      page.innerHTML=two(swapPanel()+routesModule.conversion()+panel('tradingNote',title('aboutTrade')+msg('exactPool')+
+      page.innerHTML=two(activity.swapPanel()+routesModule.conversion()+panel('tradingNote',title('aboutTrade')+msg('exactPool')+
         '<div class="note-line">'+ext('https://gnoswap.io/','GnoSwap')+nav('lab','practice')+'</div>'),
         walletPanel()+assetPanel()+historyPanel(),'swap-layout')
-      loadSwap()
+      activity?.loadSwap()
       routesModule.loadConversion()
       loadWallet()
       break
     case 'prices':
-      page.innerHTML=two(pricesPanel()+panel('signalInfo',title('feedHelp')+msg('oracleNote')+nav('about/prices','about')),
+      page.innerHTML=two(pricing.pricesPanel()+panel('signalInfo',title('feedHelp')+msg('oracleNote')+nav('about/prices','about')),
         panel('poolRates',waiting())+panel('priceLinks',title('shortcuts')+'<div class="launch">'+[...['dex','swap','bridgeView'],...(ui.preview?[]:['alerts'])].map(k=>nav(k)).join('')+'</div>'),'prices-layout')
-      loadPrices()
+      pricing?.loadPrices()
       break
     case 'bridgeView':
       page.innerHTML=two(panel('solana',waiting()),routesModule.bridgePanel())
@@ -355,7 +378,7 @@ window.addEventListener('address',detect)
 window.addEventListener('after-trade',()=>{
   if(ui.address&&ui.connected){
     loadWallet()
-    loadSwap()
+    activity?.loadSwap()
   }
 })
 function connectivity(){
@@ -375,6 +398,8 @@ function liveStatus(head){
   }
   const stale=head.delayed||head.cachedStale||Math.abs(Date.now()/1000-head.time)>20||head.lag==null||head.lag>3
   $('networkDelay').hidden=!stale
+  $('sourcesAt').textContent=head.indexOnly?'RPC #'+number(head.height)+' · '+formatTime(head.time)+
+    ' / '+t('indexName')+' #'+number(head.indexHeight)+' · '+formatTime(head.indexTime)+' · '+t('indexUse'):t('lagNotice')
   box.className=stale?'late':'synced'
   box.innerHTML='<i></i><b><span class="liveLabel">'+t(stale?'delayed':'liveNow')+' · </span>#'+number(head.height)+'</b>'+
     '<span>'+formatTime(head.time)+(head.lag>0?' · '+t('indexLag')+' '+number(head.lag):'')+'</span>'
@@ -384,7 +409,7 @@ let previousNews=0,previousPrice=0
 async function refreshVisible(){
   const version=ui.version, key=ui.key
   if(ui.live)liveStatus(ui.live)
-  if(!document.hidden&&['home','prices'].includes(ui.view))priceClock()
+  if(!document.hidden&&['home','prices'].includes(ui.view))pricing?.priceClock()
   if(ui.view==='dex'&&!document.hidden)window.dispatchEvent(new Event('dex-clock'))
   if(ui.refresh===version||navigator.onLine===false||document.hidden||ui.busy||$('sheet').open||$('modal').open)return
   if(ui.view==='forum'){
@@ -405,11 +430,11 @@ async function refreshVisible(){
     if($('headStatus')?.classList.contains('synced'))$('getQuote')?.dispatchEvent(new Event('market-resumed'))
     if(['home','prices'].includes(ui.view)&&Date.now()-previousPrice>(changed?2600:25000)){
       previousPrice=Date.now()
-      loadPrices(true)
+      pricing?.loadPrices(true)
     }
-    if(changed){
-      ui.watchHead?.(p)
-      if(['home','chain'].includes(ui.view)&&ui.pulse?.height!==p.indexed)loadPulse(true)
+    if(changed)ui.watchHead?.(p)
+    if(changed||p.indexOnly&&p.indexHeight!==before?.indexHeight){
+      if(['home','chain'].includes(ui.view)&&ui.pulse?.height!==(p.indexHeight||p.indexed))activity?.loadPulse(true)
       if(ui.view==='dex')window.dispatchEvent(new Event('dex-tick'))
     }
   }catch{

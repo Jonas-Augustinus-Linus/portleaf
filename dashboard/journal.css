@@ -138,3 +138,35 @@
  .entryText{padding:11px;font-size:14px}
  .entry[type=file]{font-size:13px}
 }
+
+/* Reading a topic never changes its saved position without a tap. */
+.forumMenu,.forumMenu a,.topicTools,.lostTopic,.activityEnd,.jumpNew{display:flex;align-items:center;gap:8px}
+.forumMenu{width:fit-content;max-width:100%;padding:4px;border-radius:12px;background:#e5edf7;gap:3px;margin-bottom:16px}
+.forumMenu a{font-size:14px;font-weight:500;color:#395473;border-radius:9px;padding:9px clamp(10px,1.7vw,22px);line-height:1.25;text-align:center;min-height:41px;justify-content:center}
+.forumMenu a:hover,.forumMenu a[aria-current]{color:var(--blue);background:#fff}
+.forumMenu a[aria-current]{box-shadow:0 1px 3px #14385a20}
+.topicTools,.lostTopic{gap:6px 14px;flex-wrap:wrap;justify-content:space-between}
+.topicTools,.listHint,.lostTopic,#readDone{color:var(--muted);font-size:14px}
+.topicTools,.listHint{margin:0 0 14px;line-height:1.55}
+#followHint{flex:1}
+#followTopic[aria-pressed=true] svg{fill:currentColor}
+#followError:not(:empty){color:#a12c34;margin-bottom:12px}
+#readDone:empty{display:none}
+.lostTopic{padding:12px 20px;border-top:1px solid var(--border)}
+.activityEnd{flex-direction:column;align-items:start}
+.jumpNew{color:#00529d;background:#e7f2ff;border-radius:8px;font-size:13px;font-weight:500;padding:6px 9px;min-height:32px}
+.jumpNew:hover{text-decoration:underline}
+@media(max-width:800px){
+ .activityEnd{width:100%;flex-flow:row wrap;gap:6px}
+ .topicRows .activityEnd .lastPost{width:auto;margin-right:auto}
+}
+@media(max-width:560px){
+ .forumMenu{width:100%}
+ .forumMenu a{flex:1 1 auto;min-width:0;font-size:13px;padding:9px 5px;gap:3px}
+ .topicTools{font-size:13px}
+ #followHint{flex:none;width:100%;order:3}
+ .topicTools .text-button,.topicTools .go{font-size:14px}
+ .topicTools{gap:0 8px}
+ .lostTopic{padding:12px}
+}
+@media(max-width:375px){.forumMenu svg{display:none}}

@@ -24,13 +24,24 @@ def head(key):
                 if (chain.integer(row['height']) != blocks[0]['height'] - i or
                         row['chain_id'] != tip['chain'] or chain.integer(row['num_txs']) > 100000):
                     raise Unavailable('index')
-            blocks = [b for b in blocks if b['height'] <= min(indexed,tip['height'])]
+            recent = [b for b in blocks if b['height'] <= indexed]
+            blocks = [b for b in recent if b['height'] <= tip['height']]
             if not blocks:
-                raise Unavailable('index')
+                # During a coordinated upgrade the public RPC can still report
+                # the old chain head while the index has hundreds of new blocks.
+                # Keep the wallet cursor unset. Only analytics may use these rows.
+                times = [chain.moment(b['time']) for b in recent]
+                if (not times or times != sorted(times, reverse=True) or
+                        times[-1] < tip['time'] or times[0] > time.time()+10 or
+                        recent[0]['height'] >= 2**53):
+                    raise Unavailable('index')
+                return dict(tip, indexed=None, lag=None, blocks=[], indexOnly=True,
+                            indexHeight=recent[0]['height'], indexTime=times[0],
+                            indexBlocks=[[b['height'],t,b['num_txs']] for b,t in zip(recent,times)])
             when = [chain.moment(b['time']) for b in blocks]
             if when != sorted(when,reverse=True) or when[0] > tip['time']+1:
                 raise Unavailable('index')
-        except (Unavailable, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        except (Unavailable, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError):
             return dict(tip, indexed=None, lag=None, blocks=[])
         end = blocks[0]['height']
         return dict(tip, indexed=end, lag=tip['height'] - end,
@@ -50,6 +61,13 @@ def latest(cache, key):
     return result
 
 
+def analytics(top):
+    """Select an index-only window for charts. Keep the RPC height intact."""
+    if not top.get('indexOnly'):
+        return top
+    return dict(top, indexed=top['indexHeight'], blocks=top['indexBlocks'])
+
+
 class Rolling:
     """Reuse only adjacent windows, checking the join and re-verifying all block counts."""
     def __init__(self):
@@ -61,7 +79,9 @@ class Rolling:
             raise Invalid('range')
         with self.locks[key,count]:
             end = top.get('indexed')
-            if top.get('cachedStale') or not end or end<count or end > top['height']:
+            ahead = bool(top.get('indexOnly'))
+            limit = top['indexHeight'] if ahead else top['height']
+            if top.get('cachedStale') or not end or end<count or end > limit:
                 raise Unavailable('index')
             start = end-count+1
             old = self.windows.get((key,count))
@@ -81,6 +101,9 @@ class Rolling:
             result = chain.aggregate(key,blocks,txs,keep=True)
             if result['start']!=start or result['height']!=end or result['blocks']!=count:
                 raise Unavailable('gap')
+            if ahead and (end != limit or result['ended'] != top['indexTime']):
+                raise Unavailable('clock')
             self.windows[key,count] = (end,blocks,txs)
-            result.update(tip=top['height'],tipTime=top['time'],lag=top['height']-end,appCount=len(result['apps']))
+            result.update(tip=top['height'],tipTime=top['time'],indexOnly=ahead,
+                          lag=None if ahead else top['height']-end,appCount=len(result['apps']))
             return result

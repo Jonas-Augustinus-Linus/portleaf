@@ -1,8 +1,9 @@
 import {$,ui,t,esc,icon,on,cut,btn,msg,copy,number,invoke,featureCSS,nav,sheet,saveBlob,line} from './widgets.js'
 import {encode,decode,unpack,sha,journal,readState,devIdentity,bindIdentity,review,failPage,when,shareURL,badge,resultID} from './journal.js'
 import {address} from './connect.js'
+import * as lists from './forum-list.js'
 
-const sections=['general','help','builders','markets','governance']
+const {sections}=lists
 const pictures=['forum','info','cube','dex','check']
 const topic=id=>'forum/topic/'+id
 const permalink=(id,entry)=>topic(id)+'/post/'+entry
@@ -35,6 +36,9 @@ function route(){
     }
     throw Error('missing')
   }
+  if(name==='recent'&&a===undefined)return {path:'boards',mode:'recent'}
+  if(name==='following'&&b===undefined&&(a===undefined||/^[0-9]{1,7}$/.test(a)))
+    return {path:'boards',mode:'following',page:Number(a||0)}
   if(!name&&a===undefined)return {path:'boards'}
   if(name==='topic'&&/^[1-9][0-9]{0,11}$/.test(a)&&(b==null||b==='latest'||/^[0-9]{1,7}$/.test(b))){
     const last=b==='latest',page=last?0:Number(b||0)
@@ -65,13 +69,29 @@ function boards(data,s){
 }
 function pageLink(path,k){return '<a class="secondary" href="#'+path+'">'+t(k)+'</a>'}
 function subjects(data,state,r){
-  if(!data.topics.length)return '<div class="topic-empty">'+icon('forum',34)+'<h3>'+t('fFirst')+'</h3>'+msg('fDesc_'+r.section)+'</div>'
+  const canPage=r.mode==='following'&&r.page
+  const noTopics=!data.topics.length
+  if(noTopics&&!canPage&&!data.partial){
+    const title=r.mode==='following'?'fNoFollows':'fFirst'
+    const hint=r.mode==='following'?'fFollowInstructions':r.mode?'fRecentHint':'fDesc_'+r.section
+    return '<div class="topic-empty">'+icon(r.mode==='following'?'bookmark':'forum',34)+
+      '<h3>'+t(title)+'</h3>'+msg(hint)+'</div>'
+  }
+  const rows=data.topics.map(row=>{
+    if(row.missing)return lists.missingItem(row.missing)
+    const {first,latest:item,count,seen}=row
+    const next=seen&&count>seen?'<a class="jumpNew" href="#'+topic(first.id)+'/at/'+(seen+1)+'">'+
+      t('fFreshCount').replace('{n}',number(count-seen))+icon('right',14)+'</a>':''
+    return '<div class="forum-row" data-topic><a class="board" href="#'+topic(first.id)+'">'+initial(first.owner)+
+     '<span><b dir="auto">'+topicName(first)+'</b><small>'+(r.mode?label(first.board)+' · ':'')+
+     author(first.owner,state)+' · '+when(first.time)+'</small></span></a>'+
+     '<span class="forum-stat">'+number(count-1)+'<small> '+t('fReplies')+'</small></span>'+
+     '<div class="activityEnd">'+latest(item,state)+next+'</div></div>'
+  }).join('')
+  const links=r.mode==='following'?lists.pageLinks(r,data):
+    (r.cursor?pageLink(board(r.section),'fRecent'):'')+(data.next?pageLink(board(r.section)+'/'+data.next,'nOlder'):'')
   return '<div class="forum-table topicRows"><div class="forum-row forum-th"><span>'+t('fSubject')+'</span><span>'+t('fReplies')+'</span><span>'+t('fLatest')+'</span></div>'+
-    data.topics.map(({first,latest:r,count})=>'<div class="forum-row" data-topic><a class="board" href="#'+topic(first.id)+'">'+initial(first.owner)+
-     '<span><b dir="auto">'+topicName(first)+'</b><small>'+author(first.owner,state)+' · '+when(first.time)+'</small></span></a>'+
-     '<span class="forum-stat">'+number(count-1)+'<small> '+t('fReplies')+'</small></span>'+latest(r,state)+'</div>').join('')+'</div>'+
-    '<p id="filterNone" hidden>'+t('fNoMatch')+'</p><div class="pager">'+(r.cursor?pageLink(board(r.section),'fRecent'):'')+
-    (data.next?pageLink(board(r.section)+'/'+data.next,'nOlder'):'')+'</div>'
+    rows+'</div><p id="filterNone" hidden>'+t('fNoMatch')+'</p><div class="pager">'+links+'</div>'
 }
 // Topic order is immutable. Store only a plain-text post number, never
 // duplicate another author's content. Only earlier posts in this topic link.
@@ -100,6 +120,7 @@ async function thread(data,state,r){
   const path=topic(r.id)+'/'
   return posts.join('')+'<div class="pager">'+(r.page?pageLink(path+(r.page-1),'fPrevious'):'')+
     (pages>1?'<span>'+number(r.page+1)+' / '+number(pages)+'</span>':'')+(data.more?pageLink(path+(r.page+1),'fNext'):'')+
+    '<span role="status" id="readDone"></span><button class="text-button" hidden id="readToHere">'+icon('check')+t('fReadMark')+'</button>'+
     btn('keepPage','fKeep','save','text-button')+
     (!data.more?btn('replyEnd','fReply','forum','secondary'):'')+'</div>'
 }
@@ -197,6 +218,8 @@ function bindRows(s,r,data){
   }
   on('subjectFilter',filter,'input')
   filter()
+  if(r.id)lists.bindThread(r)
+  if(r.mode==='following')lists.bindList(data,r)
   on('replyEnd',()=>composer(s,r))
   for(const el of boardRows.querySelectorAll('[data-reply-to]')){
     el.onclick=()=>composer(s,r,null,Number(el.dataset.replyTo))
@@ -215,20 +238,27 @@ function bindRows(s,r,data){
 async function paint(s,r,data,version){
   if(r.id){
     r.section=r.first.board
+    r.count=data.count
+    r.end=r.page*8+data.rows.length
+    r.tag=await lists.threadTag(r.first)
   }
-  const name=r.id?topicName(r.first):r.section?label(r.section):t('fIndex')
-  const html=r.id?await thread(data,s,r):r.section?subjects(data,s,r):boards(data,s)
+  const name=r.id?topicName(r.first):r.section?label(r.section):t(r.mode==='recent'?'fRecent':r.mode?'fFollowing':'fIndex')
+  const html=r.id?await thread(data,s,r):r.section||r.mode?subjects(data,s,r):boards(data,s)
   if(version!==ui.version)return
   const banner=success&&success.entry.topic===r.id?badge(success)+'<a class="go" href="#'+resultID(success)+'">'+t('fProof')+icon('more')+'</a>':''
   const reader='/r/demo/portleaf/journal:'+ui.lang+'/'+r.path
   const intro='<div class="forum-heading"><div><div class="breadcrumbs">'+(r.section?'<a href="#forum">'+t('forum')+'</a>'+icon('more',13):'')+
     (r.id?'<a href="#'+board(r.section)+'">'+label(r.section)+'</a>'+icon('more',13):'')+
     '<span id="forumLive">Gno dev · #'+number(s.height)+'</span></div><h2 id="forumTitle" dir="auto">'+name+'</h2></div>'+
-    '<div class="forum-buttons"><a class="text-button" title="'+t('fReaderNote')+'" href="'+reader+'">'+t('fReader')+icon('arrow',14)+'</a>'+(r.id?btn('copyTopic','fCopyTopic','link','secondary'):'')+
+    '<div class="forum-buttons">'+(r.mode?'':'<a class="text-button" title="'+t('fReaderNote')+'" href="'+reader+'">'+t('fReader')+icon('arrow',14)+'</a>')+(r.id?btn('copyTopic','fCopyTopic','link','secondary'):'')+
     btn('newTopic',r.id?'fReply':'fNew','forum')+'</div></div>'
   $('page').innerHTML='<div class="forumLayout">'+intro+(banner?'<div class="forumNotify">'+banner+'</div>':'')+
     '<div class="forumNotice">'+icon('info')+'<p>'+t('fWarning')+' '+t('fHideInfo')+'</p>'+nav('about/safety','jRules')+'</div>'+
-    (r.section&&!r.id&&data.topics.length?'<label class="filterBox">'+icon('search')+'<input type="search" id="subjectFilter" placeholder="'+t('fFilter')+'" aria-label="'+t('fFilter')+'"></label>':'')+
+    (r.id?lists.controls():r.section?'':lists.menu(r.mode))+
+    (r.mode&&data.topics.length?'<p class="listHint">'+t(r.mode==='recent'?'fRecentHint':'fFollowHint')+'</p>':'')+
+    '<div id="followError" role="alert"></div>'+
+    (data.partial?'<div class="lostTopic">'+t('fPartial')+btn('retryTopics','retry','refresh','text-button')+'</div>':'')+
+    (data.topics?.some(row=>row.first)?'<label class="filterBox">'+icon('search')+'<input type="search" id="subjectFilter" placeholder="'+t('fFilter')+'" aria-label="'+t('fFilter')+'"></label>':'')+
     '<div id="forumRefresh" hidden>'+btn('loadPosts','fUpdate','refresh','secondary')+'</div>'+
     '<section id="forumContent" aria-labelledby="forumTitle">'+html+'</section>'+
     '<div class="forumFoot">'+(s.active?'<span>'+t('fYou')+' · '+author(s.address,s)+'</span>':'')+
@@ -236,6 +266,7 @@ async function paint(s,r,data,version){
   success=null
   if(r.id)copy('copyTopic',shareURL(r.target?permalink(r.id,r.target):topic(r.id)+(r.page?'/'+r.page:'')))
   on('newTopic',()=>composer(s,r))
+  on('retryTopics',()=>invoke('forum/recent'))
   on('loadPosts',()=>invoke(r.id?topic(r.id)+'/latest':location.hash.slice(1)))
   bindRows(s,r,data)
   if(r.last||r.ordinal){
@@ -291,7 +322,8 @@ export async function mount(){
     const [s,initial]=await Promise.all([readState(),journal(r.path)])
     if(version!==ui.version)return
     const data=r.id?await resolveThread(r,initial,version):initial
-    if(data.boards&&muted.size){
+    if(r.mode)await lists.loadList(data,r)
+    else if(data.boards&&muted.size){
       // The latest reply can have a different author from the title.
       await Promise.all(data.boards.map(async({latest})=>{
         if(latest&&latest.id!==latest.topic)latest.starter=(await journal('entry/'+latest.topic)).entry.owner
@@ -303,6 +335,14 @@ export async function mount(){
 function signature(data,r){
   return r.id?data.count:r.section?data.topics[0]?.latest.id:data.boards.map(b=>b.posts).join(',')
 }
+lists.onChange(()=>{
+  if(watch?.version!==ui.version)return
+  if(watch.r.id)lists.bindThread(watch.r)
+  if(watch.r.mode==='following'){
+    $('forumRefresh').hidden=false
+    $('loadPosts').textContent=t('refresh')
+  }
+})
 // Announce new activity without interrupting reading, selection or a reply.
 window.addEventListener('forum-tick',async()=>{
   if(!watch||watch.version!==ui.version||Date.now()-tickAt<9000||$('sheet').open||document.hidden)return

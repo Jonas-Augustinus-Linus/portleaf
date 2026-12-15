@@ -331,5 +331,7 @@
   "poolPartial": "Solo se muestran los periodos con suficientes datos. Un guion indica que falta la media.",
   "chartResume": "Gráfico con retraso. Nuevo intento a las",
   "quoteWaiting": "Esperando un bloque nuevo. La cotización se actualizará automáticamente.",
-  "nodeCheck": "Comparar nodos"
+  "nodeCheck": "Comparar nodos",
+  "indexName": "Indexador",
+  "indexUse": "La actividad y las operaciones DEX proceden del indexador y los saldos del RPC."
 }

@@ -331,5 +331,7 @@
   "poolPartial": "풀에서 확인되는 구간만 표시해요. 관측값이 부족한 평균은 —로 표시합니다.",
   "chartResume": "차트가 지연되고 있어요. 다음 조회",
   "quoteWaiting": "새 블록을 기다리고 있어요. 확인되면 견적을 자동으로 다시 불러옵니다.",
-  "nodeCheck": "노드 비교"
+  "nodeCheck": "노드 비교",
+  "indexName": "인덱서",
+  "indexUse": "체인 활동과 DEX 체결은 인덱서, 잔액은 RPC 기준입니다."
 }

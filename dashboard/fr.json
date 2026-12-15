@@ -331,5 +331,7 @@
   "poolPartial": "Seules les périodes avec assez de relevés sont affichées. Un tiret indique une moyenne indisponible.",
   "chartResume": "Graphique retardé. Nouvel essai à",
   "quoteWaiting": "En attente d’un bloc récent. Le devis se mettra à jour automatiquement.",
-  "nodeCheck": "Comparer les nœuds"
+  "nodeCheck": "Comparer les nœuds",
+  "indexName": "Indexeur",
+  "indexUse": "Activité et échanges DEX via l’indexeur, soldes via RPC."
 }

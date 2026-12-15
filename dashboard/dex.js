@@ -27,7 +27,7 @@ function heads(v){
   const stat=(key,body)=>'<div><span>'+t(key)+'</span><strong>'+body+'</strong></div>'
   $('dexStats').innerHTML='<div><span>GnoSwap · '+esc(d.chain)+'</span><strong>'+t(d.partial?'dPartial':'dDay')+'</strong></div>'+
     stat('dPairs',number(d.pairs.length))+stat('dCount',number(fills))+stat('dWVolume',w.length?compact(String(vol),6)+' WUGNOT':'—')
-  $('dexTime').innerHTML='<span class="'+(stale?'dLate':'')+'">'+(stale?t('delayed')+' · ':'')+'#'+number(d.height)+' · '+formatTime(d.start,true)+' – '+formatTime(d.time,true)+'</span>'+
+  $('dexTime').innerHTML='<span class="'+(stale?'dLate':'')+'">'+(stale?t('delayed')+' · ':'')+(d.indexOnly?t('indexName')+' ':'')+'#'+number(d.height)+' · '+formatTime(d.start,true)+' – '+formatTime(d.time,true)+'</span>'+
     (d.omitted?'<span>'+t('dOmitted')+' '+number(d.omitted)+'</span>':'')
 }
 function toggleWatch(v,id){
@@ -225,7 +225,7 @@ function capture(v){
   if(!p)return
   const {trades,...pair}=p
   const snapshot={source:'GnoSwap',chain:v.data.chain,height:v.data.height,start:v.data.start,end:v.data.time,partial:v.data.partial,
-    delayed:lateData(v.data)||!!v.failed,pair,lastFill:trades[0],
+    delayed:lateData(v.data)||!!v.failed,indexOnly:!!v.data.indexOnly,rpcHeight:v.data.rpcHeight,pair,lastFill:trades[0],
     balances:v.reserves?.id===p.id?{...v.reserves,delayed:lateData(v.reserves)}:null}
   ui.recordDraft={kind:'snapshot',title:'GnoSwap · '+p.base+' · '+p.quote,text:'Portleaf · '+JSON.stringify(snapshot,null,2)}
   invoke('record')
@@ -302,7 +302,7 @@ async function update(v){
       if(p)details(v,p)
     }else if(v.id){
       const p=d.pairs.find(r=>r.id===v.id)
-      if(!v.reserves||v.reserves.cachedStale||d.time-v.reserves.time>=12)reserves(v,p)
+      if(!v.reserves||v.reserves.cachedStale||(d.indexOnly?d.rpcHeight>v.reserves.height:d.time-v.reserves.time>=12))reserves(v,p)
       if(!$('candlePoint')?.matches(':focus,:hover')&&Math.floor(d.time/60)!==v.minute)chart(v,p)
     }
     v.minute=Math.floor(d.time/60)

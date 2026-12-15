@@ -131,5 +131,21 @@
   "fPermalink": "Link zu diesem Beitrag",
   "fReplyTo": "Auf #{n} antworten",
   "fLinked": "Zum Beitrag #{n}",
-  "fRefNote": "Die erste Zeile verweist über die Nummer auf diesen Beitrag."
+  "fRefNote": "Die erste Zeile verweist über die Nummer auf diesen Beitrag.",
+  "fBoards": "Foren",
+  "fFollowing": "Gemerkt",
+  "fFollow": "Thema merken",
+  "fUnfollow": "Entfernen",
+  "fLocalError": "Speichern fehlgeschlagen. Bitte die Speichereinstellungen für diese Website prüfen.",
+  "fHere": "Nur in diesem Browser",
+  "fKeptHere": "In diesem Browser gemerkt",
+  "fFreshCount": "Neue Antworten · {n}",
+  "fReadMark": "Bis hierhin gelesen",
+  "fReadDone": "Bis Beitrag Nr. {n} gelesen",
+  "fMissingTopic": "Thema geändert oder nicht verfügbar",
+  "fNoFollows": "Unterhaltungen merken",
+  "fFollowInstructions": "Ein Thema öffnen und „Thema merken“ wählen. Neue Antworten erscheinen hier. Die Liste bleibt in diesem Browser.",
+  "fRecentHint": "Die letzten acht Themen mit neuen Beiträgen aus allen Foren, nach dem neuesten Eintrag in der Blockchain sortiert.",
+  "fFollowHint": "Diese Liste bleibt in diesem Browser. Über die Anzahl neuer Antworten weiterlesen und dann die Seite unten als gelesen markieren.",
+  "fPartial": "Einige Foren sind nicht erreichbar. Die Liste ist möglicherweise unvollständig."
 }

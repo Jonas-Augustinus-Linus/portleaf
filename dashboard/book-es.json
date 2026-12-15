@@ -131,5 +131,21 @@
   "fPermalink": "Enlace a este mensaje",
   "fReplyTo": "Responder al n.º {n}",
   "fLinked": "Ver el mensaje n.º {n}",
-  "fRefNote": "La primera línea enlazará a este mensaje mediante su número."
+  "fRefNote": "La primera línea enlazará a este mensaje mediante su número.",
+  "fBoards": "Foros",
+  "fFollowing": "Siguiendo",
+  "fFollow": "Seguir tema",
+  "fUnfollow": "Dejar de seguir",
+  "fLocalError": "No se ha guardado el cambio. Revisa el almacenamiento de este sitio y vuelve a intentarlo.",
+  "fHere": "Solo en este navegador",
+  "fKeptHere": "Guardado en este navegador",
+  "fFreshCount": "Respuestas nuevas · {n}",
+  "fReadMark": "Marcar como leído hasta aquí",
+  "fReadDone": "Leído hasta la publicación n.º {n}",
+  "fMissingTopic": "Tema modificado o no disponible",
+  "fNoFollows": "Sigue una conversación",
+  "fFollowInstructions": "Abre un tema y pulsa «Seguir tema». Verás las respuestas nuevas aquí. La lista solo se guarda en este navegador.",
+  "fRecentHint": "Los ocho temas con actividad más reciente de todos los foros, según el orden de registro en la cadena.",
+  "fFollowHint": "Lista guardada en este navegador. Pulsa el número de respuestas nuevas para seguir leyendo y marca la página como leída al final.",
+  "fPartial": "Algunos foros no están disponibles. Puede que falten temas en la lista."
 }

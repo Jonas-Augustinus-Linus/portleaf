@@ -61,37 +61,14 @@ async function detail(p,key,filters={}){
   const seq=sheet(t('aExplore'),waiting())
   const again=()=>detail(p,key,filters)
   try{
-    const d=await api('detail',{chain:key,blocks:p.blocks,height:p.height,app,slot,page,failed})
+    const [d,{show}]=await Promise.all([
+      api('detail',{chain:key,blocks:p.blocks,height:p.height,app,slot,page,failed}),
+      import('./explore.js')
+    ])
     if(ui.sheet!==seq)return
     if(d.chain!==p.chain||d.height!==p.height||d.slot!==slot||d.page!==page)throw Error('mismatch')
     const step=attrs=>detail(p,key,{...filters,page:0,...attrs})
-    const options=(app<0?d.apps:d.actions)
-    const named=d.app?esc(d.app):''
-    const times=d.count?line('aSpan',formatTime(d.first)+' – '+formatTime(d.last)):''
-    sheet(d.app?appName(d.app):t('aExplore'),
-      '<div class="aInterval">'+(slot>0?btn('aEarlier','aEarlier','','text-button'):'')+
-      '<span>#'+number(d.start)+' – #'+number(d.end)+'</span>'+
-      (slot>=0&&slot<23?btn('aLater','aLater','','text-button'):'')+'</div>'+
-      (d.app?'<div class="aPath"><code>'+named+'</code>'+btn('aAllApps','aAllApps','','text-button')+'</div>':'')+
-      '<div class="segment tab-switch"><button id="aAllTx" aria-pressed="'+!failed+'">'+t('aAll')+' · '+number(d.size)+'</button>'+
-      '<button id="aFailed" aria-pressed="'+failed+'">'+t('aFailed')+' · '+number(d.failed)+'</button></div>'+
-      (d.count?'<div class="stats aStats">'+stat('transactions',number(d.count))+stat('addresses',number(d.wallets))+
-      stat('aGas',number(BigInt(d.gas)))+stat('aSend',value(d.bankSent))+'</div>'+line('totalGas',value(d.fees)+' GNOT')+times+
-      '<h3>'+t(d.app?'aActions':'aApps')+'</h3><div class="aLeaders">'+options.map(a=>{
-        const content='<span class="truncate">'+esc(app<0?appName(a.name):a.name)+'</span><b>'+number(a.count)+'</b>'
-        return app<0?'<button data-filter="'+a.key+'">'+content+icon('more',14)+'</button>':'<div>'+content+'</div>'
-      }).join('')+'</div><div id="detailRows"></div>'+
-      '<div class="nRow">'+(page?btn('aNewer','nNewer','','text-button'):'')+(d.more?btn('aOlder','nOlder','','text-button'):'')+'</div>'+
-      msg('aDirect'):msg('quiet')))
-    on('aEarlier',()=>step({slot:slot-1}))
-    on('aLater',()=>step({slot:slot+1}))
-    on('aAllApps',()=>step({app:-1}))
-    on('aAllTx',()=>step({failed:false}))
-    on('aFailed',()=>step({failed:true}))
-    on('aOlder',()=>step({page:page+1}))
-    on('aNewer',()=>step({page:page-1}))
-    for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>step({app:Number(b.dataset.filter)})
-    if(d.count)renderRows($('detailRows'),d.entries,key,again)
+    show(d,{key,app,slot,page,failed,again,step,stat})
   }catch(e){
     if(ui.sheet!==seq)return
     sheet(t('aExplore'),warn(e.message==='stale'?'aExpired':err(e))+btn('aRefresh','refresh','refresh','secondary wide'))
@@ -127,7 +104,7 @@ export function ranksCard(){
 }
 export function pulseStatus(p){
   if(!p||ui.live?.chain===chainId())return
-  const stale=p.cachedStale||now()-p.ended>120||p.lag>12
+  const stale=p.indexOnly||p.cachedStale||now()-p.ended>120||p.lag>12
   const state=$('headStatus')
   if(!state)return
   state.className=stale?'late':'synced'
@@ -142,7 +119,7 @@ export async function loadPulse(silent=false){
   try{
     const p=await api('pulse?chain='+key+'&blocks='+blocks)
     if(silent&&(document.activeElement.closest('#pulseChart,#rankTable,#latestRows')||$('sheet').open))return
-    if(silent&&ui.pulse?.height===p.height&&ui.pulse?.cachedStale===p.cachedStale&&ui.pulse?.blocks===p.blocks&&$('pulseChart')?.querySelector('.stats'))return
+    if(silent&&ui.pulse?.height===p.height&&ui.pulse?.indexOnly===p.indexOnly&&ui.pulse?.cachedStale===p.cachedStale&&ui.pulse?.blocks===p.blocks&&$('pulseChart')?.querySelector('.stats'))return
     if(version!==ui.version)return
     if(p.chain!==chainId()||p.blocks!==blocks||p.bins.length!==24)throw Error('wrongData')
     ui.pulse=p
@@ -167,7 +144,7 @@ export async function loadPulse(silent=false){
     }
     if($('chainTotals')){
       $('chainTotals').innerHTML=line('networkLabel',chainId())+line('latestHeight','#'+number(p.tip))+
-        line('lag',number(p.lag))+line('period',number(Math.round((p.ended-p.began)/60))+' '+t('minutes'))+
+        (p.indexOnly?line('indexName','#'+number(p.height)):line('lag',number(p.lag)))+line('period',number(Math.round((p.ended-p.began)/60))+' '+t('minutes'))+
         line('nonempty',number(p.busyBlocks)+' / '+number(p.blocks))+line('totalGas',value(p.fees)+' GNOT')+line('apps',number(p.appCount))+
         line('aGas',number(BigInt(p.gasUsed)))+line('aSend',value(p.bankSent)+' GNOT')+msg('aDirect')+
         '<p class="hint">'+t('addressScope')+'</p>'

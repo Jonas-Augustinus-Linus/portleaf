@@ -91,5 +91,10 @@
   "gPart_availability": "Retention and availability",
   "gBody_availability": "No permanent hosting, recovery or uninterrupted service is promised. A development network may reset or end. A temporary address may change. Keep independent backups.",
   "gPart_third": "External sites",
-  "gBody_third": "External sites and wallets have their own rules and privacy practices. A link, listing or test balance is no endorsement, guarantee of safety or promise of payment."
+  "gBody_third": "External sites and wallets have their own rules and privacy practices. A link, listing or test balance is no endorsement, guarantee of safety or promise of payment.",
+  "gPart_follow": "Find new replies",
+  "gBody_follow": "Latest topics brings together the eight most recently active discussions. Choose “Follow topic” to track future replies in this browser. Select the new reply count to jump to the first one and mark the page as read when you finish. Clearing site data removes this list. Following never creates a transaction.",
+  "gPart_nodes": "What “Delayed” means",
+  "gBody_nodes": "After 20 seconds without a fresh block or a lag of more than three blocks in the index, check the time next to each value. Compare nodes checks hashes at one common height. Matching hashes may refer to an old block. If a swap estimate is waiting for a fresh block, it can retry once. This never signs a trade.",
+  "gFollowing": "Following"
 }

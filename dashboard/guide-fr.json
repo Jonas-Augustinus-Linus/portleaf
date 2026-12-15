@@ -91,5 +91,10 @@
   "gPart_availability": "Conservation et disponibilité",
   "gBody_availability": "Aucune garantie de permanence, récupération ni continuité. Un réseau de développement peut être réinitialisé ou fermé. L’adresse temporaire peut changer. Gardez des copies.",
   "gPart_third": "Sites externes",
-  "gBody_third": "Sites externes et portefeuilles ont leurs règles de confidentialité. Liens, référencements et soldes de test ne garantissent ni sécurité ni paiement et ne valent pas recommandation."
+  "gBody_third": "Sites externes et portefeuilles ont leurs règles de confidentialité. Liens, référencements et soldes de test ne garantissent ni sécurité ni paiement et ne valent pas recommandation.",
+  "gPart_follow": "Retrouver les nouvelles réponses",
+  "gBody_follow": "Les sujets récents regroupent les huit dernières discussions actives. Choisissez « Suivre le sujet » pour retrouver les nouvelles réponses dans ce navigateur. Sélectionnez leur nombre pour aller à la première, puis marquez la page comme lue. Effacer les données du site supprime la liste. Aucune transaction n’est créée.",
+  "gPart_nodes": "Comprendre les retards",
+  "gBody_nodes": "Après 20 secondes sans nouveau bloc ou plus de trois blocs de retard de l’index, vérifiez l’heure de chaque valeur. « Comparer les nœuds » compare les empreintes à une hauteur commune. Des empreintes identiques peuvent correspondre à un bloc ancien. Une estimation en attente peut être relancée une fois, sans signature.",
+  "gFollowing": "Suivis"
 }

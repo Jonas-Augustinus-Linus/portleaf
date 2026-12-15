@@ -74,6 +74,16 @@ host key. Same-host snapshots do not protect against losing the host.
   script-free reader and the original proof can still display those posts.
   Offline HTML includes visible posts on the selected page only. Preserve
   the displayed SHA-256 separately to compare those saved bytes.
+- **Latest topics** reads the first eight rows of each active board, then
+  takes the eight highest latest entry IDs. If a board is unavailable
+  the view flags the partial result. The index does not fetch topic bodies.
+- **Following** is opt-in per browser. Only the board, topic ID, a SHA-256
+  of the original first-post metadata and a reading position are saved.
+  The tag prevents a reset ledger from silently replacing a topic with an
+  unrelated post that reused the same number. Open the new reply count to
+  jump to the next post. **Mark through this page as read** explicitly moves
+  the marker forward. Following and marking never send a journal write.
+  Clearing site storage or using a different origin loses these preferences.
 - `Save` accepts up to 32 KiB per record. A reduced photo contains the
   re-encoded image. A file fingerprint contains its SHA-256 and byte count.
   A YouTube link records a canonical URL. Retain the original file or video

@@ -11,7 +11,7 @@ const chain='gnoland-1',id='0123456789abcdef'
     p.setDefaultTimeout(12000)
     const errors=[]
     let baseTime=Math.floor(Date.now()/1000),height=2300800,clock=baseTime,block=baseTime
-    let reads=0,reserves=0,comparisons=0
+    let reads=0,reserves=0,comparisons=0,ahead=0
     const quotes=[]
     await p.addInitScript(instant=>{
       window.current=instant
@@ -46,6 +46,7 @@ const chain='gnoland-1',id='0123456789abcdef'
       }
       if(url.pathname==='/live/head'){
         reads++
+        if(ahead)return send({...head,indexOnly:true,indexHeight:ahead,indexTime:clock,lag:null,indexed:null,delayed:true})
         return send({...head,indexed:height,lag:0,blocks:[[height,block,0]]})
       }
       if(url.pathname==='/live/dex'){
@@ -53,7 +54,8 @@ const chain='gnoland-1',id='0123456789abcdef'
           fee:3000,last:'0.25',high:'0.25',low:'0.25',volume:'250000',time:baseTime-20,count:1,buys:1,
           trades:[{buy:true,base:'1000000',quote:'250000',price:'0.25',time:baseTime-20,height:2300799}]}
         const version='aaaaaaaaaaaaaaaaaaaaaaaa'
-        return send({...head,version,start:block-86400,pairs:url.searchParams.has('version')?undefined:[pair]})
+        const fresh=ahead?{height:ahead,time:clock,rpcHeight:height,indexOnly:true}:{}
+        return send({...head,...fresh,version,start:block-86400,pairs:url.searchParams.has('version')?undefined:[pair]})
       }
       if(url.pathname==='/live/pair'){
         reserves++
@@ -99,6 +101,23 @@ const chain='gnoland-1',id='0123456789abcdef'
     assert.equal(market.delayed,true)
     assert.equal(market.balances.delayed,true)
     assert.equal(market.balances.height,height)
+    ahead=height+500
+    await p.evaluate(()=>{location.hash='dex'})
+    await p.waitForSelector('#reserveTime.dLate')
+    await p.waitForSelector('#headStatus.late')
+    assert.match(await p.innerText('#sourcesAt'),/RPC #2,300,801.*Indexer #2,301,301/)
+    assert.match(await p.innerText('#dexTime'),/Indexer #2,301,301/)
+    ahead++
+    await tick(4)
+    await p.waitForFunction(()=>document.querySelector('#dexTime').innerText.includes('2,301,302'))
+    const split=await snapshot('#snapshotPool')
+    assert.equal(split.indexOnly,true)
+    assert.equal(split.rpcHeight,height)
+    assert.equal(split.height,ahead)
+    assert.equal(split.balances.delayed,true)
+    assert.equal(split.delayed,false)
+    ahead=0
+    console.log('PASS indexer moves ahead while wallet and reserve height stay on RPC')
     block=clock
     height++
     await p.evaluate(()=>{location.hash='prices'})

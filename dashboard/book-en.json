@@ -131,5 +131,21 @@
   "fPermalink": "Link to this post",
   "fReplyTo": "Reply to #{n}",
   "fLinked": "See post #{n}",
-  "fRefNote": "The first line of your post will link to this message by number."
+  "fRefNote": "The first line of your post will link to this message by number.",
+  "fBoards": "Boards",
+  "fFollowing": "Following",
+  "fFollow": "Follow topic",
+  "fUnfollow": "Unfollow",
+  "fLocalError": "The browser could not save this change. Check site storage and try again.",
+  "fHere": "Only in this browser",
+  "fKeptHere": "Following in this browser",
+  "fFreshCount": "New replies · {n}",
+  "fReadMark": "Mark through this page as read",
+  "fReadDone": "Read through post #{n}",
+  "fMissingTopic": "Topic unavailable or changed",
+  "fNoFollows": "Follow a conversation",
+  "fFollowInstructions": "Open a topic and choose “Follow topic”. New replies will appear here. This list stays in this browser.",
+  "fRecentHint": "The eight most recently active topics across all boards, in the order posts reached the ledger.",
+  "fFollowHint": "Saved in this browser. Select the new reply count to continue, then mark the page as read at the bottom.",
+  "fPartial": "Some boards are unavailable. The list may be incomplete."
 }

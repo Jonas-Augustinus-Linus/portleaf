@@ -4,9 +4,9 @@ const guide={
   start:{routes:['prices','dex','news','forum'],parts:['explore','try','live'],links:[['Gno.land','https://gno.land/'],['Gno Docs','https://docs.gno.land/']]},
   wallet:{routes:['wallet','transfer','native'],parts:['watch','send','practice','bills'],links:[['Adena','https://www.adena.app/'],['Circle · USDC','https://developers.circle.com/stablecoins/usdc-contract-addresses'],['Tether','https://tether.to/en/supported-protocols/']]},
   trade:{routes:['swap','lab','dex'],parts:['pair','minimum','review'],links:[['GnoSwap','https://gnoswap.io/']]},
-  prices:{routes:['prices','dex','chain','bridgeView','news'],parts:['price','dex','blocks','bridge','updates'],links:[['CoinGecko','https://www.coingecko.com/en/coins/gno-land'],['GnoSwap · TWAP','https://docs.gnoswap.io/references/twap'],['Gno RPC','https://docs.gno.land/resources/gnoland-networks/'],['Gno · Solana','https://github.com/gnolang/bridges']]},
+  prices:{routes:['prices','dex','chain','bridgeView','news'],parts:['price','dex','blocks','nodes','bridge','updates'],links:[['CoinGecko','https://www.coingecko.com/en/coins/gno-land'],['GnoSwap · TWAP','https://docs.gnoswap.io/references/twap'],['Gno RPC','https://docs.gno.land/resources/gnoland-networks/'],['Gno · Solana','https://github.com/gnolang/bridges']]},
   records:{routes:['record','drive'],parts:['bytes','links','save','cost','proof'],links:[['Gno · Storage','https://docs.gno.land/resources/storage-deposit/'],['YouTube','https://support.google.com/youtube/answer/55770']]},
-  forum:{routes:['forum','forum/help'],parts:['community','permanent','hide']},
+  forum:{routes:['forum','forum/help','forum/following'],parts:['community','follow','permanent','hide']},
   safety:{routes:['record','transfer'],parts:['separate','access','privacy','keys']},
   disclaimer:{routes:[],parts:['independent','value','rights','availability','third']}
 }
@@ -26,7 +26,7 @@ function contents(k){
       '<a href="#'+route+'">'+icon(pict,22)+'<div><b>'+t(route)+'</b><small>'+text(route,'Try')+'</small></div>'+icon('more',14)+'</a>').join('')+'</div>':'')+
     (['wallet','trade','start'].includes(k)?'<div class="guideInfo">'+icon('info')+'<p>'+t(ui.preview?'gPublic':'gPrivate')+'</p></div>':'')+
     r.parts.map(p=>'<section><h3>'+text(p,'Part')+'</h3><p>'+text(p,'Body')+'</p></section>').join('')+
-    (r.routes.length&&k!=='start'?'<div class="guideLinks">'+r.routes.map(h=>nav(h,h==='forum/help'?'gHelp':h)).join('')+'</div>':'')+
+    (r.routes.length&&k!=='start'?'<div class="guideLinks">'+r.routes.map(h=>nav(h,h==='forum/help'?'gHelp':h==='forum/following'?'gFollowing':h)).join('')+'</div>':'')+
     (r.links?'<div class="guideRefs"><span>'+t('gReferences')+'</span>'+r.links.map(([label,url])=>ext(url,label)).join('')+'</div>':'')+
     (k!=='disclaimer'?'<div class="guideWarning">'+icon('info')+nav('about/disclaimer','disclaimer')+'</div>':'')+
     '<div class="guideNext">'+pages(idx-1)+pages(idx+1)+'</div>'

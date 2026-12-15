@@ -32,7 +32,7 @@ STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
 for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
-for name in ('dashboard.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','journal.js','compose.js','journal.css','forum.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
+for name in ('dashboard.js','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','journal.js','compose.js','journal.css','forum.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
 for lang in ('en','de','fr','ko','es'):
     for area in ('book','guide','exchange','bulletin','extras'):
@@ -196,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
             count=params.get('blocks','1440')
             if count not in ('240','1440'):raise Invalid('range')
             def pulse():
-                result=self.server.rolling.get(key,int(count),live.latest(cache,key))
+                result=self.server.rolling.get(key,int(count),live.analytics(live.latest(cache,key)))
                 return self.server.activity.retain(key,int(count),result)
             return cache.get(('pulse',key,count),pulse,fresh=1.8,stale=180)
         if path in ('/live/head','/live/dex','/live/pair'):
@@ -210,7 +210,11 @@ class Handler(BaseHTTPRequestHandler):
                 if set(params)-{'chain'}:raise Invalid('params')
                 return live.latest(cache,key)
             if set(params)-{'chain','version'}:raise Invalid('params')
-            current=live.timed(cache.get(('dex',key),lambda:self.server.dex.read(key,live.latest(cache,key)),fresh=1.8,stale=240))
+            def trades():
+                top=live.analytics(live.latest(cache,key))
+                result=self.server.dex.read(key,top)
+                return dict(result,indexOnly=bool(top.get('indexOnly')),rpcHeight=top['height'])
+            current=live.timed(cache.get(('dex',key),trades,fresh=1.8,stale=240))
             if params.get('version')==current['version']:
                 return {k:v for k,v in current.items() if k!='pairs'}
             return current

@@ -148,6 +148,38 @@ class MarketData(TestCase):
             self.assertIsNone(delayed['lag'])
             self.assertEqual(delayed['blocks'],[])
 
+    def test_newer_index_supports_charts_but_not_wallet_cursors(self):
+        data = dict(latestBlockHeight=1000,getBlocks=blocks(996,1000))
+        with patch.object(chain,'tip',return_value=TOP), patch.object(chain,'graph',return_value=data), \
+                patch.object(live.time,'time',return_value=NOW+2002):
+            item=live.latest(Snapshots(),'main')
+            self.assertTrue(item['delayed'])
+            self.assertTrue(item['indexOnly'])
+            self.assertEqual((item['height'],item['time']),(500,NOW))
+            self.assertEqual((item['indexHeight'],item['indexTime']),(1000,NOW+2000))
+            self.assertIsNone(item['indexed'])
+            self.assertIsNone(item['lag'])
+            self.assertEqual(item['blocks'],[])
+            feed=live.analytics(item)
+            self.assertIsNone(item['indexed'])
+            self.assertEqual((feed['height'],feed['indexed']),(500,1000))
+            book=live.Rolling()
+            with patch.object(chain,'window',return_value=(blocks(761,1000),[])):
+                pulse=book.get('main',240,feed)
+                self.assertEqual((pulse['tip'],pulse['height'],pulse['lag']),(500,1000,None))
+                self.assertTrue(pulse['indexOnly'])
+                with self.assertRaisesRegex(Unavailable,'clock'):
+                    book.get('main',240,dict(feed,indexTime=NOW))
+            with patch.object(dex,'events',return_value=(1,NOW,NOW+2000,[])):
+                self.assertEqual(dex.Markets().read('main',feed)['height'],1000)
+            for k,v in [('chain_id','onyx-1'),('height',995),('time','2099-01-01T00:00:00Z'),
+                        ('num_txs',-3),('time','2004-08-01T00:00:00Z')]:
+                data['getBlocks']=blocks(996,1000)
+                data['getBlocks'][1][k]=v
+                bad=live.head('main')
+                self.assertIsNone(live.analytics(bad)['indexed'])
+                self.assertNotIn('indexHeight',bad)
+
     def test_rolling_window_rechecks_boundary(self):
         feed=live.Rolling()
         def load(key,first,last):

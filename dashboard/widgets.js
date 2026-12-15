@@ -54,6 +54,7 @@ const paths={
  dex:'M6 3v4m-2 0h4v8H4zM6 15v5m6-16v7m-2 0h4v6h-4zm2 6v4m6-19v4m-2 0h4v7h-4zm2 7v6',
  record:'M3 6h18v14H3zM6 6l2-3h8l2 3M12 10v6m-3-3h6',
  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ bookmark:'M6 3h12v18l-6-4-6 4z',
  wallet:'M20 8V5H5a2 2 0 000 4h16v11H5a2 2 0 01-2-2V7m18 5h-5v4h5',
  drive:'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2z',
  swap:'M4 7h16l-4-4M20 17H4l4 4',flip:'M7 4v16l-4-4M17 20V4l4 4',

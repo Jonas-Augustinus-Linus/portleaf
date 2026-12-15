@@ -13,7 +13,7 @@ A lightweight dashboard for Gno.land. Browse live blocks, market pairs and proje
 | [News](http://127.0.0.1:8188/#news) | See the status page, releases, commits, network upgrades, blog, GovDAO and channel uploads. Each has its own time and source. |
 | [Record](http://127.0.0.1:8188/#record) | Save a small file, compressed photo, note, link, SHA-256 fingerprint or snapshot. Compare an exported proof with the journal. |
 | [Send](http://127.0.0.1:8188/#transfer) | Practice a six-decimal USD-test transfer between enrolled dev addresses. These units have no reserve, market value or redemption. Real USDC and USDT transfers are unavailable. |
-| [Forum](http://127.0.0.1:8188/#forum) | Open a board, start a topic or reply. Review the text, digest and costs before confirming. Reply to a specific post by number. A first line such as `>>2` links to post 2 in that topic. Select a post number and use **Copy link** for its permalink. Save the visible posts on a page for offline reading. [Read without JavaScript](http://127.0.0.1:8188/r/demo/portleaf/journal:en/boards). |
+| [Forum](http://127.0.0.1:8188/#forum) | Open a board, start a topic or reply. Review the text, digest and costs before confirming. Reply to a specific post by number. A first line such as `>>2` links to post 2 in that topic. Browse [recent conversations](http://127.0.0.1:8188/#forum/recent), follow a topic in this browser and jump to new replies from [Following](http://127.0.0.1:8188/#forum/following). Select a post number and use **Copy link** for its permalink. Save the visible posts on a page for offline reading. [Read without JavaScript](http://127.0.0.1:8188/r/demo/portleaf/journal:en/boards). |
 | [About](http://127.0.0.1:8188/#about) | Search the guide or read the [disclaimer](http://127.0.0.1:8188/#about/disclaimer). |
 
 The public demo and the private installation have independent test wallets and storage. The demo disables extension signing, pairing and Telegram. Everyone who can open a given site can read its shared test history. Keep keys, personal information and real money out of it.
@@ -121,6 +121,8 @@ All three development ledgers use `dev` but have different realms, keys and hist
 ### When public data stops changing
 
 The live indicator turns amber after 20 seconds without a new block, when the index falls more than three blocks behind or when readings are unavailable. Market pairs, pool balances and exchange rates each display their own time and are flagged after 25 seconds. Pool history has a 150-second threshold and reference currency prices have a 300-second threshold. Saved market snapshots include the delay flags.
+
+When all five recent indexed blocks are newer than the public RPC, the dashboard shows both heights and times. Only the activity chart, application rankings and DEX fills can advance on that separate index. Balance reads, wallet cursors, swap quotes and block receipt checks stay bound to the RPC. Pool snapshots identify the two heights. A sample is rejected if block heights skip, timestamps run backwards or chain identifiers differ.
 
 A delayed public block can still be read. A new swap estimate needs a recent block. If a public estimate was refused for an old block, the first fresh update on the same screen can retry that estimate once. Changing the input or switching pages cancels it. The retry only asks for a price. It never authorizes a transfer or opens a signing prompt. The forum and development ledgers can keep working while a public node is behind.
 

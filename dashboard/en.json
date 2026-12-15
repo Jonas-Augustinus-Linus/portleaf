@@ -331,5 +331,7 @@
   "poolPartial": "Only periods with enough pool observations are shown. A dash means the average is unavailable.",
   "chartResume": "Chart delayed. Retrying at",
   "quoteWaiting": "Waiting for a fresh block. The quote will update automatically.",
-  "nodeCheck": "Compare nodes"
+  "nodeCheck": "Compare nodes",
+  "indexName": "Indexer",
+  "indexUse": "Activity and DEX trades use the indexer. Balances use RPC."
 }
