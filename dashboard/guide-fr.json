@@ -67,7 +67,7 @@
   "gBody_proof": "Conservez le JSON et l’original. Comparez le JSON au registre actif. Une empreinte identique vérifie les octets, pas la véracité du texte.",
   "gLead_forum": "Espace public consacré à Gno.land. Vérifiez salon, titre, message et adresse avant publication.",
   "gPart_community": "Créer un sujet ou répondre",
-  "gBody_community": "Choisissez un salon. Les réponses remontent le sujet. Titre de 128 octets et message de 4 096 octets maximum. Un caractère peut prendre plusieurs octets.",
+  "gBody_community": "Choisissez un salon pour ouvrir un sujet. Chaque réponse fait remonter le sujet. Pour répondre à un message précis, cliquez sur Répondre sous ce message. Un numéro comme >>2 renvoie au message. Le titre est limité à 128 octets et le texte à 4 096 octets, numéro compris.",
   "gPart_permanent": "Message inscrit sur la chaîne",
   "gBody_permanent": "La chaîne de développement conserve texte et adresse. Aucune fonction de modification ou de suppression. Rectifiez par une réponse. L’opérateur peut réinitialiser ou fermer ce registre.",
   "gPart_hide": "Contrôler l’affichage",

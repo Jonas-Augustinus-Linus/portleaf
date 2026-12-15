@@ -6,6 +6,8 @@ const sections=['general','help','builders','markets','governance']
 const pictures=['forum','info','cube','dex','check']
 const topic=id=>'forum/topic/'+id
 const permalink=(id,entry)=>topic(id)+'/post/'+entry
+const replyLabel=n=>t('fReplyTo').replace('{n}',String(n))
+const postLink=n=>t('fLinked').replace('{n}',String(n))
 const unsafeChars=s=>/[\p{C}\p{Z}]/u.test(s.replaceAll(' ',''))
 const board=k=>'forum/'+k
 const label=k=>t('f_'+k)
@@ -24,6 +26,10 @@ function route(){
   const [,name,a,b,c,overflow]=location.hash.split('/')
   if(overflow!==undefined)throw Error('missing')
   if(c!==undefined){
+    if(name==='topic'&&b==='at'&&/^[1-9][0-9]{0,11}$/.test(a)&&/^[1-9][0-9]{0,7}$/.test(c)){
+      const page=Math.floor((Number(c)-1)/8)
+      return {path:'thread/'+a+'/'+page,id:Number(a),page,ordinal:Number(c)}
+    }
     if(name==='topic'&&b==='post'&&[a,c].every(x=>/^[1-9][0-9]{0,11}$/.test(x))&&Number(c)>=Number(a)){
       return {path:'thread/'+a+'/0',id:Number(a),page:0,target:Number(c)}
     }
@@ -67,18 +73,28 @@ function subjects(data,state,r){
     '<p id="filterNone" hidden>'+t('fNoMatch')+'</p><div class="pager">'+(r.cursor?pageLink(board(r.section),'fRecent'):'')+
     (data.next?pageLink(board(r.section)+'/'+data.next,'nOlder'):'')+'</div>'
 }
+// Topic order is immutable. Store only a plain-text post number, never
+// duplicate another author's content. Only earlier posts in this topic link.
+function message(text,r,position){
+  const ref=/^>>([1-9][0-9]{0,7})\n(?=\S)/u.exec(text)
+  if(!ref||Number(ref[1])>=position)return esc(text)
+  return '<a class="postRef" href="#'+topic(r.id)+'/at/'+ref[1]+'" aria-label="'+postLink(ref[1])+'">'+
+    '&gt;&gt;'+ref[1]+'</a>'+esc(text.slice(ref[0].length-1))
+}
 async function thread(data,state,r){
   if(!data.rows?.length)throw Error('missing')
   const posts=await Promise.all(data.rows.map(async({entry:e,content},i)=>{
     const bytes=unpack(content)
     if(e.kind!=='post'||e.topic!==r.id||!address(e.owner)||e.size!==bytes.length||e.size>4096||await sha(bytes)!==e.digest)throw Error('mismatch')
-    const hidden=muted.has(e.owner)
+    const hidden=muted.has(e.owner),position=r.page*8+i+1
     return '<article class="post'+(e.id===r.target?' found-post':'')+'" id="post-'+e.id+'"><div class="author">'+initial(e.owner)+author(e.owner,state)+
       '<button data-hide="'+esc(e.owner)+'" class="text-button">'+t(hidden?'fShow':'fHide')+'</button></div>'+
-      '<div class="postContent"><div class="postStamp"><a href="#'+permalink(r.id,e.id)+'" title="'+t('fPermalink')+'">#'+number(r.page*8+i+1)+icon('link',13)+'</a>'+when(e.time)+'</div>'+
-      '<p dir="auto">'+(hidden?t('fHidden'):esc(decode(bytes)))+'</p>'+
+      '<div class="postContent"><div class="postStamp"><a href="#'+permalink(r.id,e.id)+'" title="'+t('fPermalink')+'">#'+number(position)+icon('link',13)+'</a>'+when(e.time)+'</div>'+
+      '<p dir="auto">'+(hidden?t('fHidden'):message(decode(bytes),r,position))+'</p>'+
       '<div class="post-end"><a href="#record/'+e.id+'">'+icon('check',15)+t('fProof')+' · #'+number(e.height)+'</a>'+
-      '<code>SHA-256 '+esc(cut(e.digest,8))+'</code></div></div></article>'
+      '<code>SHA-256 '+esc(cut(e.digest,8))+'</code>'+
+      (hidden?'':'<button data-reply-to="'+position+'" class="text-button">'+icon('forum',15)+replyLabel(position)+'</button>')+
+      '</div></div></article>'
   }))
   const pages=Math.ceil(data.count/8)
   const path=topic(r.id)+'/'
@@ -116,12 +132,13 @@ async function keepPage(data,r){
   copy('copyPageSHA',digest)
   on('downloadPage',()=>saveBlob(name,bytes,'text/html;charset=utf-8'))
 }
-function composer(s,r,old){
-  const reply=!!r.id
-  sheet(t(reply?'fReply':'fNew'),'<form id="forumForm"><label class="input-label" for="boardName">'+t('fBoard')+'</label>'+
+function composer(s,r,old,position=0){
+  const reply=!!r.id,prefix=position?'>>'+position+'\n':''
+  sheet(position?replyLabel(position):t(reply?'fReply':'fNew'),'<form id="forumForm"><label class="input-label" for="boardName">'+t('fBoard')+'</label>'+
     '<select id="boardName" class="entry" '+(r.section?'disabled':'')+'>'+sections.map(k=>'<option value="'+k+'" '+(k===r.section?'selected':'')+'>'+label(k)+'</option>').join('')+'</select>'+
     (reply?'<p class="replyName" dir="auto">'+topicName(r.first)+'</p>':'<label class="input-label" for="fTitle">'+t('fSubject')+'</label><input id="fTitle" class="entry" dir="auto" required maxlength="128" autocomplete="off">'+
     '<small id="titleSize"></small>')+
+    (position?'<p class="hint" id="replyRef"><code>&gt;&gt;'+position+'</code> '+t('fRefNote')+'</p>':'')+
     '<label class="input-label" for="fText">'+t('fBody')+'</label><textarea required id="fText" class="entry" rows="7" dir="auto" maxlength="4096"></textarea>'+
     '<small id="bodySize"></small><div id="authorSelect">'+devIdentity(s)+'</div>'+msg('fWarning')+
     '<div id="draftErr" role="alert"></div>'+btn('previewPost','fPreview','eye','main wide')+'</form>')
@@ -133,31 +150,31 @@ function composer(s,r,old){
   select(s)
   function counts(){
     const name=reply?'':$('fTitle').value.trim(),text=$('fText').value.trim()
-    const n=encode(name).length,k=encode(text).length
+    const n=encode(name).length,k=encode(prefix+text).length
     if(!reply)$('titleSize').textContent=number(n)+' / 128 B'
     $('bodySize').textContent=number(k)+' / '+number(4096)+' B'
     const invalid=unsafeChars(name)||unsafeChars(text.replace(/[\t\n]/g,''))
     $('draftErr').textContent=n>128?t('jNameErr'):k>4096?t('fBodyErr'):invalid?t('fCharacters'):''
-    $('previewPost').disabled=invalid||n>128||k>4096||!k||(!reply&&!n)
+    $('previewPost').disabled=invalid||n>128||k>4096||!text||(!reply&&!n)
   }
   counts()
   on('forumForm',counts,'input')
   on('forumForm',async e=>{
     e.preventDefault()
     if($('previewPost').disabled)return
-    const form=e.currentTarget,title=reply?'':$('fTitle').value.trim(),text=$('fText').value.trim(),section=$('boardName').value
+    const form=e.currentTarget,title=reply?'':$('fTitle').value.trim(),draft=$('fText').value.trim(),text=prefix+draft,section=$('boardName').value
     const {isRecoveryKey}=await import('/lock.js')
     if(!form.isConnected)return
     if(isRecoveryKey(title,encode(text))||/-----BEGIN [^-\n]*PRIVATE KEY-----/.test(title+'\n'+text)){$('draftErr').textContent=t('jSecret');return}
     const digest=await sha(encode(text))
-    if(!form.isConnected||text!==$('fText').value.trim()||(!reply&&title!==$('fTitle').value.trim())||
+    if(!form.isConnected||draft!==$('fText').value.trim()||(!reply&&title!==$('fTitle').value.trim())||
       section!==$('boardName').value||$('switchBook')?.disabled)return
     const data={board:section,topic:r.id||0,title,text,digest}
     const shown='<b>'+label(section)+'</b><h3 class="draft-title" dir="auto">'+(reply?topicName(r.first):esc(title))+'</h3><pre dir="auto" class="entryText">'+esc(text)+'</pre>'
     review(s,'post',data,shown,proof=>{
       success=proof
       invoke(topic(proof.entry.topic)+(reply?'/latest':''))
-    },()=>composer(s,r,data))
+    },()=>composer(s,r,{board:section,title,text:draft},position))
   },'submit')
   if(old){
     if(!reply)$('fTitle').value=old.title
@@ -181,6 +198,9 @@ function bindRows(s,r,data){
   on('subjectFilter',filter,'input')
   filter()
   on('replyEnd',()=>composer(s,r))
+  for(const el of boardRows.querySelectorAll('[data-reply-to]')){
+    el.onclick=()=>composer(s,r,null,Number(el.dataset.replyTo))
+  }
   on('keepPage',()=>keepPage(data,r).catch(()=>{if(boardRows.isConnected)sheet(t('fKeep'),msg('unavailable'))}))
   for(const el of boardRows.querySelectorAll('[data-hide]'))el.onclick=async()=>{
     filterAuthor(el.dataset.hide)
@@ -218,9 +238,9 @@ async function paint(s,r,data,version){
   on('newTopic',()=>composer(s,r))
   on('loadPosts',()=>invoke(r.id?topic(r.id)+'/latest':location.hash.slice(1)))
   bindRows(s,r,data)
-  if(r.last){
+  if(r.last||r.ordinal){
     const url=new URL(location.href)
-    url.hash=topic(r.id)+'/'+r.page
+    url.hash=r.ordinal?permalink(r.id,r.target):topic(r.id)+'/'+r.page
     history.replaceState(null,'',url)
   }
   if(r.last||r.target){
@@ -245,6 +265,12 @@ async function resolveThread(r,initial,version){
     return journal(r.path)
   }
   const end=Math.floor((initial.count-1)/8)
+  if(r.ordinal){
+    if(initial.page!==r.page||r.ordinal>initial.count)throw Error('missing')
+    r.target=initial.rows[(r.ordinal-1)%8]?.entry.id
+    if(!Number.isSafeInteger(r.target))throw Error('missing')
+    return initial
+  }
   if(r.last&&end>0)return read(end)
   if(!r.target)return initial
   let lo=1,hi=end,page=initial

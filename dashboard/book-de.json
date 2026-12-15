@@ -128,5 +128,8 @@
   "fChecksum": "Speichere diesen SHA-256-Wert separat, um die HTML-Datei später zu prüfen.",
   "fCopyTopic": "Link kopieren",
   "fCharacters": "Entferne unsichtbare Zeichen und Sonderleerzeichen. Verwende normale Leerzeichen und Zeilenumbrüche.",
-  "fPermalink": "Link zu diesem Beitrag"
+  "fPermalink": "Link zu diesem Beitrag",
+  "fReplyTo": "Auf #{n} antworten",
+  "fLinked": "Zum Beitrag #{n}",
+  "fRefNote": "Die erste Zeile verweist über die Nummer auf diesen Beitrag."
 }

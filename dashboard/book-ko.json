@@ -128,5 +128,8 @@
   "fChecksum": "나중에 저장한 HTML 파일을 대조할 수 있도록 이 SHA-256 값을 따로 보관하세요.",
   "fCopyTopic": "링크 복사",
   "fCharacters": "보이지 않는 문자와 특수 공백을 지우고 일반 띄어쓰기와 줄바꿈을 사용하세요.",
-  "fPermalink": "이 글로 바로 가기"
+  "fPermalink": "이 글로 바로 가기",
+  "fReplyTo": "#{n}에 답글",
+  "fLinked": "#{n} 글로 이동",
+  "fRefNote": "본문의 첫 줄에 이 글의 번호를 넣어 원문으로 연결합니다."
 }

@@ -67,7 +67,7 @@
   "gBody_proof": "Download the JSON and any original content. Open the JSON in Records to compare it with the active ledger. A matching hash checks the bytes, never the truth of the text.",
   "gLead_forum": "Discuss Gno.land in public. Check the board, title, message and test address before publishing.",
   "gPart_community": "Start or join a topic",
-  "gBody_community": "Choose a board to start a new topic. Replies move the topic to the top. Titles can use 128 bytes, messages 4,096 bytes. Multilingual text can use several bytes per character.",
+  "gBody_community": "Choose a board to start a topic. Each reply brings the topic back to the top. To answer a particular post, choose Reply beside it. A number like >>2 links to that post. Titles can use 128 bytes and messages 4,096 bytes including the reference.",
   "gPart_permanent": "A post is an on-chain record",
   "gBody_permanent": "The development chain stores the full text and test address. Neither you nor the site offers an edit or delete action. Correct a mistake with a reply. The operator can still reset or retire this ledger.",
   "gPart_hide": "Control what you see",

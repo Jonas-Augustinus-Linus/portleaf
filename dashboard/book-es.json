@@ -128,5 +128,8 @@
   "fChecksum": "Guarda este SHA-256 por separado para comprobar el archivo HTML más adelante.",
   "fCopyTopic": "Copiar enlace",
   "fCharacters": "Quita los caracteres invisibles y los espacios especiales. Usa espacios normales y saltos de línea.",
-  "fPermalink": "Enlace a este mensaje"
+  "fPermalink": "Enlace a este mensaje",
+  "fReplyTo": "Responder al n.º {n}",
+  "fLinked": "Ver el mensaje n.º {n}",
+  "fRefNote": "La primera línea enlazará a este mensaje mediante su número."
 }

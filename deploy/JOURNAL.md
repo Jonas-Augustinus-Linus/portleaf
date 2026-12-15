@@ -60,6 +60,13 @@ host key. Same-host snapshots do not protect against losing the host.
   title and board. Each page holds eight posts. The latest reply moves a
   topic to the top. The original body and digest remain unchanged. Neither
   the app nor the realm offers edits or deletions. Post a reply for corrections.
+- To reply to one post, use the reply button on that post. The first line
+  of the recorded text is `>>N`, where N counts from one within this topic.
+  The number and newline count toward the byte limit and the digest. The
+  composer previews the exact text. The dashboard links only to earlier
+  positions in the same topic. The original author's identity and words
+  are never inserted automatically. The position is a reader convention,
+  and carries no signature or endorsement from the referenced author.
 - The post number links to `#forum/topic/TOPIC/post/ENTRY`. The reader
   resolves the entry by its ledger ID. Unrelated records may occur between
   two replies. The separate proof link opens that exact journal entry.

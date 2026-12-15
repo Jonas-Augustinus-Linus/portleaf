@@ -128,5 +128,8 @@
   "fChecksum": "Keep this SHA-256 separately to check the downloaded HTML file later.",
   "fCopyTopic": "Copy link",
   "fCharacters": "Remove invisible or special spacing characters. Use ordinary spaces and line breaks.",
-  "fPermalink": "Link to this post"
+  "fPermalink": "Link to this post",
+  "fReplyTo": "Reply to #{n}",
+  "fLinked": "See post #{n}",
+  "fRefNote": "The first line of your post will link to this message by number."
 }

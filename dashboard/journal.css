@@ -99,7 +99,11 @@
 .postStamp a{gap:6px}
 .postContent{flex:1;min-width:0;padding:22px 25px}
 .postContent p{font-size:16px;line-height:1.65;letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0 30px}
-.post-end code,.post-end a{font-size:13px}
+.post-end code,.post-end a,.post-end .text-button{font-size:13px}
+.post-end code{margin-right:auto}
+.hub .post-end .text-button{min-height:34px}
+.postContent .postRef,#replyRef code{display:inline-flex;border-radius:6px;padding:1px 8px;background:#e9f2ff;color:#174da3;font:600 14px/1.7 Ubuntu,system-ui,sans-serif}
+.postContent .postRef:hover{text-decoration:underline}
 #forumForm textarea{margin-bottom:3px}
 .replyName,.draft-title{margin:12px 0;overflow-wrap:anywhere;font-weight:700}
 #forumForm .hint{margin-bottom:12px}

@@ -67,7 +67,7 @@
   "gBody_proof": "JSON und Original sichern. Vergleiche das JSON mit dem aktiven Ledger. Ein gleicher Hash bestätigt die Bytes und sagt nichts über die Wahrheit des Textes.",
   "gLead_forum": "Öffentliches Forum für Gno.land. Prüfe Forum, Titel, Text und Testadresse vor dem Veröffentlichen.",
   "gPart_community": "Thema starten oder antworten",
-  "gBody_community": "Wähle ein Forum. Antworten schieben das Thema nach oben. Titel bis 128 Byte, Text bis 4.096 Byte. Zeichen können mehrere Byte belegen.",
+  "gBody_community": "Wähle ein Forum für dein Thema. Jede Antwort schiebt das Thema nach oben. Mit der Schaltfläche unter einem Beitrag antwortest du direkt darauf. Eine Nummer wie >>2 führt zum Bezugspost. Der Titel darf 128 Byte und der Text einschließlich Verweis 4.096 Byte umfassen.",
   "gPart_permanent": "Einträge auf der Chain",
   "gBody_permanent": "Die Entwicklungs-Chain speichert Text und Adresse. Bearbeiten und Löschen sind nicht vorgesehen. Korrigiere per Antwort. Der Betreiber kann das Testsystem zurücksetzen oder abschalten.",
   "gPart_hide": "Ansicht anpassen",

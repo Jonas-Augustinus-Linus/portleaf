@@ -67,7 +67,7 @@
   "gBody_proof": "Descarga el JSON y el original. Contrasta el JSON con el registro activo. Un hash igual comprueba los bytes, sin avalar la veracidad del texto.",
   "gLead_forum": "Espacio público sobre Gno.land. Revisa foro, título, mensaje y dirección antes de publicar.",
   "gPart_community": "Crear o responder",
-  "gBody_community": "Elige un foro. Las respuestas suben el tema. Título de hasta 128 bytes y mensaje de 4096. Un carácter puede ocupar varios bytes.",
+  "gBody_community": "Elige un foro para abrir un tema. Las respuestas suben el tema al primer lugar. Pulsa Responder debajo de un mensaje concreto para enlazarlo por su número, por ejemplo >>2. El título admite 128 bytes y el texto 4096, incluida la referencia.",
   "gPart_permanent": "Mensajes en cadena",
   "gBody_permanent": "La cadena de desarrollo guarda el texto y la dirección. No hay opción de editar o borrar. Corrige con una respuesta. El operador puede reiniciar o retirar el registro.",
   "gPart_hide": "Controlar lo que ves",
