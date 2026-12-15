@@ -7,7 +7,7 @@
   "scripts": {
     "test": "node --test tests/connect.mjs tests/lock.mjs tests/backup.mjs",
     "test:recovery": "node tests/backup.cjs && node tests/offline-drive.cjs",
-    "test:ui": "node tests/languages.cjs && node tests/hub.cjs && node tests/journal.cjs && node tests/leaf.cjs && node tests/post-cost.cjs && node tests/forum-list.cjs && node tests/discovery.cjs && node tests/price-outage.cjs && node tests/market-clock.cjs && node tests/documents.cjs && node tests/fingerprint.cjs && node tests/receipts.cjs && node tests/history.cjs && node tests/watch.cjs && node tests/statement.cjs && node tests/offline.cjs && node tests/bridge.cjs && node tests/private.cjs && node tests/archive-media.cjs",
+    "test:ui": "node tests/languages.cjs && node tests/hub.cjs && node tests/journal.cjs && node tests/leaf.cjs && node tests/compare.cjs && node tests/post-cost.cjs && node tests/forum-list.cjs && node tests/discovery.cjs && node tests/price-outage.cjs && node tests/currencies.cjs && node tests/market-clock.cjs && node tests/documents.cjs && node tests/fingerprint.cjs && node tests/receipts.cjs && node tests/history.cjs && node tests/watch.cjs && node tests/statement.cjs && node tests/offline.cjs && node tests/bridge.cjs && node tests/private.cjs && node tests/archive-media.cjs",
     "test:accessibility": "node tests/accessibility.cjs && node tests/geometry.cjs",
     "test:alerts": "TEST_LOCAL_DEV=1 node tests/telegram.cjs",
     "test:bandwidth": "THROTTLE=1 node tests/bandwidth.cjs"

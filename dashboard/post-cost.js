@@ -1,18 +1,11 @@
 // The server simulates text of the same length. No draft, digest, key or
 // wallet identifier is sent to the price provider or the estimate endpoint.
-import {api,formatTime,number,t,ui,value} from './widgets.js'
+import {api,formatTime,number,t,ui,value,displayCurrency} from './widgets.js'
 
 const now=()=>Date.now()/1000
 const units=x=>value(x)+' TEST GNOT'
 let lastRate,priceRequest,expireRate,refreshAt=0
 
-function currency(){
-  try{
-    const selected=localStorage.getItem('leaf.currency')
-    if(['krw','usd','eur'].includes(selected))return selected
-  }catch{}
-  return ui.lang==='ko'?'krw':ui.lang==='en'?'usd':'eur'
-}
 function rate(){
   if(priceRequest)return priceRequest
   if(now()<refreshAt)return Promise.resolve()
@@ -30,14 +23,14 @@ function rate(){
 }
 function showRate(card){
   if(!card.isConnected)return
-  const iso=currency(),p=lastRate?.prices?.[iso]?.price
+  const iso=displayCurrency(),p=lastRate?.prices?.[iso]?.price
   const valid=Number.isFinite(p)&&p>0&&p<1e12&&Math.abs(now()-lastRate.time)<=300
   for(const el of card.querySelectorAll('[data-cash]')){
     const amount=p*Number(el.dataset.cash)/1e6
     el.textContent=valid?'≈ '+number(amount,{style:'currency',currency:iso,currencyDisplay:'narrowSymbol',
       minimumFractionDigits:2,maximumFractionDigits:iso==='krw'?2:6}):''
   }
-  card.querySelector('.postRate').textContent=valid?'CoinGecko · '+formatTime(lastRate.time,true):''
+  card.querySelector('.postRate').textContent=valid?iso.toUpperCase()+' · CoinGecko · '+formatTime(lastRate.time,true):''
   // Do not leave an expired conversion in a review kept open. The dev limit
   // never depends on fiat or on the availability of the provider.
   clearTimeout(expireRate)

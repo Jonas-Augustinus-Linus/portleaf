@@ -31,7 +31,8 @@ with tempfile.TemporaryDirectory() as temp:
     alerts.bridge_source=lambda:{'time':int(alerts.clock()),'chain':'gnoland-1','height':height,
         'routes':[{'token':token,'route':parts[0],'paused':{'sends':paused,'credits':False,'payouts':False}}
                   for token,parts in bridge.ROUTES.items()]}
-    markets.alert_prices=lambda:{'rows':[{'ticker':'GNOT','price':price,'stale':False,'updated':int(alerts.clock()),'heartbeat':3600}]}
+    markets.alert_prices=lambda:{'rows':[{'ticker':'GNOT','currency':iso,'price':sample,'stale':False,
+        'updated':int(alerts.clock()),'heartbeat':3600} for iso,sample in [('usd',price),('jpy','275012.4')]]}
     alerts.username='PortleafMockBot'
     alerts._call=lambda *args,**kwargs: (_ for _ in ()).throw(RuntimeError('remote disabled'))
     alerts.send=lambda chat,text:inbox.append(text) if chat==77 else None

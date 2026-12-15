@@ -1,17 +1,16 @@
-import {$,ui,t,esc,icon,nav,ext,on,line,btn,msg,waiting,failure,formatTime,api,chainId,label,number,title,invoke,networkName} from './widgets.js'
+import {$,ui,t,nav,ext,on,btn,msg,waiting,failure,formatTime,api,chainId,label,number,currencySelect,displayCurrency,chooseCurrency} from './widgets.js'
 
 let nextChart=0
-let iso,range='1',selected=null,history=null,serial=0,auto=0
+let iso,renderDetails,range='1',selected=null,history=null,serial=0,auto=0
 const now=()=>Date.now()/1000
-const fmt=v=>number(Number(v),{maximumSignificantDigits:7})
+export const fmt=v=>number(Number(v),{maximumSignificantDigits:7})
 const cash=v=>number(v,{style:'currency',currency:iso.toUpperCase(),minimumFractionDigits:2,maximumFractionDigits:iso==='krw'?3:6})
 const day=time=>new Date(time*1000).toLocaleDateString(ui.lang,{month:'short',day:'numeric'})
 const moneyURL='https://www.coingecko.com/en/coins/gno-land'
-const dial=()=>'<select id="currency" aria-label="'+t('currency')+'">'+['usd','eur','krw'].map(k=>'<option value="'+k+'" '+(k===iso?'selected':'')+'>'+k.toUpperCase()+'</option>').join('')+'</select>'
-const poolLabel=n=>number(n*5)+' '+t('minutes')+' · '+t('poolTrend')
+export const poolLabel=n=>number(n*5)+' '+t('minutes')+' · '+t('poolTrend')
 const spinner=()=>'<span class="plotStatus">'+t('loading')+'</span>'
-const delayed=(x,age)=>!!x.delayed||!!x.cachedStale||Math.abs(now()-x.time)>age
-const when=(x,age)=>'<span data-price-until="'+(Number(x.time)+age)+'" class="'+(delayed(x,age)?'late':'')+'">'+(delayed(x,age)?t('delayed')+' · ':'')+formatTime(x.time,true)+'</span>'
+export const delayed=(x,age)=>!!x.delayed||!!x.cachedStale||Math.abs(now()-x.time)>age
+export const when=(x,age)=>'<span data-price-until="'+(Number(x.time)+age)+'" class="'+(delayed(x,age)?'late':'')+'">'+(delayed(x,age)?t('delayed')+' · ':'')+formatTime(x.time,true)+'</span>'
 export function priceClock(){
   // No new block or network response is needed to expire a displayed rate.
   for(const el of document.querySelectorAll('[data-price-until]:not(.late)')){
@@ -22,18 +21,16 @@ export function priceClock(){
   }
 }
 
-export function pricesPanel(){
-  if(!iso){
-    iso=ui.lang==='ko'?'krw':ui.lang==='en'?'usd':'eur'
-    try{const k=localStorage.getItem('leaf.currency');if(['usd','eur','krw'].includes(k))iso=k}catch{}
-  }
+export function pricesPanel(details){
+  renderDetails=details
+  iso=displayCurrency()
   selected=null
   history=null
   nextChart=0
   serial++
   return '<section class="panel assetFocus" id="oracle"><div class="row boardHead"><h2>'+label('GNOT')+
     (ui.key==='main'?'Gno.land <small>GNOT</small>':'GnoSwap <small>Onyx</small>')+'</h2>'+
-    (ui.key==='main'?dial():nav('dex','seePools'))+'</div>'+
+    (ui.key==='main'?currencySelect():nav('dex','seePools'))+'</div>'+
     '<div class="priceHead"><div id="money">'+waiting()+'</div><div id="timeChoice"></div></div>'+
     (ui.key==='main'?'<div id="marketCap" class="sourcesLine"></div>':'')+
     '<div id="plot" class="plot">'+spinner()+'</div><div id="priceSource" class="sourcesLine"></div>'+
@@ -132,14 +129,14 @@ async function chart(retry=true){
   }
 }
 
-function showNative(p,place=$('plot')){
+export function showNative(p,place=$('plot')){
   if(!p||!place)return
   const points=p.history.map((v,i)=>[p.observed-(p.history.length-1-i)*p.window,v])
   if(points.length>1)trend(points,place,true,p.historyStale||now()-p.observed>150)
   else place.innerHTML=msg('noChart')
 }
 function rows(){
-  const v=selected, p=v.pool,m=v.fiat,price=m?.prices[iso]
+  const v=selected, p=v.pool,m=v.fiat,price=m?.prices?.[iso]
   if(!$('money')||v.chain!==chainId())return
   if(ui.key==='main'){
     const delta=price?.change
@@ -162,26 +159,7 @@ function rows(){
     '<div class="pricesEnd"><span>GnoSwap · #'+number(p.height)+' · '+when(p,25)+'</span>'+nav(ui.view==='home'?'prices':'dex',ui.view==='home'?'viewPrice':'seePools')+'</div>':
     '<div class="pricesEnd">'+msg('unavailable')+btn('priceRetry','retry','refresh','text-button')+'</div>'
   on('priceRetry',()=>loadPrices())
-  const box=$('poolRates')
-  if(!box||box.contains(document.activeElement)||box.querySelector('#poolCursor:hover'))return
-  box.innerHTML=title('poolSpot',nav('swap'),'swap')+
-    (p?'<strong class="spotValue">1 WUGNOT ≈ '+fmt(p.spot)+' GNS</strong>'+line('avg30',p.mean['1800']?fmt(p.mean['1800'])+' GNS':'—')+
-      line('avg60',p.mean['3600']?fmt(p.mean['3600'])+' GNS':'—')+
-      (ui.key==='main'&&p.history.length>1?'<div class="poolWindow">'+poolLabel(p.history.length)+'</div><div id="poolTrend"></div>':'')+
-      (p.history.length<12||!p.mean['1800']||!p.mean['3600']?'<p class="hint" id="poolPartial">'+t('poolPartial')+'</p>':'')+
-      '<p class="hint">'+t('poolAverage')+' · #'+number(p.observationHeight)+' · '+when({time:p.observed,cachedStale:p.historyStale},150)+'</p>':msg('noChart'))+
-    msg('priceSourceNote')+'<div class="pricesEnd">'+ext('https://docs.gnoswap.io/references/twap','GnoSwap')+
-    (p||price?btn('recordPrice','saveSnapshot','save','text-button'):'')+'</div>'
-  if($('poolTrend'))showNative(p,$('poolTrend'))
-  on('recordPrice',()=>{
-    const data={network:v.chain}
-    if(p)Object.assign(data,{pool:p.path,rate:p.spot,height:p.height,time:p.time,rateDelayed:delayed(p,25),
-      means:p.mean,observationHeight:p.observationHeight,observedAt:p.observed,interval:p.window,averageGns:p.history,
-      observationsDelayed:delayed({time:p.observed,cachedStale:p.historyStale},150)})
-    if(price)Object.assign(data,{provider:'CoinGecko',price:price.price,marketCap:price.marketCap,unit:iso,providerTime:m.time,priceDelayed:delayed(m,300)})
-    ui.recordDraft={kind:'snapshot',title:'Gno · '+networkName(),text:'Portleaf · '+JSON.stringify(data,null,2)}
-    invoke('record')
-  })
+  renderDetails?.(v,iso)
 }
 export async function loadPrices(live=false){
   const version=ui.version,key=ui.key
@@ -195,8 +173,7 @@ export async function loadPrices(live=false){
       chart()
     }
     on('currency',e=>{
-      iso=e.target.value
-      try{localStorage.setItem('leaf.currency',iso)}catch{}
+      iso=chooseCurrency(e.target.value)
       if(selected)rows()
       chart()
     },'change')

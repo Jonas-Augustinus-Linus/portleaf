@@ -64,7 +64,7 @@ async function submit(p){
     const p=a.p
     await p.waitForSelector('#draftCost .postFiat')
     const initial=await p.innerText('#draftCost')
-    assert.match(initial,/₩/)
+    assert.match(initial,/USD · CoinGecko/)
     assert.deepEqual(a.quotes,['/journal/estimate/general/0/10/300'])
     await audit(p)
     await p.fill('#fText','a')
@@ -110,7 +110,7 @@ async function submit(p){
       if(mode==='stale')assert.equal(await fiat.textContent(),'')
       else{
         await fiat.waitFor()
-        assert.match(await fiat.textContent(),lang==='en'?/\$/:/€/)
+        assert.match(await fiat.textContent(),/\$/)
       }
       assert.equal(d.quotes.length,1)
       await d.p.close()

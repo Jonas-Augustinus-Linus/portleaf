@@ -73,5 +73,6 @@
   "lfStale": "Der Pool hat sich geändert. Prüfe den aktuellen Kurs.",
   "lfSession": "Die Test-Wallet ist abgelaufen oder hat sich geändert. Lade die Seite neu.",
   "lfFull": "Alle Test-Wallets sind belegt. Belege bleiben einsehbar.",
-  "lfUnknown": "Ergebnis unklar. Prüfe vor einem weiteren Versuch deine Wallet und die letzten Belege."
+  "lfUnknown": "Ergebnis unklar. Prüfe vor einem weiteren Versuch deine Wallet und die letzten Belege.",
+  "lfCompare": "Rückkäufe vergleichen"
 }

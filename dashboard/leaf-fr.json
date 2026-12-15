@@ -73,5 +73,6 @@
   "lfStale": "Le pool a changé. Vérifiez le nouveau montant.",
   "lfSession": "Le portefeuille de test a changé ou expiré. Actualisez la page.",
   "lfFull": "Tous les portefeuilles de test sont utilisés. Les reçus restent accessibles.",
-  "lfUnknown": "Résultat incertain. Consultez votre portefeuille et les derniers reçus avant de réessayer."
+  "lfUnknown": "Résultat incertain. Consultez votre portefeuille et les derniers reçus avant de réessayer.",
+  "lfCompare": "Comparer les rachats"
 }

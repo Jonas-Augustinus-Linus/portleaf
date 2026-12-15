@@ -8,7 +8,12 @@
 #dexStats span{font-size:13px;color:#c8e0f9}
 #dexStats strong{font-size:clamp(19px,2vw,24px);letter-spacing:-.03em}
 #dexStats>div:nth-last-child(1) strong{color:#8aebda}
-#dexTime{justify-content:space-between;flex-wrap:wrap;font-size:13px;margin:11px 2px 16px;color:var(--muted)}
+#dexBar,.dexCurrency,.dexCurrency a{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dexBar{justify-content:space-between;font-size:13px;margin:11px 2px 16px}
+.dexCurrency a{color:#45627e;gap:6px}
+.dexCurrency b{color:var(--ink);font-variant-numeric:tabular-nums}
+#dexTime{flex-wrap:wrap;color:var(--muted)}
+#dexTime:only-child{width:100%;justify-content:space-between}
 .dLate{color:#985000;font-weight:500}
 .dexGrid{grid-template-columns:minmax(0,1.26fr) minmax(0,1fr);gap:16px;align-items:start}
 .dexGrid .panel,#tape.panel{min-width:0;padding:20px;overflow:hidden}

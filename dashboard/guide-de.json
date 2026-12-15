@@ -45,7 +45,7 @@
   "gBody_review": "Abgelaufenen Kurs erneuern. Die private Wallet-Anfrage enthält Freigabe des Betrags und Tausch. Beide Aufrufe und Kaution prüfen. Der Übungspool hat eigene Kurse.",
   "gLead_prices": "Netzwerk, Handelspool und externe Kursanbieter liefern verschiedene Daten.",
   "gPart_price": "GNOT und Poolpreise",
-  "gBody_price": "CoinGecko liefert den GNOT-Kurs und die Marktkapitalisierung in USD, EUR und KRW. Die Marktkapitalisierung ist der Kurs multipliziert mit der Umlaufmenge. Poolkurs und gewichtete Durchschnitte über 30 und 60 Minuten stammen von GnoSwap. Prüfe die Zeitangaben.",
+  "gBody_price": "GNOT-Kurs und Marktkapitalisierung der umlaufenden Token stammen von CoinGecko. Voreingestellt ist USD. Auf der Startseite, unter Kurse oder im DEX kannst du zwischen 15 Währungen wählen. Der Browser merkt sich die Wahl auch für Charts und Kostenschätzungen im Forum. Poolkurse und ihre 30- und 60-Minuten-Mittelwerte bleiben in den Einheiten des Handelspaars.",
   "gPart_dex": "Trades im DEX finden",
   "gBody_dex": "Paar und Gebührenstufe wählen. Der Preis des ersten Tokens steht in der zweiten Einheit. Jeder Pool-Schritt zählt einmal. Öffne den Block für den Beleg. Ohne Trades entstehen Lücken. Der Wert bezieht sich auf den ersten Token. Unter dem Betrag steht, ob die umlaufende, die ausgegebene oder die gewrappte Menge zählt. Ein Token kann in mehreren Pools vorkommen. Beim Addieren der Zeilen würdest du ihn mehrfach zählen.",
   "gPart_blocks": "Blöcke verfolgen",

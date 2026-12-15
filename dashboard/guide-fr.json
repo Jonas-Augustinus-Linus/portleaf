@@ -45,7 +45,7 @@
   "gBody_review": "Actualisez tout devis expiré. La demande privée regroupe une autorisation du montant et l’échange. Vérifiez ces deux appels et le dépôt. Le pool de test a ses propres prix.",
   "gLead_prices": "Le réseau, les pools et les fournisseurs de cours donnent des informations différentes.",
   "gPart_price": "GNOT et prix du pool",
-  "gBody_price": "CoinGecko fournit le cours et la capitalisation de GNOT en USD, EUR et KRW. La capitalisation est le cours multiplié par la quantité en circulation. GnoSwap fournit le cours du pool et les moyennes pondérées sur 30 et 60 minutes. Vérifiez l’heure de chaque relevé.",
+  "gBody_price": "Le cours et la capitalisation en circulation de GNOT proviennent de CoinGecko. La devise par défaut est le dollar américain (USD). Choisissez parmi 15 devises sur l’accueil, dans les cours ou sur le DEX. Le navigateur conserve votre choix pour les graphiques et les estimations du forum. Les cours des pools GnoSwap et leurs moyennes sur 30 et 60 minutes restent dans les unités de la paire.",
   "gPart_dex": "Retrouver un échange",
   "gBody_dex": "Choisissez paire et frais. Le second jeton exprime le prix du premier. Chaque étape compte une fois. Sélectionnez le bloc pour la preuve. Sans échange, le graphique reste vide. La valeur concerne le premier jeton. Sous le montant, vérifiez si le calcul utilise les jetons en circulation, émis ou enveloppés. Un jeton peut figurer dans plusieurs pools. Additionner les lignes risque de le compter plusieurs fois.",
   "gPart_blocks": "Suivre les blocs",

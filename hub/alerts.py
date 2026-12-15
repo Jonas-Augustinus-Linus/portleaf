@@ -220,12 +220,14 @@ class Alerts:
             if text=='/bridge':
                 response=self._bridge_message(lang,self._bridge_read())
             elif text=='/price':
-                rows=markets.alert_prices()['rows']
+                currency=opt.get('currency','usd')
+                rows=[r for r in markets.alert_prices()['rows'] if r.get('currency','usd')==currency]
+                if not rows:raise Unavailable('price')
                 lines=[txt(lang,'price')]
                 for row in rows:
                     price=txt(lang,'delayed') if row['stale'] else row['price']
                     stamp=time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime(row['updated']))
-                    lines.extend([row['ticker']+' / USD  '+price, 'CoinGecko · '+stamp])
+                    lines.extend([row['ticker']+' / '+currency.upper()+'  '+price, 'CoinGecko · '+stamp])
                 response='\n'.join(lines)
             elif text=='/chain':
                 p=chain.pulse(key,240)
@@ -269,6 +271,8 @@ class Alerts:
         bridge_watch=data.get('bridge',False)
         if type(bridge_watch) is not bool:raise Invalid('options')
         price=data.get('price','')
+        currency=data.get('currency','usd')
+        if currency not in markets.CURRENCIES:raise Invalid('price')
         threshold=data.get('threshold','')
         direction=data.get('direction')
         lang=data.get('lang')
@@ -282,10 +286,12 @@ class Alerts:
                       Decimal(threshold)<=0):
             raise Invalid('price')
         opts={'chain':key,'address':who if watch else '','watch':watch,'lang':lang,'price':price,'bridge':bridge_watch,
-              'threshold':threshold if price else '','direction':direction}
+              'threshold':threshold if price else '','direction':direction,'currency':currency}
         prior=json.loads(linked['options'])
         same_watch=watch and prior.get('watch') and prior.get('address')==who and key==prior.get('chain')
-        same_price=bool(price) and all(prior.get(k)==opts[k] for k in ('price','threshold','direction'))
+        # A threshold in a different unit needs a new baseline. Old records were always in USD.
+        same_price=bool(price) and prior.get('currency','usd')==currency and all(
+            prior.get(k)==opts[k] for k in ('price','threshold','direction'))
         cursor=chain.activity(key,who,1)['height'] if watch and not same_watch else 0
         with self.lock,self.db:
             updated=self.db.execute('update linked set options=?,cursor=case when ? then cursor else ? end,'
@@ -394,7 +400,8 @@ class Alerts:
             self.db.execute('update linked set cursor=? where sid=?',(current['height'],row['sid']))
 
     def _price(self,row,opt,prices):
-        tick=prices.get(opt['price'])
+        currency=opt.get('currency','usd')
+        tick=prices.get((opt['price'],currency))
         if not tick or tick['stale'] or not -15<=self.clock()-tick['updated']<=tick['heartbeat']:return
         now=Decimal(tick['price'])
         target=Decimal(opt['threshold'])
@@ -403,8 +410,8 @@ class Alerts:
         with self.lock,self.db:
             if not self._active(row):return
             if crossed==1 and row['crossing']==0:
-                self.send(row['chat'],'Portleaf · Gno.land · CoinGecko\n%s / USD  %s %s %s\n%s UTC'%(
-                    opt['price'],now,'≥' if high else '≤',target,time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime(tick['updated']))))
+                self.send(row['chat'],'Portleaf · Gno.land · CoinGecko\n%s / %s  %s %s %s\n%s UTC'%(
+                    opt['price'],currency.upper(),now,'≥' if high else '≤',target,time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime(tick['updated']))))
             self.db.execute('update linked set crossing=? where sid=?',(crossed,row['sid']))
 
     def _bridge_read(self):
@@ -464,7 +471,7 @@ class Alerts:
                 try:
                     if prices is None:
                         prices={}
-                        prices={r['ticker']:r for r in markets.alert_prices()['rows']}
+                        prices={(r['ticker'],r.get('currency','usd')):r for r in markets.alert_prices()['rows']}
                     self._price(row,opt,prices)
                 except (Invalid,Unavailable,ValueError,KeyError,TypeError):pass
             if opt.get('bridge'):

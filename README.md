@@ -8,7 +8,7 @@ The gateway includes one matching dictionary in the first HTML response. Changin
 
 | Page | What to try |
 | --- | --- |
-| [Prices](http://127.0.0.1:8188/#prices) | Switch between USD, EUR and KRW, see GNOT market cap, compare market history with up to one hour of five-minute WUGNOT/GNS pool averages, or save a dated observation. |
+| [Prices](http://127.0.0.1:8188/#prices) | Start in USD, choose one of 15 currencies, see GNOT market cap, compare market history with up to one hour of five-minute WUGNOT/GNS pool averages, or save a dated observation. |
 | [DEX](http://127.0.0.1:8188/#dex) | Filter GnoSwap pools, sort by activity or token value, watch a pair, read candles and follow a fill to its transaction. |
 | [Swap](http://127.0.0.1:8188/#swap) | Choose what to pay, reverse the direction, review the estimated and minimum return and practice with test credits. |
 | [Transparency](http://127.0.0.1:8188/#leaf) | Start with 1,000 TEST GNOT in a separate wallet. Trade native LEAF on the dev pool, inspect the fee vault and export a receipt for each buyback and burn. |
@@ -21,9 +21,17 @@ The gateway includes one matching dictionary in the first HTML response. Changin
 
 The public demo and the private installation have independent test wallets and storage. The demo disables extension signing, pairing and Telegram. Everyone who can open a given site can read its shared test history. Keep keys, personal information and real money out of it.
 
+### GNOT display currency
+
+A new browser starts in USD in every language. Home, Prices and DEX share the currency selector. The options are USD, EUR, JPY, GBP, KRW, CNY, CHF, CAD, AUD, HKD, SGD, INR, BRL, TWD and MXN. A manual choice also sets the unit for subsequent chart requests, price exports and forum estimates. It remains in browser storage where available. An existing alert keeps its own saved unit.
+
+GNOT price, change and market cap use a single [CoinGecko observation](https://docs.coingecko.com/reference/simple-price) per refresh. [Chart requests](https://docs.coingecko.com/reference/coins-id-market-chart) use the selected unit. A missing price stays unavailable. A GnoSwap token value marked ≈ is a display estimate using the ratio of GNOT market caps in the selected unit and USD from the same observation. Native pool rates, trade inputs, gas and dev balances keep their own units.
+
 ### Try the LEAF experiment
 
 Open **Transparency** and inspect [issuance #0](http://127.0.0.1:8188/#leaf/0) without a wallet. A fresh local pool starts with 10,000 TEST GNOT and 1,000,000 LEAF. Click **Create test wallet**, review the default 10 TEST GNOT purchase, then reverse direction to sell 100 LEAF. The [mechanics and checks](deploy/LEAF.md) explain how to reprice both trades and reconcile the remaining supply.
+
+Open [Compare buybacks](http://127.0.0.1:8188/#leaf/compare) for 66 recorded runs on disposable chains. Compare the two gas schedules, move the slider or export every scenario. See the [measurement notes](deploy/LEAF-STUDY.md) for the starting threshold and replay commands. Both persistent dev pools continue to buy and burn on every swap.
 
 This pool is local to each dev installation. It has no redemption or connection to public DEX liquidity. Its test signer is held by the service. It never uses your browser extension. No fee is collected from the public market view, journal posts or the PORT/TIDE practice pool.
 
@@ -124,7 +132,7 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [Gno ↔ Solana](hub/bridge.py) | Read the mainnet GNOT and BUBBLE routes, pause flags, lock and claims at one Gno height. The bridge is in a testing phase. Solana's finalized Token-2022 mint supply is read separately at a recorded slot. Both asset quantities use six decimals. The flags cover Gno sends, return claims and Gno payouts. An unset flag does not guarantee delivery. The app never initiates a bridge transfer. |
 | [Drive and swap](realm/) | An isolated Gno realm for versioned files and a two-credit practice pool. New addresses receive 10,000 PORT and TIDE apiece. Files are chunked in 12 KiB parts and capped at 256 KiB. A persistent worker checks its upload journal at startup, discards a matching unfinished draft and keeps the last published version. The deposit estimate uses a reference rate of 100 µGNOT per payload byte. |
 | [Payment realm](native/) | Separate isolated Gno state at `gno.land/r/demo/portleaf/v1`. A request binds recipient, amount, expiration, file revision and digest. Exact payment is checked and forwarded in a single call. [Gnoweb view](http://127.0.0.1:8188/r/demo/portleaf/v1:en) uses realm Render output and a restrictive HTML reader. |
-| [Personal alerts](hub/alerts.py) | Private Telegram pairing, transaction alerts, one GNOT/USD reference threshold, opt-in Gno bridge pause changes, optional single-attempt development payment notifications, and manual receipt delivery. See [deployment](deploy/README.md). No arbitrary bot signing or transfers. |
+| [Personal alerts](hub/alerts.py) | Private Telegram pairing, transaction alerts, one GNOT price threshold in a saved currency, opt-in Gno bridge pause changes, optional single-attempt development payment notifications, and manual receipt delivery. See [deployment](deploy/README.md). No arbitrary bot signing or transfers. |
 
 All three development ledgers use `dev` but have different realms, keys and histories. All ledger bytes are visible to other testers with access, including older versions. For encrypted files only the encrypted copy is stored there. A private site does not make on-chain data confidential. Never use real documents, personal identifiers, real credentials or funds as fixtures. The small WebP and MP4 examples are included. Optional local conversion creates a still image or a muted clip of about four seconds. Long videos can be fingerprinted separately.
 

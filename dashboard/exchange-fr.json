@@ -43,6 +43,6 @@
   "dWrapValue": "Capitalisation des jetons enveloppés",
   "dValueHelp": "La capitalisation utilise la quantité en circulation. La valeur émise peut inclure des jetons hors circulation. Seuls les jetons enveloppés comptent pour la valeur enveloppée. Chaque ligne concerne le premier jeton de la paire. Un tiret indique une donnée indisponible.",
   "dSourceTime": "Consulté le",
-  "dValueTime": "GnoSwap fournit les valeurs en USD. L’heure indique la consultation par Portleaf.",
+  "dValueTime": "Les montants de GnoSwap sont en USD. L’heure indique le relevé de Portleaf. Le signe ≈ indique une conversion par le rapport entre les capitalisations de GNOT en devise choisie et en USD publiées au même instant par CoinGecko.",
   "dUnavailableCap": "Quantité en circulation inconnue"
 }

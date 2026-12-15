@@ -4,6 +4,23 @@ export const $=id=>document.getElementById(id)
 export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export const cut=(s,n=7,m=5)=>s&&s.length>n+m+1?s.slice(0,n)+'…'+s.slice(-m):s
 export const languages=['en','ko','fr','de','es']
+// Language controls number formatting. Only an explicit choice changes the unit.
+export const currencies='usd eur jpy gbp krw cny chf cad aud hkd sgd inr brl twd mxn'.split(' ')
+let currency='usd'
+try{
+  const saved=localStorage.getItem('leaf.currency')
+  if(currencies.includes(saved))currency=saved
+}catch{}
+export const displayCurrency=()=>currency
+export function chooseCurrency(iso){
+  if(currencies.includes(iso)){
+    currency=iso
+    try{localStorage.setItem('leaf.currency',iso)}catch{}
+  }
+  return currency
+}
+export const currencySelect=()=>'<select id="currency" aria-label="'+t('currency')+'">'+currencies.map(k=>
+  '<option value="'+k+'"'+(k===currency?' selected':'')+'>'+k.toUpperCase()+'</option>').join('')+'</select>'
 export const query=new URLSearchParams(location.search)
 function saveData(){
   const requested=query.get('lite')

@@ -79,7 +79,7 @@ class TestAlerts(unittest.TestCase):
     def test_bad_options(self):
         self.link()
         for kw in [{'address':'bad'},{'chain':'staging'},{'watch':'true'},{'price':'INVALID'},
-                   {'threshold':'0'},{'threshold':'1e9'},{'direction':'execute'}]:
+                   {'currency':'jpn'},{'currency':None},{'currency':{}},{'threshold':'0'},{'threshold':'1e9'},{'direction':'execute'}]:
             with self.subTest(kw=kw),self.assertRaises(Invalid):
                 self.service.configure(SID,dict(self.options(),**kw))
 
@@ -116,6 +116,32 @@ class TestAlerts(unittest.TestCase):
                 self.service.poll()
         self.assertEqual(len(self.sent),2)
         self.assertTrue(all('GNOT' in text for _,text in self.sent))
+
+    def test_alert_currency_is_locked_until_explicit_change(self):
+        self.link()
+        opts=dict(self.options(),address='',watch=False)
+        self.service.configure(SID,opts)
+        self.sent.clear()
+        def tick(usd,jpy=None):
+            rows=[dict(ticker='GNOT',currency=k,price=v,updated=self.now,heartbeat=300,stale=False)
+                  for k,v in (('usd',usd),('jpy',jpy)) if v is not None]
+            with patch('hub.alerts.markets.alert_prices',return_value={'rows':rows}):
+                self.service.poll()
+        tick('1000','3000')
+        self.service.configure(SID,dict(opts,currency='jpy'))
+        tick('1000','3000')  # First yen price establishes a fresh baseline.
+        tick('3000','1000')
+        tick('3000')         # Missing yen data cannot fall back to USD.
+        self.assertEqual(self.sent,[])
+        tick('1000','2100')
+        self.assertEqual(len(self.sent),1)
+        self.assertIn('GNOT / JPY  2100 ≥ 2000',self.sent[0][1])
+        rows=[dict(ticker='GNOT',currency=iso,price=v,updated=self.now,stale=False)
+              for iso,v in [('usd','1000'),('jpy','2100')]]
+        with patch('hub.alerts.markets.alert_prices',return_value={'rows':rows}):
+            self.chat('/price')
+            self.assertIn('GNOT / JPY  2100',self.sent[-1][1])
+            self.assertNotIn('USD',self.sent[-1][1])
 
     def test_deny_forwarded_or_non_receipt(self):
         self.link()

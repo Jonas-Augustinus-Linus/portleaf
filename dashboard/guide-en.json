@@ -45,7 +45,7 @@
   "gBody_review": "Refresh an expired quote. The private wallet request combines a token allowance for the input amount and a swap. Check both calls and any storage deposit. The practice pool has its own prices.",
   "gLead_prices": "The network, the trading pool and external price providers answer different questions.",
   "gPart_price": "GNOT and pool prices",
-  "gBody_price": "CoinGecko supplies the price and market cap of GNOT in USD, EUR and KRW. Market cap is the price times the circulating supply. GnoSwap supplies the pool rate and the 30- and 60-minute averages. Check the time on each reading.",
+  "gBody_price": "GNOT prices and circulating market cap from CoinGecko start in USD. Choose any of 15 currencies on Home, Prices or DEX. This browser remembers your choice for charts and forum estimates. GnoSwap pool rates and their 30- and 60-minute averages stay in the pair’s own units.",
   "gPart_dex": "Find a trade in DEX",
   "gBody_dex": "Choose a pair and fee tier. The first token is priced in the second. Each executed pool step counts once. Select a block in the trades table to check the transaction. Missing trades leave gaps. The value column refers to the first token. Its label tells you whether the figure uses circulating, issued or wrapped tokens. The same token can appear in several pools, so avoid adding the rows together.",
   "gPart_blocks": "Read live blocks",

@@ -73,5 +73,6 @@
   "lfStale": "El pool ha cambiado. Revisa la nueva cotización.",
   "lfSession": "La cartera de prueba cambió o caducó. Actualiza la página.",
   "lfFull": "Todas las carteras de prueba están en uso. Puedes consultar los recibos.",
-  "lfUnknown": "No se pudo confirmar el resultado. Comprueba tu cartera y los últimos recibos antes de reintentar."
+  "lfUnknown": "No se pudo confirmar el resultado. Comprueba tu cartera y los últimos recibos antes de reintentar.",
+  "lfCompare": "Comparar recompras"
 }

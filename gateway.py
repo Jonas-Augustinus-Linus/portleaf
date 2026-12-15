@@ -33,11 +33,12 @@ STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
 for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
-for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','leaf.js','leaf.css','leaf-math.js','journal.js','compose.js','journal.css','forum.js','post-cost.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
+for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','price-details.js','news.js','dex.js','dex.css','leaf.js','leaf.css','compare.js','compare.css','leaf-math.js','journal.js','compose.js','journal.css','forum.js','post-cost.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
+STATIC['/leaf-study.json']=(APP/'leaf-study.json','application/json')
 LANGUAGES=('en','de','fr','ko','es')
 for lang in LANGUAGES:
-    for area in ('book','guide','exchange','bulletin','extras','leaf'):
+    for area in ('book','guide','exchange','bulletin','extras','leaf','compare'):
         resource=area+'-'+lang+'.json'
         STATIC['/'+resource]=(APP/resource,'application/json')
     STATIC['/'+lang+'.json']=(WEB/(lang+'.json'),'application/json')
@@ -273,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/live/chart':
             if set(params)-{'currency','days'}:raise Invalid('params')
             iso,days=params.get('currency','usd'),params.get('days','1')
-            if iso not in ('usd','eur','krw') or days not in ('1','7'):raise Invalid('range')
+            if iso not in markets.CURRENCIES or days not in ('1','7'):raise Invalid('range')
             return cache.get(('chart',iso,days),lambda:markets.curve(iso,days),fresh=300,stale=900,provider='coingecko')
         if path=='/live/solana':
             if params:raise Invalid('params')

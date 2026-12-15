@@ -1,7 +1,6 @@
 """Display-only prices. Never import this module in an order or signing path."""
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal, localcontext
-import math
 import re
 import time
 
@@ -10,7 +9,10 @@ from .transport import Invalid, Unavailable, fetch
 
 POOL = 'gno.land/r/gnoswap/pool'
 PATH = chain.route('WUGNOT')[-1]
-COINGECKO = ('https://api.coingecko.com/api/v3/simple/price?ids=gno-land&vs_currencies=usd,eur,krw'
+# Single dated reference for all display currencies, independent of UI locale.
+CURRENCIES = ('usd', 'eur', 'jpy', 'gbp', 'krw', 'cny', 'chf', 'cad', 'aud', 'hkd', 'sgd', 'inr', 'brl', 'twd', 'mxn')
+COINGECKO = ('https://api.coingecko.com/api/v3/simple/price?ids=gno-land&vs_currencies='
+             + ','.join(CURRENCIES) +
              '&include_24hr_change=true&include_last_updated_at=true&include_market_cap=true')
 BUCKET = 300
 STEPS = 12
@@ -24,12 +26,12 @@ def fiat():
     if not -60 <= time.time() - at <= 900:
         raise Unavailable('stale')
     result = {}
-    for iso in ('usd', 'eur', 'krw'):
+    for iso in CURRENCIES:
         price = data.get(iso)
         change = data.get(iso + '_24h_change')
-        if type(price) not in (int, float) or not math.isfinite(price) or not 0 < price < 1e12:
+        if type(price) not in (int, float) or not 0 < price < 1e12:
             continue
-        if type(change) not in (int, float) or not math.isfinite(change) or not -100 <= change <= 1e6:
+        if type(change) not in (int, float) or not -100 <= change <= 1e6:
             change = None
         result[iso] = {'price': price, 'change': change}
         cap = data.get(iso + '_market_cap')
@@ -156,7 +158,7 @@ def pool(key):
 
 
 def curve(currency, days):
-    if currency not in ('usd','eur','krw') or days not in ('1','7'):
+    if currency not in CURRENCIES or days not in ('1','7'):
         raise Invalid('range')
     url = 'https://api.coingecko.com/api/v3/coins/gno-land/market_chart?vs_currency='+currency+'&days='+days
     data = fetch(url,timeout=6,limit=180000)['prices']
@@ -164,8 +166,8 @@ def curve(currency, days):
         raise Unavailable('chart')
     points = []
     for tick,value in data:
-        if (type(tick) is not int or type(value) not in (int,float) or not math.isfinite(value)
-                or not 0<value<1e12 or (points and tick//1000 < points[-1][0])):
+        if (type(tick) is not int or type(value) not in (int,float) or not 0<value<1e12
+                or (points and tick//1000 < points[-1][0])):
             raise Unavailable('chart')
         if points and tick//1000 == points[-1][0]:
             points.pop()
@@ -229,11 +231,9 @@ def quote(key, asset, amount):
 
 
 def alert_prices():
-    # Thresholds use USD per mainnet GNOT. Orders never use them.
+    """One dated observation for all saved thresholds, independent of language."""
     result = fiat()
     now = int(time.time())
-    prices = result['prices']
-    if 'usd' not in prices:
-        raise Unavailable('price')
-    return {'rows':[{'ticker':'GNOT','price':format(Decimal(str(prices['usd']['price'])),'f'),
-                     'stale':now-result['time']>300,'updated':result['time'],'heartbeat':300}]}
+    return {'rows':[{'ticker':'GNOT','currency':iso,'price':format(Decimal(str(item['price'])),'f'),
+                     'stale':now-result['time']>300,'updated':result['time'],'heartbeat':300}
+                    for iso,item in result['prices'].items()]}

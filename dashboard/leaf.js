@@ -87,7 +87,8 @@ export async function mount(){
   if(!current())return
   let asset='GNOT',reading=false,older=false,epoch=0,updated=Date.now()
   $('foot').textContent=l('Scope')
-  $('page').innerHTML='<div class="lfTop"><span>'+l('Scope')+'</span><button id="leafRefresh">'+icon('refresh',15)+'<span></span></button></div>'+
+  $('page').innerHTML='<div class="lfTop"><span>'+l('Scope')+'</span><div class="lfActions">'+
+    '<a class="go" href="#leaf/compare">'+icon('prices',16)+l('Compare')+'</a><button id="leafRefresh">'+icon('refresh',15)+'<span></span></button></div></div>'+
     '<div class="lfNotice" id="lfNotice" role="status"></div>'+
     '<div class="lfLayout"><section id="lfHero"></section>'+panel('lfSplit')+panel('lfTrade',trading())+'</div>'+
     panel('lfHistory',title('lfHistory','<a class="go" data-receipt="0" href="#leaf/0">'+l('Mint')+icon('more',14)+'</a>','receipt')+

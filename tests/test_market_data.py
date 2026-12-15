@@ -32,6 +32,46 @@ def tx(h, index=0):
 
 
 class MarketData(TestCase):
+    def test_fiat_currency_universe_and_partial_quotes(self):
+        from urllib.parse import urlparse, parse_qs
+        units = 'usd eur jpy gbp krw cny chf cad aud hkd sgd inr brl twd mxn'.split()
+        self.assertEqual(list(markets.CURRENCIES), units)
+        data = dict(last_updated_at=NOW)
+        for i,unit in enumerate(units,1):
+            data.update({unit:i/10,unit+'_market_cap':1000*i,unit+'_24h_change':i-2})
+        with patch.object(markets,'fetch',return_value={'gno-land':data}) as fetch, patch.object(markets.time,'time',return_value=NOW):
+            quote=markets.fiat()
+            self.assertEqual(fetch.call_count,1)
+            query=parse_qs(urlparse(fetch.call_args.args[0]).query)
+            self.assertEqual(query['vs_currencies'],[','.join(units)])
+            self.assertEqual(query['ids'],['gno-land'])
+            self.assertEqual(set(quote['prices']),set(units))
+            self.assertEqual(quote['prices']['jpy'],dict(price=.3,change=1,marketCap=3000))
+            data.update(jpy=10**390, krw=-1, chf_24h_change=float('nan'), aud_market_cap=False)
+            live=markets.fiat()['prices']
+            self.assertNotIn('jpy',live)
+            self.assertNotIn('krw',live)
+            self.assertIsNone(live['chf']['change'])
+            self.assertNotIn('marketCap',live['aud'])
+            self.assertEqual(live['usd']['marketCap'],1000)
+            alerts={r['currency']:r['price'] for r in markets.alert_prices()['rows']}
+            self.assertEqual(set(alerts),set(live))
+            self.assertEqual(alerts['usd'],'0.1')
+            self.assertEqual(alerts['eur'],'0.2')
+
+    def test_chart_units_never_interpolate_untrusted_params(self):
+        with patch.object(markets,'fetch') as fetch, patch.object(markets.time,'time',return_value=NOW):
+            for unit in ('JPY','jpn','jpy&days=7','xxx','',None):
+                with self.assertRaises(Invalid):
+                    markets.curve(unit,'1')
+            fetch.assert_not_called()
+            for iso in markets.CURRENCIES:
+                for days in ('1','7'):
+                    fetch.return_value=dict(prices=[[(NOW-int(days)*86400)*1000,.0123],[NOW*1000,.04]])
+                    result=markets.curve(iso,days)
+                    self.assertEqual([result['currency'],result['days']],[iso,days])
+                    self.assertIn('vs_currency='+iso+'&days='+days,fetch.call_args.args[0])
+
     def test_provider_outage_coalesces_retries_without_extending_expiry(self):
         now = [0]
         cache = Snapshots(lambda:now[0])

@@ -43,6 +43,6 @@
   "dWrapValue": "Wrapped market cap",
   "dValueHelp": "Market cap uses circulating supply. Issued value includes tokens that may not be circulating. Wrapped value covers only wrapped tokens. Each row values the first token, not the pool. A dash means the figure is unavailable.",
   "dSourceTime": "Retrieved",
-  "dValueTime": "GnoSwap reports values in USD. The time shown is when Portleaf retrieved them.",
+  "dValueTime": "GnoSwap reports values in USD. The time shows when Portleaf fetched them. Values marked ≈ use the ratio between GNOT market caps in the selected currency and USD from the same CoinGecko update.",
   "dUnavailableCap": "No circulating supply data"
 }

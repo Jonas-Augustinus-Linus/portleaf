@@ -1,0 +1,79 @@
+/* Scoped to the read-only dev study. */
+.cpStudy{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cpBar,.cpRow,.cpLegend span,.cpRead{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.cpBar{border-bottom:1px solid var(--border);margin-top:-17px;margin-bottom:19px;flex-wrap:wrap;gap:0 10px}
+.cpBar a,.cpBar button{min-height:43px}
+.cpBar a svg{transform:rotate(180deg)}
+.cpIntro{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr) minmax(235px,1fr);gap:var(--gutter);align-items:end;margin-bottom:20px}
+.hub .cpIntro h2{font-size:24px}
+.cpIntro p,.cpSavings p,.cpNotes p{font-size:14px;line-height:1.55;color:var(--muted);margin-top:5px}
+.cpIntro label{display:block;min-width:0;font-size:14px;font-weight:500}
+.cpIntro select.entry{margin-bottom:0;border-color:#a4b5c8;min-height:45px;font-weight:500}
+.cpLayout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(410px,1fr);gap:var(--gutter);align-items:start}
+.cpLeft{display:grid;gap:var(--gutter);min-width:0}
+.cpStudy h3{font-size:18px;line-height:1.4;letter-spacing:-.02em}
+.cpChart{border-radius:16px;min-width:0;background:linear-gradient(120deg,#102844 32%,#0b4051);color:#fff;padding:23px 25px 24px}
+#studyNow{font-size:13px;font-weight:500;background:#cde8ff;color:#14365e;border-radius:20px;padding:5px 12px;text-align:center}
+#studyNow.cpDone{color:#074537;background:#8af1d5}
+.cpLegend{justify-content:flex-end;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#dcebf9;margin:23px 0 10px}
+.cpLegend span{gap:6px}
+#studyPeak{margin-right:auto}
+.cpLegend span+span:before{content:"";width:9px;height:9px;border-radius:3px;background:#77b8ff}
+.cpLegend span:last-child:before{background:#72efd1}
+#studyGraph{display:block;width:100%;height:155px;cursor:crosshair}
+.cpGrid{stroke:#ffffff33;stroke-dasharray:4 5;fill:none}
+.cpHold{stroke:#77b8ff}
+.cpBurn{stroke:#72efd1}
+#studyStep{display:block;width:100%;margin:0 0 12px;accent-color:#8af1d5;cursor:pointer;min-height:34px}
+#studyStep:focus-visible{outline-color:#8af1d5}
+.cpRead{color:#dcebf9;font-size:13px;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.cpRead strong{display:block;font-size:16px;color:white;font-weight:500;margin-top:3px}
+.cpRead div:last-child strong{color:#8af1d5}
+.cpNotes h3{font-size:16px;line-height:1.6;font-weight:500}
+.cpNotes summary{font-size:14px;color:var(--blue);font-weight:500;cursor:pointer;padding:11px 0 0}
+.cpNotes p{margin-top:12px}
+.cpResults{min-width:0}
+.cpSavings{margin-bottom:18px;flex-wrap:wrap;gap:0 12px}
+.cpSavings strong{font-size:clamp(28px,3vw,36px);color:var(--green);letter-spacing:-.04em;font-weight:500}
+.cpResults table{width:100%;border-collapse:collapse;table-layout:auto;font-size:14px;text-align:right}
+.cpResults th,.cpResults td{font-weight:400;line-height:1.45;padding:8px 0 8px 8px}
+.cpResults th:first-child{text-align:left;padding-left:0}
+.cpResults thead{color:var(--muted);font-size:13px}
+.cpResults thead th,.cpResults td:last-child{font-weight:500}
+.cpResults td{white-space:nowrap}
+.cpResults tr{border-bottom:1px solid var(--border)}
+.cpResults thead tr{border-bottom:1px solid #91a4bc}
+.cpResults tbody tr:last-child{border:0}
+.cpResults tbody tr:nth-child(7){border-top:2px solid var(--border)}
+.cpResults th:last-child,.cpResults td:last-child{color:#0757b9}
+.cpResults tr:hover{background:#f4f8fd}
+@media(max-width:1040px){
+ .cpIntro{grid-template-columns:1fr 1fr}
+ .cpIntro>div{grid-column:1/-1}
+ .cpChart{padding:20px}
+ .cpResults th,.cpResults td{padding-top:9px;padding-bottom:9px}
+}
+@media(max-width:865px){
+ .cpLayout{grid-template-columns:1fr}
+ .cpRead strong{font-size:15px}
+ .cpChart{padding:18px}
+ #studyGraph{height:132px}
+}
+@media(max-width:585px){
+ .cpIntro{grid-template-columns:minmax(0,1fr);gap:12px}
+ .cpBar{margin:-12px 0 12px}
+ .cpChart{padding:16px}
+ .cpRead{gap:8px 12px}
+ .cpRead>div:first-child{width:100%;display:flex;justify-content:space-between;align-items:center}
+ .cpRead strong{font-size:14px}
+ .cpLegend{justify-content:flex-start;margin-top:12px}
+ #studyPeak{width:100%}
+ .cpResults table{font-size:13px}
+ .cpResults th,.cpResults td{padding-left:6px}
+ .cpSavings{margin-bottom:8px}
+ .cpIntro select.entry{font-size:16px}
+}
+@media(max-width:365px){
+ .cpResults table,.cpResults thead{font-size:12px}
+ .cpIntro select.entry{font-size:14px}
+}

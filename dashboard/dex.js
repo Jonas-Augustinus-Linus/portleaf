@@ -1,4 +1,4 @@
-import {$,ui,t,esc,api,chainId,number,formatTime,featureCSS,title,panel,icon,on,nav,btn,ext,waiting,msg,invoke,failure,value} from './widgets.js'
+import {$,ui,t,esc,api,chainId,number,formatTime,featureCSS,title,panel,icon,on,nav,btn,ext,waiting,msg,invoke,failure,value,currencySelect,displayCurrency,chooseCurrency} from './widgets.js'
 import {showReceipt} from './wallet.js'
 
 const f=(n,d=7)=>number(Number(n),{maximumSignificantDigits:d})
@@ -19,8 +19,26 @@ function current(v){
 }
 const lateData=r=>!!r.delayed||!!r.cachedStale||Math.abs(Date.now()/1000-r.time)>25
 const main=v=>v.chain==='main'
-const dollars=(n,short=false)=>number(Number(n),{currency:'USD',style:'currency',currencyDisplay:short?'narrowSymbol':'symbol',
+const cash=(v,n,short=false)=>number(n,{currency:v.iso,style:'currency',currencyDisplay:short?'narrowSymbol':'symbol',
   ...(short&&n>=10000?{notation:'compact',maximumSignificantDigits:4,useGrouping:'always'}:{maximumFractionDigits:short&&n>=100?0:2})})
+// CoinGecko quotes GNOT directly. Other caps are sourced in USD. For
+// display only, infer the ratio from the same GNOT supply at the same time.
+function gnotCap(v){
+  const row=v.values?.gnot
+  const n=row?.prices?.[v.iso]?.marketCap??(v.iso==='usd'?row?.usd:null)
+  return Number.isFinite(n)&&n>0?n:null
+}
+function conversion(v){
+  if(v.iso==='usd')return 1
+  const usd=v.values?.gnot?.prices?.usd?.marketCap
+  const n=gnotCap(v)
+  return n&&Number.isFinite(usd)&&usd>0?n/usd:null
+}
+function valuation(v,item,short=false){
+  const rate=conversion(v)
+  const n=Number(item.usd)*rate
+  return rate&&Number.isFinite(n)&&n>0?(v.iso==='usd'?'':'≈ ')+cash(v,n,short):'—'
+}
 const capLabels={circulating:['dCirculating','marketCap'],wrapped:['dWrapped','dWrapValue'],issued:['dIssued','dTotalValue']}
 function cap(v,p){
   const entry=v.values?.tokens?.tokens[p.base]
@@ -29,29 +47,37 @@ function cap(v,p){
 }
 function capCell(v,p){
   const item=cap(v,p)
-  return item?'<td class="dValue" title="'+esc(dollars(item.usd))+'">'+dollars(item.usd,true)+
+  return item?'<td class="dValue" title="'+esc(valuation(v,item))+'">'+valuation(v,item,true)+
     '<small>'+t(capLabels[item.basis][0])+'</small></td>':'<td>—</td>'
 }
 function capDetails(v,p){
   if(!main(v)||!p)return
   const item=cap(v,p)
   const name=p.base+' · '+t(item?capLabels[item.basis][1]:'marketCap')
-  $('poolValue').innerHTML='<span>'+esc(name)+'</span><b>'+(item?dollars(item.usd):'—')+'</b>'+
+  $('poolValue').innerHTML='<span>'+esc(name)+'</span><b>'+(item?valuation(v,item):'—')+'</b>'+
     (item?.basis==='issued'?'<small>'+t('dUnavailableCap')+'</small>':'')
 }
 const lateValue=(v,row,age)=>v.valueError||row?.cachedStale||Math.abs(Date.now()/1000-(row?.time??row?.asOf))>age
 function valueStatus(v){
   if(!main(v))return
   const {tokens,gnot}=v.values||{}
-  const late=lateValue(v,tokens,180)
-  v.valuesDelayed=late
+  v.valuesDelayed=lateValue(v,tokens,180)
   v.gnotDelayed=lateValue(v,gnot,300)
+  const late=v.valuesDelayed||(v.iso!=='usd'&&v.gnotDelayed)
+  const code=v.iso.toUpperCase()
+  const price=gnot?.prices?.[v.iso]?.price
+  const cap=gnotCap(v)
+  $('dexFiat').classList.toggle('dLate',!!v.gnotDelayed)
+  $('dexFiat').textContent=Number.isFinite(price)&&price>0?
+    number(price,{style:'currency',currency:code,minimumFractionDigits:2,maximumFractionDigits:6}):'—'
+  $('dexValueUnit').textContent=code
   $('dexList').classList.toggle('oldValues',!!late)
   $('poolValue').classList.toggle('dLate',!!late)
   $('valueStatus').classList.toggle('dLate',!!late)
-  $('valueStatus').textContent=tokens?(late?t('delayed')+' · ':'')+t('dSourceTime')+' '+formatTime(tokens.asOf,true):t(v.reading?'loading':'unavailable')
+  $('valueStatus').textContent=tokens&&conversion(v)?(late?t('delayed')+' · ':'')+t('dSourceTime')+' '+formatTime(tokens.asOf,true):t(v.reading?'loading':'unavailable')
   const box=$('gnotValue')
-  box.querySelector('strong').textContent=gnot?dollars(gnot.usd,true):'—'
+  box.querySelector('span').textContent='GNOT · '+t('marketCap')+' · '+code
+  box.querySelector('strong').textContent=cap?cash(v,cap,true):'—'
   box.querySelector('small').textContent=gnot?(v.gnotDelayed?t('delayed')+' · ':'')+formatTime(gnot.time):t(v.reading?'loading':'unavailable')
 }
 async function loadValues(v){
@@ -293,14 +319,23 @@ function capture(v){
     delayed:lateData(v.data)||!!v.failed,indexOnly:!!v.data.indexOnly,rpcHeight:v.data.rpcHeight,pair,lastFill:trades[0],
     balances:v.reserves?.id===p.id?{...v.reserves,delayed:lateData(v.reserves)}:null}
   const item=cap(v,p)
-  if(item)snapshot.valuation={...item,retrieved:v.values.tokens.asOf,delayed:lateValue(v,v.values.tokens,180)}
+  if(item){
+    snapshot.valuation={...item,retrieved:v.values.tokens.asOf,delayed:lateValue(v,v.values.tokens,180)}
+    if(v.iso!=='usd'&&conversion(v)){
+      snapshot.valuation.display={unit:v.iso,estimated:Number(item.usd)*conversion(v),
+        perUSD:conversion(v),basis:'CoinGecko GNOT market caps',time:v.values.gnot.time,
+        delayed:lateValue(v,v.values.gnot,300)||snapshot.valuation.delayed}
+    }
+  }
   ui.recordDraft={kind:'snapshot',title:'GnoSwap · '+p.base+' · '+p.quote,text:'Portleaf · '+JSON.stringify(snapshot,null,2)}
   invoke('record')
 }
 function init(v){
   const cols=main(v)?[headers[0],['cap','dValue'],...headers.slice(1)]:headers
   const tableHead=cols.map(([field,label])=>'<th scope="col"><button data-sort="'+field+'">'+t(label)+'<span></span></button></th>').join('')
-  $('page').innerHTML='<div id="dexStats" class="'+(main(v)?'withValue':'')+'"></div><div id="dexTime"></div><div class="dexGrid">'+
+  $('page').innerHTML='<div id="dexStats" class="'+(main(v)?'withValue':'')+'"></div>'+
+    '<div id="dexBar">'+(main(v)?'<div class="dexCurrency">'+currencySelect()+
+    '<a href="#prices">1 GNOT <b id="dexFiat"></b></a></div>':'')+'<div id="dexTime"></div></div><div class="dexGrid">'+
     panel('dexList',title('dMarket','<button id="watchMarket" class="dFilter">'+star+t('dList')+'</button>')+
     '<div class="marketSearch"><label>'+icon('search')+'<input type="search" id="dexSearch" placeholder="'+t('dSearch')+'" aria-label="'+t('dSearch')+'"></label>'+
     '<select id="dexQuote" aria-label="'+t('dAny')+'"></select></div>'+
@@ -309,7 +344,7 @@ function init(v){
     '<div class="dScroll" tabindex="0" role="region" aria-label="'+t('dMarket')+'"><table id="marketTable"><thead><tr><th scope="col" aria-label="'+t('dList')+'">☆</th>'+
     tableHead+'</tr></thead><tbody id="marketBody"></tbody></table></div>'+
     '<p id="dexNoPairs" hidden></p>'+
-    (main(v)?'<details id="valueHelp"><summary>'+t('dValue')+' · USD <span id="valueStatus"></span></summary>'+
+    (main(v)?'<details id="valueHelp"><summary>'+t('dValue')+' · <span id="dexValueUnit"></span> <span id="valueStatus"></span></summary>'+
       msg('dValueHelp')+msg('dValueTime')+ext('https://gnoswap.io/','GnoSwap')+' · GNOT '+ext('https://www.coingecko.com/en/coins/gno-land','CoinGecko')+'</details>':'')+msg('dRead'))+
     panel('detailPool','<div class="p-title"><h2 id="pairName"></h2><a class="go" href="#swap" id="swapPool">'+t('swap')+icon('more')+'</a></div>'+
     '<div id="poolLast"></div>'+(main(v)?'<div id="poolValue"></div>':'')+'<div id="poolPeriod"><small>'+t('dChart')+'</small><div class="dFilters">'+
@@ -323,6 +358,12 @@ function init(v){
     '<th scope="col" id="dBase"></th><th scope="col" id="dQuote"></th><th scope="col">'+t('dBlock')+'</th></tr></thead><tbody id="dexTrades"></tbody></table></div>'+
     '<p id="tapeBlank">'+t('dQuiet')+'</p>'+btn('moreTrades','more','down','secondary'))+
     '<details id="poolHelp"><summary>'+t('dHow')+'</summary>'+msg('dExplain')+'<code id="poolScope"></code>'+ext('https://gnoswap.io/','GnoSwap')+nav('about/prices','about')+'</details>'
+  on('currency',e=>{
+    v.iso=chooseCurrency(e.target.value)
+    valueStatus(v)
+    table(v)
+    capDetails(v,v.data.pairs.find(p=>p.id===v.id))
+  },'change')
   on('watchMarket',()=>{v.starOnly=!v.starOnly;table(v)})
   on('dexSearch',()=>table(v),'input')
   on('dexQuote',()=>table(v),'change')
@@ -392,7 +433,7 @@ async function update(v){
 }
 export async function mount(){
   featureCSS('dex')
-  const v=state={turn:ui.version,chain:ui.key,field:'count',order:-1,watch:new Set(),hours:24,id:location.hash.split('/')[1],
+  const v=state={turn:ui.version,chain:ui.key,iso:displayCurrency(),field:'count',order:-1,watch:new Set(),hours:24,id:location.hash.split('/')[1],
     liquidity:0,visible:12,side:'all'}
   try{
     const a=JSON.parse(localStorage.getItem(keyFor(v.chain))||'[]')

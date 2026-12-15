@@ -45,7 +45,7 @@
   "gBody_review": "Renueva la cotización vencida. La solicitud privada agrupa el permiso por el importe y el intercambio. Comprueba ambas llamadas y el depósito. El pool de práctica tiene precios propios.",
   "gLead_prices": "La red, el pool y los proveedores de precios aportan datos distintos.",
   "gPart_price": "GNOT y precios del pool",
-  "gBody_price": "CoinGecko muestra el precio y la capitalización de GNOT en USD, EUR y KRW. La capitalización se obtiene multiplicando el precio por la cantidad en circulación. GnoSwap ofrece el precio del pool y los promedios ponderados de 30 y 60 minutos. Revisa la hora de cada dato.",
+  "gBody_price": "CoinGecko proporciona el precio de GNOT y la capitalización de la oferta en circulación. La moneda inicial es el dólar estadounidense (USD). Elige entre 15 monedas en Inicio, Precios o DEX. El navegador recuerda tu elección para los gráficos y los costes estimados del foro. Los precios de GnoSwap y sus medias de 30 y 60 minutos se expresan en las unidades del par.",
   "gPart_dex": "Buscar una operación",
   "gBody_dex": "Elige par y tarifa. El precio del primer token se expresa en el segundo. Cada paso cuenta una vez. Pulsa el bloque para ver el recibo. Sin operaciones quedan huecos. El valor corresponde al primer token. Debajo del importe se indica la cantidad usada para el cálculo, ya sea en circulación, emitida o envuelta. Un token puede aparecer en varios pools. Al sumar las filas podrías contarlo varias veces.",
   "gPart_blocks": "Seguir bloques",

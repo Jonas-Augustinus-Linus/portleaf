@@ -83,7 +83,10 @@ def valuations(cache):
             try:
                 row=task.result()
                 if name=='gnot':
-                    result[name]=dict(usd=row['prices']['usd']['marketCap'],time=row['time'],cachedStale=row['cachedStale'])
+                    # Keep the original USD field for older dashboards. All local
+                    # display values must refer to the same observation.
+                    result[name]=dict(usd=row['prices'].get('usd',{}).get('marketCap'),
+                                      prices=row['prices'],time=row['time'],cachedStale=row['cachedStale'])
                 else:
                     # The token endpoint does not provide a quote timestamp.
                     result[name]=row

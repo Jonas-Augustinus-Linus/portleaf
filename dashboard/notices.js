@@ -1,4 +1,4 @@
-import {$,ui,t,esc,on,btn,line,msg,title,waiting,warn,ext,nav,icon,networkName,api,err,formatTime,copy,invoke,failure} from './widgets.js'
+import {$,ui,t,esc,on,btn,line,msg,title,waiting,warn,ext,nav,icon,networkName,api,err,formatTime,copy,invoke,failure,currencies,displayCurrency} from './widgets.js'
 import {address} from './connect.js'
 
 export function panelAlerts(){
@@ -86,9 +86,9 @@ function options(box,status){
     '<label class="input-label">'+t('watchAddress')+'<input id="watchWho" value="'+esc(s.address||ui.address||'')+'" class="entry mono" maxlength="40" placeholder="g1…"></label>'+
     (ui.address?btn('useMe','useMe','wallet','text-button'):'')+msg('txScope')+msg('aWindow')+'</div><hr>'+
     '<label class="choice"><input id="watchPrice" type="checkbox" '+(s.price==='GNOT'?'checked':'')+'>'+t('priceNotice')+'</label>'+
-    '<div id="priceControls"><div class="routeSelect"><label>'+t('asset')+'<select id="alertAsset">'+['GNOT'].map(k=>'<option value="'+k+'">'+k+' / USD</option>').join('')+'</select></label><span></span>'+
+    '<div id="priceControls"><div class="routeSelect"><label>'+t('asset')+'<select id="alertAsset">'+currencies.map(k=>'<option value="'+k+'">GNOT / '+k.toUpperCase()+'</option>').join('')+'</select></label><span></span>'+
     '<label>'+t('direction')+'<select id="direction"><option value="above">'+t('above')+'</option><option value="below">'+t('below')+'</option></select></label></div>'+
-    '<label class="input-label">'+t('threshold')+' · USD<input id="threshold" class="entry" inputmode="decimal" maxlength="19" type="text" value="'+esc(s.threshold||'')+'"></label>'+msg('crossNote')+'</div>'+
+    '<label class="input-label">'+t('threshold')+' · <span id="thresholdUnit"></span><input id="threshold" class="entry" inputmode="decimal" maxlength="19" type="text" value="'+esc(s.threshold||'')+'"></label>'+msg('crossNote')+'</div>'+
     '<hr><label class="choice"><input id="watchBridge" type="checkbox" '+(s.bridge?'checked':'')+'>'+t('bWatch')+'</label>'+msg('bWatchHelp')+
     '<div id="optionMsg" role="status"></div>'+btn('storeSettings','storeSettings','check','main wide')+billsView(status.bills)
   for(const el of box.querySelectorAll('[data-unfollow]'))el.onclick=async()=>{
@@ -102,7 +102,15 @@ function options(box,status){
   on('unlink',unlink)
   $('noticeChain').value=s.watch?s.chain:ui.key
   $('direction').value=s.direction||'above'
-  $('alertAsset').value='GNOT'
+  // Saved alert thresholds keep their unit even if the display currency changes.
+  const initial=s.currency||(s.price?'usd':displayCurrency())
+  $('alertAsset').value=initial
+  $('thresholdUnit').textContent=initial.toUpperCase()
+  on('alertAsset',()=>{
+    $('thresholdUnit').textContent=$('alertAsset').value.toUpperCase()
+    $('threshold').value=''
+    $('optionMsg').textContent=''
+  },'change')
   on('useMe',()=>{$('watchWho').value=ui.address;$('noticeChain').value=ui.key})
   function sync(){
     $('priceControls').hidden=!$('watchPrice').checked
@@ -116,12 +124,12 @@ function options(box,status){
   on('storeSettings',async()=>{
     const button=$('storeSettings'),out=$('optionMsg')
     try{
-      const watch=$('watchTx').checked,price=$('watchPrice').checked?$('alertAsset').value:''
+      const watch=$('watchTx').checked,price=$('watchPrice').checked?'GNOT':''
       const who=watch?$('watchWho').value.trim():''
       const threshold=price?$('threshold').value.trim().replace(',','.'):''
       if(watch&&!address(who))throw Error('badAddress')
       if(price&&(!/^[0-9]{1,10}(\.[0-9]{1,8})?$/.test(threshold)||Number(threshold)<=0))throw Error('badPrice')
-      const opt={watch,bridge:$('watchBridge').checked,chain:$('noticeChain').value,address:who,price,threshold,direction:$('direction').value,lang:ui.lang}
+      const opt={watch,bridge:$('watchBridge').checked,chain:$('noticeChain').value,address:who,price,currency:$('alertAsset').value,threshold,direction:$('direction').value,lang:ui.lang}
       button.disabled=true
       await api('alerts/options',opt)
       out.innerHTML='<p class="success">'+icon('check')+t('alertsSaved')+'</p>'

@@ -41,6 +41,20 @@ class GatewayTests(unittest.TestCase):
                 self.assertEqual(err.code,status)
                 return json.load(err)
 
+    def test_chart_default_currency_and_whitelist(self):
+        from hub.transport import Snapshots
+        from hub.markets import CURRENCIES
+        def quote(iso,days):
+            return dict(currency=iso,days=days)
+        with patch.object(self.app,'snapshots',Snapshots()), patch('gateway.markets.curve',side_effect=quote) as load:
+            self.assertEqual(self.req('/live/chart')['currency'],'usd')
+            for iso in CURRENCIES:
+                data=self.req('/live/chart?currency='+iso+'&days=7')
+                self.assertEqual([data['currency'],data['days']],[iso,'7'])
+            for iso in ('jpn','euro','xyz','jpy%26days=7','jpy&currency=usd'):
+                self.req('/live/chart?currency='+iso,status=400)
+            self.assertEqual(load.call_count,len(CURRENCIES)+1)
+
     def test_chart_respects_shared_retry_after(self):
         from hub.transport import RetryLater,Snapshots
         with patch.object(self.app,'snapshots',Snapshots(lambda:100)), \

@@ -43,6 +43,6 @@
   "dWrapValue": "Capitalización de tokens envueltos",
   "dValueHelp": "La capitalización usa la oferta en circulación. El valor emitido puede incluir tokens que no circulan. El valor envuelto solo cuenta tokens envueltos. Cada fila indica el valor del primer token del par. Un guion indica que faltan datos.",
   "dSourceTime": "Consulta",
-  "dValueTime": "GnoSwap proporciona valores en USD. La hora indica cuándo los consultó Portleaf.",
+  "dValueTime": "GnoSwap publica los valores en USD. La hora indica cuándo los consultó Portleaf. El signo ≈ indica una conversión mediante el cociente entre las capitalizaciones de GNOT en la moneda elegida y en USD de una misma actualización de CoinGecko.",
   "dUnavailableCap": "Oferta en circulación desconocida"
 }

@@ -166,7 +166,7 @@ async function render(){
   previousNews=Date.now()
   previousPrice=Date.now()
   if($('headStatus'))refreshVisible()
-  let routesModule
+  let routesModule,priceDetails
   const cards=['home','chain','swap'].includes(ui.view)
   const prices=['home','prices'].includes(ui.view)
   const extras=['native','alerts','swap','bridgeView'].includes(ui.view)
@@ -174,16 +174,18 @@ async function render(){
     page.innerHTML=waiting()
     try{
       // A direct visit to the forum, guide or a file does not load a market.
-      const [market,feed,module]=await Promise.all([
+      const [market,feed,module,detail]=await Promise.all([
         cards?import('./market.js'):null,
         prices?import('./prices.js'):null,
         ['swap','bridgeView'].includes(ui.view)?import('./routes.js'):null,
+        ui.view==='prices'?import('./price-details.js'):null,
         extras?strings('extras'):null
       ])
       if(version!==ui.version)return
       if(market)activity=market
       if(feed)pricing=feed
       routesModule=module
+      priceDetails=detail?.details
       if(ui.view==='native'){
         featureCSS('bills')
         if(ui.preview){
@@ -247,7 +249,7 @@ async function render(){
       loadWallet()
       break
     case 'prices':
-      page.innerHTML=two(pricing.pricesPanel()+panel('signalInfo',title('feedHelp')+msg('oracleNote')+nav('about/prices','about')),
+      page.innerHTML=two(pricing.pricesPanel(priceDetails)+panel('signalInfo',title('feedHelp')+msg('oracleNote')+nav('about/prices','about')),
         panel('poolRates',waiting())+panel('priceLinks',title('shortcuts')+'<div class="launch">'+[...['dex','swap','bridgeView'],...(ui.preview?[]:['alerts'])].map(k=>nav(k)).join('')+'</div>'),'prices-layout')
       pricing?.loadPrices()
       break
@@ -270,6 +272,7 @@ async function render(){
       try{
         const [component]=await Promise.all(ui.view==='dex'?[import('./dex.js'),strings('exchange')]:
           ui.view==='about'?[import('./about.js'),strings('guide')]:
+          ui.view==='leaf'&&location.hash==='#leaf/compare'?[import('./compare.js'),strings('compare')]:
           ui.view==='leaf'?[import('./leaf.js'),strings('leaf')]:
           ui.view==='forum'?[import('./forum.js'),strings('book')]:[import('./journal.js'),strings('book')])
         if(version!==ui.version)return
