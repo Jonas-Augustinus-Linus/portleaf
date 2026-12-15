@@ -1,5 +1,5 @@
 // Read-only personal activity, one bounded indexer page at a time.
-import {ui,t,btn,on,waiting,icon,esc,api,number,value,msg,saveBlob,chainId,appName,networkName,storageLines,line} from './widgets.js'
+import {featureCSS,ui,t,btn,on,waiting,icon,esc,api,number,value,msg,saveBlob,chainId,appName,networkName,storageLines,line} from './widgets.js'
 import {unpackHash,receiptVersion} from './connect.js'
 
 const filters=['hAll','hIn','hOut','swap','failed']
@@ -158,6 +158,7 @@ function exportStatement(rows,who,chain,key,mode,range,delay){
 }
 
 export function statement(target,initial,draw,delay=''){
+  featureCSS('details')
   const who=ui.address,chain=chainId(),key=ui.key
   const pages=[validate(initial)],known=new Map()
   let idx=0,mode='hAll',app=null,combined=false

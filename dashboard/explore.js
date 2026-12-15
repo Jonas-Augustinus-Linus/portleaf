@@ -1,8 +1,9 @@
-import {$,t,esc,on,icon,btn,sheet,line,msg,number,formatTime,value,appName} from './widgets.js'
+import {featureCSS,$,t,esc,on,icon,btn,sheet,line,msg,number,formatTime,value,appName} from './widgets.js'
 import {renderRows} from './wallet.js'
 
 // The chart loads this sheet only after a user selects a range or an app.
 export function show(d,{key,app,slot,page,failed,again,step,stat}){
+  featureCSS('details')
   const options=(app<0?d.apps:d.actions)
   const named=d.app?esc(d.app):''
   const times=d.count?line('aSpan',formatTime(d.first)+' – '+formatTime(d.last)):''

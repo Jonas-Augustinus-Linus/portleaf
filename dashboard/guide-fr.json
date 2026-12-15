@@ -95,6 +95,6 @@
   "gPart_follow": "Retrouver les nouvelles réponses",
   "gBody_follow": "Les sujets récents regroupent les huit dernières discussions actives. Choisissez « Suivre le sujet » pour retrouver les nouvelles réponses dans ce navigateur. Sélectionnez leur nombre pour aller à la première, puis marquez la page comme lue. Effacer les données du site supprime la liste. Aucune transaction n’est créée.",
   "gPart_nodes": "Comprendre les retards",
-  "gBody_nodes": "Après 20 secondes sans nouveau bloc ou plus de trois blocs de retard de l’index, vérifiez l’heure de chaque valeur. « Comparer les nœuds » compare les empreintes à une hauteur commune. Des empreintes identiques peuvent correspondre à un bloc ancien. Une estimation en attente peut être relancée une fois, sans signature.",
+  "gBody_nodes": "Un délai de plus de 20 secondes ou un retard de plus de trois blocs de l’indexeur déclenche une alerte. Si le RPC est indisponible, l’indexeur peut encore fournir l’activité et les échanges DEX. La comparaison des nœuds vérifie les empreintes à une même hauteur, même ancienne. En cas d’échec, le devis peut être redemandé sur trois nouveaux blocs synchronisés au maximum. Aucune transaction n’est signée.",
   "gFollowing": "Suivis"
 }

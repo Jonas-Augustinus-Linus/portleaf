@@ -333,5 +333,6 @@
   "quoteWaiting": "Esperando un bloque nuevo. La cotización se actualizará automáticamente.",
   "nodeCheck": "Comparar nodos",
   "indexName": "Indexador",
-  "indexUse": "La actividad y las operaciones DEX proceden del indexador y los saldos del RPC."
+  "indexUse": "La actividad y las operaciones DEX proceden del indexador y los saldos del RPC.",
+  "rpcMissing": "RPC no disponible"
 }

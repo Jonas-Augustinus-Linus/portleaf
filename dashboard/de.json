@@ -333,5 +333,6 @@
   "quoteWaiting": "Wir warten auf einen neuen Block. Das Angebot wird dann automatisch aktualisiert.",
   "nodeCheck": "Knoten vergleichen",
   "indexName": "Indexer",
-  "indexUse": "Aktivität und DEX-Trades stammen vom Indexer, Guthaben vom RPC."
+  "indexUse": "Aktivität und DEX-Trades stammen vom Indexer, Guthaben vom RPC.",
+  "rpcMissing": "RPC nicht erreichbar"
 }

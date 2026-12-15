@@ -119,7 +119,7 @@ export async function loadPulse(silent=false){
   try{
     const p=await api('pulse?chain='+key+'&blocks='+blocks)
     if(silent&&(document.activeElement.closest('#pulseChart,#rankTable,#latestRows')||$('sheet').open))return
-    if(silent&&ui.pulse?.height===p.height&&ui.pulse?.indexOnly===p.indexOnly&&ui.pulse?.cachedStale===p.cachedStale&&ui.pulse?.blocks===p.blocks&&$('pulseChart')?.querySelector('.stats'))return
+    if(silent&&ui.pulse?.height===p.height&&ui.pulse?.tip===p.tip&&ui.pulse?.indexOnly===p.indexOnly&&ui.pulse?.cachedStale===p.cachedStale&&ui.pulse?.blocks===p.blocks&&$('pulseChart')?.querySelector('.stats'))return
     if(version!==ui.version)return
     if(p.chain!==chainId()||p.blocks!==blocks||p.bins.length!==24)throw Error('wrongData')
     ui.pulse=p
@@ -143,7 +143,7 @@ export async function loadPulse(silent=false){
       rankClick($('rankTable'),p,key)
     }
     if($('chainTotals')){
-      $('chainTotals').innerHTML=line('networkLabel',chainId())+line('latestHeight','#'+number(p.tip))+
+      $('chainTotals').innerHTML=line('networkLabel',chainId())+line('latestHeight',p.tip?'#'+number(p.tip):'—')+
         (p.indexOnly?line('indexName','#'+number(p.height)):line('lag',number(p.lag)))+line('period',number(Math.round((p.ended-p.began)/60))+' '+t('minutes'))+
         line('nonempty',number(p.busyBlocks)+' / '+number(p.blocks))+line('totalGas',value(p.fees)+' GNOT')+line('apps',number(p.appCount))+
         line('aGas',number(BigInt(p.gasUsed)))+line('aSend',value(p.bankSent)+' GNOT')+msg('aDirect')+
@@ -249,7 +249,7 @@ export function loadSwap(auto=true){
       '<div class="kv"><span>'+t('poolSlippage')+'</span><div class="segment">'+[10,50,100].map(n=>'<button aria-pressed="'+(n===tolerance)+'" data-slip="'+n+'">'+percentage(n)+'</button>').join('')+'</div></div>'+
       (Number.isFinite(diff)?line('poolDiff',number(diff,{maximumFractionDigits:3,signDisplay:'exceptZero'})+'%'):'')+
       '<p>'+t('minHelp')+' '+t('poolNote')+'</p></details>'
-    on('renew',refresh)
+    on('renew',()=>refresh())
     for(const el of terms.querySelectorAll('[data-slip]'))el.onclick=()=>{
       tolerance=Number(el.dataset.slip)
       show(q)
@@ -258,17 +258,18 @@ export function loadSwap(auto=true){
     }
     $('tradeError').innerHTML=diff < -3?warn('wideDifference'):''
   }
-  const pause=()=>{
-    pausedAt=ui.live?.height||0
+  const pause=(attempt=0,delay=0)=>{
+    pausedAt={height:ui.live?.height||0,attempt,after:now()+Math.max(delay,attempt*5)}
     $('tradeError').innerHTML=warn('quoteWaiting')
     button.textContent=t('refreshPrice')
   }
   // Only retry an unchanged, read-only estimate. Edits, chain switches and
   // navigation discard the pending estimate. No wallet or signing calls here.
   button.addEventListener('market-resumed',()=>{
-    if(pausedAt!==null&&ui.live?.height>pausedAt&&key===ui.key&&input.isConnected)refresh(true)
+    if(pausedAt&&ui.live?.height>pausedAt.height&&now()>=pausedAt.after&&key===ui.key&&input.isConnected)
+      refresh(pausedAt.attempt+1)
   })
-  const refresh=async(resuming=false)=>{
+  const refresh=async(attempt=0)=>{
     if(!input.isConnected)return
     dirty()
     const run=seq
@@ -303,7 +304,7 @@ export function loadSwap(auto=true){
       if(!input.isConnected||run!==seq)return
       button.disabled=false
       button.textContent=t('quoteNow')
-      if(resuming!==true&&['stale','expired'].includes(e.message))pause()
+      if(attempt<3&&['stale','expired','unavailable'].includes(e.message))pause(attempt,e.retryAfter)
       else $('tradeError').innerHTML=warn(err(e))
     }
   }

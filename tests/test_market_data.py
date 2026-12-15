@@ -180,6 +180,50 @@ class MarketData(TestCase):
                 self.assertIsNone(live.analytics(bad)['indexed'])
                 self.assertNotIn('indexHeight',bad)
 
+    def test_missing_rpc_exposes_only_verified_activity(self):
+        data = dict(latestBlockHeight=500, getBlocks=blocks(496,500))
+        with patch.object(chain,'tip',side_effect=Unavailable('network')), \
+                patch.object(chain,'graph',return_value=data), \
+                patch.object(live.time,'time',return_value=NOW+3):
+            item = live.latest(Snapshots(),'main')
+            self.assertTrue(item['rpcUnavailable'] and item['delayed'] and item['indexOnly'])
+            self.assertEqual((item['chain'], item['indexHeight'], item['indexTime']), ('gnoland-1',500,NOW))
+            for key in ('height','time','indexed','lag'):
+                self.assertIsNone(item[key])
+            book = live.Rolling()
+            with self.assertRaisesRegex(Unavailable,'index'):
+                book.get('main',240,item)
+            feed = live.analytics(item)
+            with patch.object(chain,'window',return_value=(blocks(261,500),[])):
+                pulse = book.get('main',240,feed)
+                self.assertEqual((pulse['tip'],pulse['height'],pulse['lag']),(None,500,None))
+            with patch.object(dex,'events',return_value=(1,NOW-86400,NOW,[])):
+                market = live.timed(dex.Markets().read('main',feed))
+                self.assertFalse(market['delayed'])
+                self.assertEqual(market['height'],500)
+            for k,v in [('chain_id','onyx-1'),('height',495),('time','2099-01-01T00:00:00Z'),
+                        ('num_txs',-3),('time','2004-08-01T00:00:00Z')]:
+                data['getBlocks']=blocks(496,500)
+                data['getBlocks'][1][k]=v
+                with self.assertRaisesRegex(Unavailable,'network'):
+                    live.head('main')
+
+    def test_head_uses_expiring_cache_if_both_sources_are_down(self):
+        clock = [NOW]
+        cache = Snapshots(clock=lambda:clock[0])
+        with patch.object(chain,'tip',return_value=TOP) as tip, \
+                patch.object(chain,'graph',return_value=dict(latestBlockHeight=500,getBlocks=blocks(496,500))) as graph, \
+                patch.object(live.time,'time',side_effect=lambda:clock[0]):
+            self.assertFalse(live.latest(cache,'main')['delayed'])
+            tip.side_effect = graph.side_effect = Unavailable('network')
+            clock[0] += 3
+            fallback = live.latest(cache,'main')
+            self.assertTrue(fallback['cachedStale'] and fallback['delayed'])
+            self.assertEqual(fallback['height'],500)
+            clock[0] += 44
+            with self.assertRaises(Unavailable):
+                live.latest(cache,'main')
+
     def test_rolling_window_rechecks_boundary(self):
         feed=live.Rolling()
         def load(key,first,last):

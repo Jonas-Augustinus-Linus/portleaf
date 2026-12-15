@@ -95,6 +95,6 @@
   "gPart_follow": "Find new replies",
   "gBody_follow": "Latest topics brings together the eight most recently active discussions. Choose “Follow topic” to track future replies in this browser. Select the new reply count to jump to the first one and mark the page as read when you finish. Clearing site data removes this list. Following never creates a transaction.",
   "gPart_nodes": "What “Delayed” means",
-  "gBody_nodes": "After 20 seconds without a fresh block or a lag of more than three blocks in the index, check the time next to each value. Compare nodes checks hashes at one common height. Matching hashes may refer to an old block. If a swap estimate is waiting for a fresh block, it can retry once. This never signs a trade.",
+  "gBody_nodes": "A gap of over 20 seconds or an index lag of more than three blocks triggers a delay warning. If RPC is offline, activity and DEX trades can still update from the indexer. Compare nodes checks hashes at one height. A match can still be old. A failed estimate can retry on up to three newer, synced blocks. No trade is signed.",
   "gFollowing": "Following"
 }

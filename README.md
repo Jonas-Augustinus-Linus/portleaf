@@ -124,7 +124,7 @@ The live indicator turns amber after 20 seconds without a new block, when the in
 
 When all five recent indexed blocks are newer than the public RPC, the dashboard shows both heights and times. Only the activity chart, application rankings and DEX fills can advance on that separate index. Balance reads, wallet cursors, swap quotes and block receipt checks stay bound to the RPC. Pool snapshots identify the two heights. A sample is rejected if block heights skip, timestamps run backwards or chain identifiers differ.
 
-A delayed public block can still be read. A new swap estimate needs a recent block. If a public estimate was refused for an old block, the first fresh update on the same screen can retry that estimate once. Changing the input or switching pages cancels it. The retry only asks for a price. It never authorizes a transfer or opens a signing prompt. The forum and development ledgers can keep working while a public node is behind.
+A delayed public block can still be read. A new swap estimate needs a recent block. When an estimate expires or its source is unavailable, the same screen can request it again on up to three newer, synchronized blocks. Retries respect the provider’s delay and back off after each attempt. Changing the input or switching pages cancels it. The retry only asks for a price. It never authorizes a transfer or opens a signing prompt. When the public RPC is down, a validated five-block index sample can still power activity and DEX views. RPC height stays blank and the wallet cursor stays paused. The forum and development ledgers can keep working while a public node is behind.
 
 ## Verify
 

@@ -1,7 +1,8 @@
-import {$,ui,t,esc,on,icon,btn,sheet,closeSheet,line,nav,warn,msg,waiting,chainId,api,err,number,formatTime,value,appName,copy,saveBlob,invoke,printButton,storageLines} from './widgets.js'
+import {featureCSS,$,ui,t,esc,on,icon,btn,sheet,closeSheet,line,nav,warn,msg,waiting,chainId,api,err,number,formatTime,value,appName,copy,saveBlob,invoke,printButton,storageLines} from './widgets.js'
 import {unpackHash,chains,receiptVersion} from './connect.js'
 
 export function lookup(){
+  featureCSS('details')
   sheet(t('lookup'),msg('hashHint')+'<label class="input-label">'+chainId()+'<input id="hashBox" class="entry mono" maxlength="70" spellcheck="false" autocomplete="off"></label><div id="hashIssue"></div>'+btn('findTx','lookup','search','main wide')+
     '<hr><label for="receiptFile" class="input-label">'+t('vSelect')+'</label>'+msg('vHint')+'<input type="file" id="receiptFile" class="entry" accept=".txt,.json,application/json,text/plain"><div id="receiptFileResult" role="status"></div>'+
     '<a class="go" id="offlineTool" href="/Portleaf-offline.html" download="Portleaf-offline.html">'+icon('save',16)+t('vOffline')+'</a>')
@@ -25,6 +26,7 @@ export function lookup(){
 }
 
 export async function showReceipt(hash,key=ui.key,back=null){
+  featureCSS('details')
   const v=sheet(t('receipt'),waiting('verifying'))
   try{
     const row=await api('record',{chain:key,hash})

@@ -6,6 +6,7 @@ import time
 from . import chain
 from .transport import Invalid, Unavailable
 
+BAD_DATA = (Unavailable, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError)
 LATEST = ('{latestBlockHeight getBlocks(where:{height:{gt:0}},order:{height:DESC},limit:5)'
           '{height time chain_id num_txs}}')
 
@@ -13,7 +14,11 @@ LATEST = ('{latestBlockHeight getBlocks(where:{height:{gt:0}},order:{height:DESC
 def head(key):
     with ThreadPoolExecutor(2) as executor:
         future = executor.submit(chain.graph, key, LATEST, timeout=5)
-        tip = chain.tip(key, strict=False)
+        try:
+            tip = chain.tip(key, strict=False)
+        except BAD_DATA:
+            # A missing RPC head cannot authorize a wallet cursor or a quote.
+            tip = dict(chain=chain.network(key)['id'], height=None, time=None, rpcUnavailable=True)
         try:
             data = future.result()
             indexed = chain.integer(data['latestBlockHeight'])
@@ -25,14 +30,14 @@ def head(key):
                         row['chain_id'] != tip['chain'] or chain.integer(row['num_txs']) > 100000):
                     raise Unavailable('index')
             recent = [b for b in blocks if b['height'] <= indexed]
-            blocks = [b for b in recent if b['height'] <= tip['height']]
+            blocks = [b for b in recent if b['height'] <= (tip['height'] or 0)]
             if not blocks:
                 # During a coordinated upgrade the public RPC can still report
                 # the old chain head while the index has hundreds of new blocks.
                 # Keep the wallet cursor unset. Only analytics may use these rows.
                 times = [chain.moment(b['time']) for b in recent]
                 if (not times or times != sorted(times, reverse=True) or
-                        times[-1] < tip['time'] or times[0] > time.time()+10 or
+                        times[-1] < (tip['time'] or 1) or times[0] > time.time()+10 or
                         recent[0]['height'] >= 2**53):
                     raise Unavailable('index')
                 return dict(tip, indexed=None, lag=None, blocks=[], indexOnly=True,
@@ -41,7 +46,9 @@ def head(key):
             when = [chain.moment(b['time']) for b in blocks]
             if when != sorted(when,reverse=True) or when[0] > tip['time']+1:
                 raise Unavailable('index')
-        except (Unavailable, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError):
+        except BAD_DATA:
+            if tip.get('rpcUnavailable'):
+                raise Unavailable('network') from None
             return dict(tip, indexed=None, lag=None, blocks=[])
         end = blocks[0]['height']
         return dict(tip, indexed=end, lag=tip['height'] - end,
@@ -50,7 +57,8 @@ def head(key):
 
 def timed(row, seconds=25):
     """A fresh HTTP response can contain an old block during a network halt."""
-    return dict(row, delayed=bool(row.get('cachedStale') or abs(time.time()-row['time'])>seconds))
+    return dict(row, delayed=bool(row.get('rpcUnavailable') or row.get('cachedStale') or
+                                  abs(time.time()-row['time'])>seconds))
 
 
 def latest(cache, key):

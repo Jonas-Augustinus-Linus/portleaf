@@ -95,6 +95,6 @@
   "gPart_follow": "Neue Antworten finden",
   "gBody_follow": "„Neueste Themen“ zeigt die acht zuletzt aktiven Diskussionen. „Thema merken“ speichert den Lesestand in diesem Browser. Über die Anzahl neuer Antworten gelangst du zur ersten. Markiere die Seite danach als gelesen. Das Löschen der Websitedaten entfernt die Liste. Es entstehen keine Gebühren.",
   "gPart_nodes": "Verzögerte Daten erkennen",
-  "gBody_nodes": "Nach 20 Sekunden ohne neuen Block oder bei mehr als drei Blöcken Rückstand des Index die Uhrzeit am jeweiligen Wert prüfen. „Knoten vergleichen“ prüft Hashes auf derselben Höhe. Auch ein älterer Block kann übereinstimmen. Eine wartende Tauschanfrage kann einmal neu berechnet werden. Es wird nichts signiert.",
+  "gBody_nodes": "Eine Pause über 20 Sekunden oder ein Rückstand des Indexers von mehr als drei Blöcken löst eine Warnung aus. Bei RPC-Ausfall kann der Indexer weiterhin Aktivitäten und DEX-Trades liefern. Der Knotenvergleich prüft Hashes auf gleicher Höhe. Auch identische Hashes können alt sein. Eine fehlgeschlagene Kursabfrage wird bei neuen synchronisierten Blöcken bis zu dreimal wiederholt. Es wird keine Transaktion signiert.",
   "gFollowing": "Gemerkt"
 }

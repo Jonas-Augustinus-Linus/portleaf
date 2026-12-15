@@ -11,7 +11,7 @@ const chain='gnoland-1',id='0123456789abcdef'
     p.setDefaultTimeout(12000)
     const errors=[]
     let baseTime=Math.floor(Date.now()/1000),height=2300800,clock=baseTime,block=baseTime
-    let reads=0,reserves=0,comparisons=0,ahead=0
+    let reads=0,reserves=0,comparisons=0,ahead=0,noRpc=false,failedReads=0
     const quotes=[]
     await p.addInitScript(instant=>{
       window.current=instant
@@ -26,6 +26,10 @@ const chain='gnoland-1',id='0123456789abcdef'
         assert.equal(req.method(),'POST')
         const params=req.postDataJSON()
         quotes.push(params)
+        if(failedReads){
+          failedReads--
+          return route.fulfill({status:503,headers:{'Retry-After':'7'},json:{error:'unavailable'}})
+        }
         if(clock-block>25)return route.fulfill({status:503,json:{error:'stale'}})
         return send({...head,asset:'WUGNOT',in:'1000000',out:'4000000',minimum:'3980000',
           router:'gno.land/r/gnoswap/router',method:'DrySwapRoute',
@@ -46,6 +50,7 @@ const chain='gnoland-1',id='0123456789abcdef'
       }
       if(url.pathname==='/live/head'){
         reads++
+        if(noRpc)Object.assign(head,{height:null,time:null,rpcUnavailable:true})
         if(ahead)return send({...head,indexOnly:true,indexHeight:ahead,indexTime:clock,lag:null,indexed:null,delayed:true})
         return send({...head,indexed:height,lag:0,blocks:[[height,block,0]]})
       }
@@ -54,7 +59,7 @@ const chain='gnoland-1',id='0123456789abcdef'
           fee:3000,last:'0.25',high:'0.25',low:'0.25',volume:'250000',time:baseTime-20,count:1,buys:1,
           trades:[{buy:true,base:'1000000',quote:'250000',price:'0.25',time:baseTime-20,height:2300799}]}
         const version='aaaaaaaaaaaaaaaaaaaaaaaa'
-        const fresh=ahead?{height:ahead,time:clock,rpcHeight:height,indexOnly:true}:{}
+        const fresh=ahead?{height:ahead,time:clock,rpcHeight:noRpc?null:height,indexOnly:true}:{}
         return send({...head,...fresh,version,start:block-86400,pairs:url.searchParams.has('version')?undefined:[pair]})
       }
       if(url.pathname==='/live/pair'){
@@ -116,6 +121,18 @@ const chain='gnoland-1',id='0123456789abcdef'
     assert.equal(split.height,ahead)
     assert.equal(split.balances.delayed,true)
     assert.equal(split.delayed,false)
+    noRpc=true
+    ahead++
+    await p.evaluate(()=>{location.hash='dex'})
+    await p.waitForFunction(()=>document.querySelector('#headStatus')?.innerText.includes('RPC unavailable'))
+    assert.match(await p.innerText('#sourcesAt'),/RPC unavailable.*Indexer #2,301,303/)
+    assert.doesNotMatch(await p.innerText('#sourcesAt'),/1970|#0\b/)
+    await p.waitForFunction(()=>document.querySelector('#dexTime')?.innerText.includes('2,301,303'))
+    const offline=await snapshot('#snapshotPool')
+    assert.equal(offline.indexOnly,true)
+    assert.equal(offline.rpcHeight,null)
+    assert.equal(offline.height,ahead)
+    noRpc=false
     ahead=0
     console.log('PASS indexer moves ahead while wallet and reserve height stay on RPC')
     block=clock
@@ -153,6 +170,36 @@ const chain='gnoland-1',id='0123456789abcdef'
     assert.equal(await p.inputValue('#sellAmount'),'2')
     assert.equal(quotes.length,3)
     console.log('PASS first fresh block retries one estimate only. New input cancels it.')
+    await p.fill('#sellAmount','1')
+    await tick(28)
+    await p.click('#getQuote')
+    await p.waitForSelector('#tradeError .warning')
+    assert.equal(quotes.length,4)
+    failedReads=1
+    await tick(4,true)
+    await p.waitForFunction(()=>document.querySelector('#tradeError')?.innerText.includes('fresh block')&&!document.querySelector('#getQuote').disabled)
+    assert.equal(quotes.length,5)
+    await tick(6,true)
+    assert.equal(quotes.length,5)
+    await tick(4,true)
+    await p.waitForSelector('#renew')
+    assert.deepEqual(quotes,Array(6).fill({chain:'main',asset:'WUGNOT',amount:'1'}))
+    assert.equal(await p.innerText('#result'),'4')
+    assert.equal(await p.locator('#sheet[open], #submitSwap').count(),0)
+    console.log('PASS transient RPC failure honors Retry-After and recovers without a signature')
+    failedReads=5
+    await p.click('#renew')
+    await p.waitForSelector('#tradeError .warning')
+    for(let n=0;n<3;n++){
+      await tick(12,true)
+      await p.waitForFunction(()=>!document.querySelector('#getQuote').disabled&&!!document.querySelector('#tradeError .warning'))
+      assert.equal(quotes.length,8+n)
+    }
+    await tick(30,true)
+    assert.equal(quotes.length,10)
+    assert.equal(await p.innerText('#result'),'—')
+    assert.equal(await p.locator('#sheet[open], #submitSwap').count(),0)
+    console.log('PASS up to three automatic price requests on newer healthy blocks')
     await p.evaluate(()=>{location.hash='chain'})
     await p.waitForSelector('#compareNodes')
     assert.equal(comparisons,0)

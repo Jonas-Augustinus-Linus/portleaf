@@ -333,5 +333,6 @@
   "quoteWaiting": "En attente d’un bloc récent. Le devis se mettra à jour automatiquement.",
   "nodeCheck": "Comparer les nœuds",
   "indexName": "Indexeur",
-  "indexUse": "Activité et échanges DEX via l’indexeur, soldes via RPC."
+  "indexUse": "Activité et échanges DEX via l’indexeur, soldes via RPC.",
+  "rpcMissing": "RPC indisponible"
 }

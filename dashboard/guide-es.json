@@ -95,6 +95,6 @@
   "gPart_follow": "Encontrar respuestas nuevas",
   "gBody_follow": "Los temas recientes reúnen las ocho conversaciones con actividad más reciente. Pulsa «Seguir tema» y luego el número de nuevas respuestas para ir a la primera. Al terminar, marca la página como leída. La lista se guarda en este navegador y se pierde al borrar los datos del sitio. No se crea ninguna transacción.",
   "gPart_nodes": "Qué significa «con retraso»",
-  "gBody_nodes": "Si pasan 20 segundos sin bloques nuevos o el índice se retrasa más de tres bloques, revisa la hora de cada dato. «Comparar nodos» contrasta los hashes a la misma altura. Los hashes pueden coincidir en un bloque antiguo. Una estimación en espera puede repetirse una vez sin firmar la operación.",
+  "gBody_nodes": "Si pasan más de 20 segundos sin un bloque o el indexador se retrasa más de tres bloques, verás un aviso. Si falla el RPC, el indexador puede seguir mostrando actividad y operaciones DEX. La comparación de nodos verifica los hashes a la misma altura. Aunque coincidan, pueden ser antiguos. Si falla una cotización, se reintenta hasta tres veces con nuevos bloques sincronizados. No se firma ninguna operación.",
   "gFollowing": "Siguiendo"
 }

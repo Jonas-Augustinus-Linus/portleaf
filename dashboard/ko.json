@@ -333,5 +333,6 @@
   "quoteWaiting": "새 블록을 기다리고 있어요. 확인되면 견적을 자동으로 다시 불러옵니다.",
   "nodeCheck": "노드 비교",
   "indexName": "인덱서",
-  "indexUse": "체인 활동과 DEX 체결은 인덱서, 잔액은 RPC 기준입니다."
+  "indexUse": "체인 활동과 DEX 체결은 인덱서, 잔액은 RPC 기준입니다.",
+  "rpcMissing": "RPC 연결 대기"
 }

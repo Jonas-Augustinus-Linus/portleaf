@@ -396,11 +396,12 @@ function liveStatus(head){
     box.textContent=t('offline')
     return
   }
-  const stale=head.delayed||head.cachedStale||Math.abs(Date.now()/1000-head.time)>20||head.lag==null||head.lag>3
+  const stale=head.rpcUnavailable||head.delayed||head.cachedStale||Math.abs(Date.now()/1000-head.time)>20||head.lag==null||head.lag>3
   $('networkDelay').hidden=!stale
-  $('sourcesAt').textContent=head.indexOnly?'RPC #'+number(head.height)+' · '+formatTime(head.time)+
+  $('sourcesAt').textContent=head.indexOnly?(head.rpcUnavailable?t('rpcMissing'):'RPC #'+number(head.height)+' · '+formatTime(head.time))+
     ' / '+t('indexName')+' #'+number(head.indexHeight)+' · '+formatTime(head.indexTime)+' · '+t('indexUse'):t('lagNotice')
   box.className=stale?'late':'synced'
+  if(head.rpcUnavailable){box.textContent=box.title=t('rpcMissing');return}
   box.innerHTML='<i></i><b><span class="liveLabel">'+t(stale?'delayed':'liveNow')+' · </span>#'+number(head.height)+'</b>'+
     '<span>'+formatTime(head.time)+(head.lag>0?' · '+t('indexLag')+' '+number(head.lag):'')+'</span>'
   box.title=chainId()+' · '+formatTime(head.time,true)
@@ -422,7 +423,10 @@ async function refreshVisible(){
   try{
     const p=await api('head?chain='+key,undefined,10000)
     if(version!==ui.version||key!==ui.key)return
-    if(p.chain!==chainId()||!Number.isSafeInteger(p.height)||!Number.isSafeInteger(p.time))throw Error()
+    const valid=n=>Number.isSafeInteger(n)&&n>0
+    if(p.chain!==chainId()||(p.rpcUnavailable?
+      !p.indexOnly||!valid(p.indexHeight)||!valid(p.indexTime)||p.height!==null||p.time!==null||p.indexed!==null:
+      !valid(p.height)||!valid(p.time)))throw Error()
     const before=ui.live
     ui.live=p
     liveStatus(p)
