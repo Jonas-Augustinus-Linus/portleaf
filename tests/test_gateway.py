@@ -1,5 +1,6 @@
 import http.cookiejar
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -7,7 +8,7 @@ import urllib.request as web
 from urllib.error import HTTPError
 from unittest.mock import patch
 
-from gateway import make_gateway
+from gateway import dictionary_json, make_gateway
 
 
 class GatewayTests(unittest.TestCase):
@@ -142,14 +143,26 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(res.headers['Cache-Control'],'no-store')
             self.assertIsNone(res.headers.get('ETag'))
 
-    def test_translation_preload(self):
+    def test_translation_in_document(self):
         for query,expected in [('',b'en'),('lang=ko',b'ko'),('lang=fr&lang=es',b'fr'),('lang=%22%3Etag',b'en')]:
             with self.client.open(self.base+'/?'+query,timeout=4) as res:
                 page=res.read()
                 self.assertIn(b'lang="'+expected+b'"',page)
                 self.assertIn(b'/hub-'+expected+b'.json',page)
+                self.assertNotIn(b'__DICTIONARY__',page)
+                self.assertNotIn(b'as="fetch"',page)
+                scripts=re.findall(rb'<script type="application/json" id="bootDict"[^>]*>(.*?)</script>',page,re.S)
+                self.assertEqual(len(scripts),1)
+                with self.client.open(self.base+'/hub-'+expected.decode()+'.json',timeout=4) as dictionary:
+                    self.assertEqual(json.loads(scripts[0]),json.load(dictionary))
                 self.assertIn(b'/r/demo/portleaf/v1:'+expected,page)
                 self.assertNotIn(b'__LANG__',page)
+
+    def test_embedded_translations_are_data_only(self):
+        phrase={'brackets':'</ScRiPt ><script>alert(1)</script><!-- & <', 'unicode':'불어 « français »'}
+        raw=dictionary_json(json.dumps(phrase,ensure_ascii=False).encode())
+        self.assertNotIn(b'<',raw)
+        self.assertEqual(json.loads(raw),phrase)
 
     def test_browser_language_cookie_and_link(self):
         for header,cookie,query,expected in [

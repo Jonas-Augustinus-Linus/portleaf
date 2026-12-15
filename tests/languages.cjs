@@ -22,11 +22,14 @@ const root='http://127.0.0.1:8188/'
       const r=await p.goto(root+'#forum')
       assert.equal(r.headers()['content-language'],initial)
       await verify(initial)
-      assert.deepEqual(seen.filter(f=>f.startsWith('/hub-')),['/hub-'+initial+'.json'])
+      assert.equal(await p.locator('#bootDict').count(),1)
+      assert.equal(await p.getAttribute('#bootDict','data-source'),'/hub-'+initial+'.json')
+      assert.deepEqual(seen.filter(f=>f.startsWith('/hub-')),[])
       assert.equal((await context.cookies()).filter(x=>x.name==='leaf_lang').length,0)
       if(initial==='ko'){
         await p.selectOption('#lang','fr')
         await verify('fr')
+        assert.deepEqual(seen.filter(f=>f.startsWith('/hub-')),['/hub-fr.json'])
         await p.waitForURL(root+'?lang=fr#forum')
         await p.goto(root+'?lite=1#forum')
         await verify('fr')
@@ -41,9 +44,18 @@ const root='http://127.0.0.1:8188/'
         await verify('ko')
       }
       assert(!seen.some(f=>f.startsWith('/live/')||f.endsWith('.woff2')))
+      const label={en:'Market cap',de:'Marktkapitalisierung',fr:'Capitalisation',ko:'시가총액',es:'Capitalización'}[initial]
+      await p.goto(root+'?lite=1#about')
+      await p.fill('#guideSearch',label)
+      await p.press('#guideSearch','Enter')
+      await p.waitForURL(root+'?lite=1#about/prices')
+      await p.waitForSelector('.guideBody a[href="#dex"]')
+      assert.ok((await p.innerText('.guideBody')).toLocaleLowerCase(initial).includes(label.toLocaleLowerCase(initial)))
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+      assert(!seen.some(f=>f.startsWith('/live/')||f.endsWith('.woff2')))
       assert.deepEqual(errors,[])
       await context.close()
     }
-    console.log('PASS 6 browser preferences, 3G savings, one initial translation, manual preference, link override and reset')
+    console.log('PASS 6 browser preferences, 3G savings, embedded translation, manual preference, link override, reset and market cap guide search')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

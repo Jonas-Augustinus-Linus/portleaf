@@ -11,7 +11,6 @@
 <link rel="modulepreload" href="/widgets.js">
 <link rel="modulepreload" href="/connect.js">
 <link rel="modulepreload" href="/wallet.js">
-<link rel="preload" href="/hub-__LANG__.json" as="fetch" crossorigin>
 <script type="module" src="/dashboard.js"></script>
 </head>
 <body class="hub">
@@ -34,6 +33,7 @@
 <dialog id="sheet" aria-labelledby="sheetTitle"><div id="sheetBody"></div></dialog>
 <dialog id="modal" aria-labelledby="title"><div id="inside"></div></dialog>
 <div id="snack" role="status" hidden></div>
+<script type="application/json" id="bootDict" data-source="/hub-__LANG__.json">__DICTIONARY__</script>
 <noscript><p class="wrap"><a href="/r/demo/portleaf/journal:__LANG__/boards">Portleaf · Forum ↗</a> · <a href="/r/demo/portleaf/v1:__LANG__">Portleaf · Gnoweb ↗</a></p></noscript>
 </body>
 </html>

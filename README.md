@@ -2,7 +2,7 @@
 
 A lightweight dashboard for Gno.land. Browse live blocks, market pairs and project news before connecting a wallet. Inspect an actual transaction, check a file against its receipt or use a separate development chain for practice. On your first visit, the site chooses the first supported browser language in preference order, falling back to English. It also supports Korean, French, German and Spanish. A language you choose in the menu takes priority on future visits. Choose **Browser language** to clear the preference. A supported link setting like `?lang=fr` overrides the language for that visit without changing the saved choice.
 
-The gateway preloads one matching dictionary. Where a browser reports Data Saver or a 3G or slower connection, the dashboard automatically starts in the lightweight view unless you choose otherwise. You can also open [the lightweight DEX](http://127.0.0.1:8188/?lite=1#dex) on any connection.
+The gateway includes one matching dictionary in the first HTML response. Changing the language in the menu can load a different dictionary on demand. Where a browser reports Data Saver or a 3G or slower connection, the dashboard automatically starts in the lightweight view unless you choose otherwise. You can also open [the lightweight DEX](http://127.0.0.1:8188/?lite=1#dex) on any connection.
 
 ## Find a feature
 

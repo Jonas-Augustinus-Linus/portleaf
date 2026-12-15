@@ -75,6 +75,18 @@ def public_file(filename, modified, size, mime):
     return data
 
 
+def asset_bytes(path):
+    filename,mime=STATIC[path]
+    info=filename.stat()
+    return public_file(filename,info.st_mtime_ns,info.st_size,mime)
+
+
+def dictionary_json(content):
+    # Data inside a script element uses the HTML raw text parser, even
+    # with a non-executable MIME type. Never allow a literal closing tag.
+    return content.replace(b'<',b'\\u003c')
+
+
 @lru_cache(maxsize=160)
 def packed(data):
     return gzip.compress(data,compresslevel=9,mtime=0)
@@ -307,10 +319,10 @@ class Handler(BaseHTTPRequestHandler):
         if not write and path in STATIC:
             filename,mime=STATIC[path]
             if not filename.is_file():return self.reply({'error':'missing'},404)
-            info=filename.stat()
-            content=public_file(filename,info.st_mtime_ns,info.st_size,mime)
+            content=asset_bytes(path)
             if path=='/':
-                # Give Chrome the matching translation file without waiting for the module tree.
+                # Embed only the selected public dictionary. A preload plus
+                # fetch can transfer it twice on WebKit.
                 browser=preferred_language(self.headers.get('Accept-Language',''))
                 chosen=next((v for k,v in parse_qsl(qs,keep_blank_values=True) if k=='lang'),'')
                 saved=re.search(r'(?:^|;)\s*leaf_lang=([a-z]{2})(?:;|$)',self.headers.get('Cookie',''))
@@ -319,6 +331,7 @@ class Handler(BaseHTTPRequestHandler):
                 content=content.replace(b'__BROWSER__',browser.encode('ascii'))
                 content=content.replace(b'value="'+lang.encode('ascii')+b'"',b'value="'+lang.encode('ascii')+b'" selected',1)
                 content=content.replace(b'__MODE__',b'preview' if self.server.preview else b'private')
+                content=content.replace(b'__DICTIONARY__',dictionary_json(asset_bytes('/hub-'+lang+'.json')))
                 return self.reply(content,mime=mime,language=lang)
             return self.reply(content,mime=mime,asset=not mime.startswith('text/html'))
         if self.headers.get('Sec-Fetch-Site')=='cross-site' and (write or not journal.journal_reader.PAGE.fullmatch(path)):

@@ -321,9 +321,13 @@ async function render(){
   first=false
 }
 async function localize(lang){
-  const dict=await fetch('/hub-'+lang+'.json')
-  if(!dict.ok)throw Error()
-  ui.dictionary=await dict.json()
+  const path='/hub-'+lang+'.json',boot=$('bootDict')
+  if(boot?.dataset.source===path)ui.dictionary=JSON.parse(boot.textContent)
+  else{
+    const dict=await fetch(path)
+    if(!dict.ok)throw Error()
+    ui.dictionary=await dict.json()
+  }
   ui.lang=lang
   if(ui.preview){
     const d=ui.dictionary

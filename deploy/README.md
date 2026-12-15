@@ -2,7 +2,7 @@
 
 Keep the four services on loopback. Only the gateway belongs behind a private authenticated HTTPS origin. The development nodes use persistent private test keyrings and independent ledger directories. Do not proxy their RPC, native Gnoweb listener or worker ports. Use a separate installation and separate workers for a public demo. See the [isolation checklist](JOURNAL.md).
 
-For the dashboard to follow browser preferences, pass through `Accept-Language` and `Cookie`. A proxy with `proxy_pass_request_headers off` needs explicit rules for both, including `proxy_set_header Accept-Language $http_accept_language;` in nginx. Keep the HTML response private and uncached. Check the `Content-Language` header and the dictionary preload on a fresh request with `Accept-Language: fr-CA` and then with an unsupported language. Expect French first and English second. A manual setting uses the `leaf_lang` cookie and has priority over the browser.
+For the dashboard to follow browser preferences, pass through `Accept-Language` and `Cookie`. A proxy with `proxy_pass_request_headers off` needs explicit rules for both, including `proxy_set_header Accept-Language $http_accept_language;` in nginx. Keep the HTML response private and uncached. Check the `Content-Language` header and the embedded dictionary’s source on a fresh request with `Accept-Language: fr-CA` and then with an unsupported language. Expect French first and English second. A manual setting uses the `leaf_lang` cookie and has priority over the browser.
 
 ## Layout
 
