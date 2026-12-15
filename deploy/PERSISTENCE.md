@@ -31,6 +31,37 @@ The storage integration check uses fresh localhost ports, isolated development w
 
 The journal check starts a separate empty Gno node. It registers test accounts, publishes records and replies, checks nonce conflicts, forces process death, reopens sessions and compares every saved proof after restoring a cold copy. The checks use temporary data only.
 
+### Optional profile for a new v1.9.0 development chain
+
+The installed v1.8.1 ledgers keep their original runtime, validator keys
+and directories. Leave the default build command above unchanged for these
+installations. The public Gno [v1.9.0 release](https://github.com/gnolang/gno/releases/tag/v1.9.0)
+and a local development ledger have different upgrade requirements.
+
+The new profile provisions an Ed25519 consensus key for fresh development
+genesis and verifies its type before boot. It requires the full [v1.9.0
+checkout](https://github.com/gnolang/gno/tree/fc88fda087bf7cc548bf725bde006feff7643ce9)
+and a new output directory. Both profiles validate the selected upstream
+module files. The following commands use fresh scratch state only. The
+disposable setup also requires the compatible `gnodev` tool described in
+the [project instructions](../README.md).
+
+```sh
+export GNOROOT=/absolute/path/to/gno-v1.9.0
+bin=/absolute/path/to/new-runtime/bin
+deploy/build-ledger --fresh-v1.9.0 "$GNOROOT" "$bin"
+(cd "$GNOROOT" && CGO_ENABLED=0 GOWORK=off go build -buildvcs=false -mod=readonly -trimpath -o "$bin/gnokey" ./gno.land/cmd/gnokey)
+export PATH="$bin:$PATH"
+python3 -B tools/check_journal.py
+python3 -B tools/check_storage.py
+```
+
+Use the new profile only in a separate installation with empty state. Do
+not point it at an existing validator, database, credential directory or
+snapshot. The tests restore snapshots within the same runtime profile.
+They do not exercise an in-place consensus upgrade or recovery across versions.
+No mainnet node or transaction is required for these disk checks.
+
 ## Install once
 
 Follow the [layout and private network instructions](README.md). Install root-owned, service-readable code and binaries. Ensure the service can traverse the runtime path and read `__GNO__/gno/gnovm/stdlibs`. Only expose the dashboard through an authenticated private HTTPS proxy. All RPC, peer and Gnoweb listeners bind to loopback.

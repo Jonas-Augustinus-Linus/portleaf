@@ -1,4 +1,4 @@
-// Offline, one-time conversion for the two private Portleaf dev ledgers.
+// Offline, one-time conversion for a private Portleaf dev ledger.
 // Build from the pinned Gno source directory. Reads no wallet or validator keys.
 // Only the unsigned gnodev package is re-issued by a one-use local deployer.
 // Historical user transactions must still verify under the original chain ID.

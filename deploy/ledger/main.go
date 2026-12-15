@@ -17,7 +17,6 @@ import (
 	"github.com/gnolang/gno/gno.land/pkg/gnoland"
 	"github.com/gnolang/gno/tm2/pkg/bft/config"
 	"github.com/gnolang/gno/tm2/pkg/bft/node"
-	"github.com/gnolang/gno/tm2/pkg/bft/privval/signer/local"
 	"github.com/gnolang/gno/tm2/pkg/bft/privval/state"
 	bft "github.com/gnolang/gno/tm2/pkg/bft/types"
 	"github.com/gnolang/gno/tm2/pkg/events"
@@ -54,7 +53,7 @@ func initChain(cfg *config.Config, treasury, realm string) error {
 		return err
 	}
 	pv := cfg.Consensus.PrivValidator
-	signer, err := local.GeneratePersistedFileKey(pv.LocalSignerPath())
+	signer, err := provisionValidator(pv.LocalSignerPath())
 	if err != nil {
 		return err
 	}
@@ -77,7 +76,7 @@ func serve(cfg *config.Config, genesis string) error {
 		return errors.New("expected single-validator dev genesis")
 	}
 	pv := cfg.Consensus.PrivValidator
-	key, err := local.LoadFileKey(pv.LocalSignerPath())
+	key, err := openValidator(pv.LocalSignerPath())
 	if err != nil || key.PubKey.Address() != doc.Validators[0].Address {
 		return errors.New("wrong validator")
 	}

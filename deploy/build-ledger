@@ -1,14 +1,32 @@
 #!/bin/sh
-# Build using a clean Gno v1.8.1 source checkout. No source patches or vendored binaries.
+# Select a pinned source tree. The newer profile is for empty development chains.
 set -eu
-[ "$#" = 2 ] || { echo "usage: deploy/build-ledger GNO_SOURCE OUTPUT_DIR" >&2; exit 2; }
+profile=181
+if [ "${1:-}" = --fresh-v1.9.0 ]; then
+    profile=190
+    shift
+fi
+[ "$#" = 2 ] || { echo "usage: deploy/build-ledger [--fresh-v1.9.0] GNO_SOURCE OUTPUT_DIR" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
+if [ "$profile" = 190 ] && [ -e "$2" ]; then
+    echo "Choose a new output directory for an isolated v1.9.0 build." >&2
+    exit 2
+fi
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
 cd "$1"
-printf '%s\n' \
- '3640db498d3698e527bfc88c2bad6dbcc79aaf7cc59d0f9173c59b55886b4319  go.mod' \
- '6215205bb99f7cc6eaa868cba3faedfb894713b5653e5fb2165d013cde17b83e  go.sum' | sha256sum --check --quiet
+if [ "$profile" = 190 ]; then
+    printf '%s\n' \
+     'a8fd260fd04c235149d1f1975f810100c7087cc8140066ee689ac7506a5c1bd2  go.mod' \
+     '21a7e018ec24a48bbe19a290984448772d3fb85976c4d89c60f51e585126c790  go.sum' | sha256sum --check --quiet
+else
+    printf '%s\n' \
+     '3640db498d3698e527bfc88c2bad6dbcc79aaf7cc59d0f9173c59b55886b4319  go.mod' \
+     '6215205bb99f7cc6eaa868cba3faedfb894713b5653e5fb2165d013cde17b83e  go.sum' | sha256sum --check --quiet
+fi
 export CGO_ENABLED=0 GOWORK=off
-go build -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o "$out/portleaf-node" "$here"/ledger/*.go
+# Explicit files let us build against the selected upstream module with
+# its original go.mod, without editing that checkout or a user's workspace.
+go build -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o "$out/portleaf-node" \
+    "$here/ledger/main.go" "$here/ledger/genesis.go" "$here/ledger/validator$profile.go"
 go build -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o "$out/gnoweb" ./gno.land/cmd/gnoweb
