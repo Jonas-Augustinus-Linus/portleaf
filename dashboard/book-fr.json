@@ -147,5 +147,17 @@
   "fFollowInstructions": "Ouvrez un sujet et sélectionnez « Suivre le sujet ». Les nouvelles réponses apparaîtront ici. La liste reste dans ce navigateur.",
   "fRecentHint": "Les huit sujets les plus actifs récemment, tous forums confondus, classés par ordre d’inscription au registre.",
   "fFollowHint": "Liste enregistrée dans ce navigateur. Sélectionnez le nombre de réponses à lire, puis marquez la page comme lue en bas.",
-  "fPartial": "Certains forums sont indisponibles. La liste peut être incomplète."
+  "fPartial": "Certains forums sont indisponibles. La liste peut être incomplète.",
+  "fNeeded": "Solde estimé nécessaire",
+  "fDeposit": "Dépôt de stockage",
+  "fMaximum": "Maximum requis",
+  "fNewSlot": "Ce message ouvre une nouvelle page de stockage et demande un dépôt plus élevé.",
+  "fTestOnly": "Chaîne de développement. Vous ne payez rien en argent réel.",
+  "fCostDetails": "Les frais sont dépensés. Le dépôt reste bloqué tant que le message est conservé. La conversion est indicative. Aucun paiement réel.",
+  "fDraftCost": "Marquez une pause en écrivant pour voir le coût. Avant confirmation, seules les longueurs sont envoyées.",
+  "fEstimating": "Estimation selon la taille du message…",
+  "fNoEstimate": "Estimation indisponible. Gardez votre brouillon ouvert et réessayez l’aperçu.",
+  "fReprice": "L’estimation a changé. Rien n’a été publié. Revenez au brouillon pour vérifier le nouveau montant.",
+  "fActual": "Total dépensé et bloqué",
+  "fLocked": "Dépôt bloqué"
 }

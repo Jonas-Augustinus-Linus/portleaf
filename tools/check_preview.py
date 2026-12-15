@@ -37,7 +37,7 @@ def main():
                     'CREDENTIALS_DIRECTORY'):
         os.environ.pop(setting, None)
     os.environ.setdefault('BROWSER_CHANNEL', 'chrome')
-    for folder in (ROOT / 'realm', ROOT / 'native', ROOT / 'journal'):
+    for folder in (ROOT / 'realm', ROOT / 'native', ROOT / 'journal', ROOT / 'forum'):
         run('gno', 'fmt', '-diff', '.', cwd=folder)
         run('gno', 'lint', '.', cwd=folder)
         run('gno', 'test', '-v', '.', cwd=folder)

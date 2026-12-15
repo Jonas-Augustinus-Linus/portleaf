@@ -6,7 +6,7 @@ const guide={
   trade:{routes:['swap','lab','dex'],parts:['pair','minimum','review'],links:[['GnoSwap','https://gnoswap.io/']]},
   prices:{routes:['prices','dex','chain','bridgeView','news'],parts:['price','dex','blocks','nodes','bridge','updates'],links:[['CoinGecko','https://www.coingecko.com/en/coins/gno-land'],['GnoSwap · TWAP','https://docs.gnoswap.io/references/twap'],['Gno RPC','https://docs.gno.land/resources/gnoland-networks/'],['Gno · Solana','https://github.com/gnolang/bridges']]},
   records:{routes:['record','drive'],parts:['bytes','links','save','cost','proof'],links:[['Gno · Storage','https://docs.gno.land/resources/storage-deposit/'],['YouTube','https://support.google.com/youtube/answer/55770']]},
-  forum:{routes:['forum','forum/help','forum/following'],parts:['community','follow','permanent','hide']},
+  forum:{routes:['forum','forum/help','forum/following'],parts:['community','postCost','follow','permanent','hide']},
   safety:{routes:['record','transfer'],parts:['separate','access','privacy','keys']},
   disclaimer:{routes:[],parts:['independent','value','rights','availability','third']}
 }

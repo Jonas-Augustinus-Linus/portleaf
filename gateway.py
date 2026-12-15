@@ -33,7 +33,7 @@ STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
 for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
-for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','journal.js','compose.js','journal.css','forum.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
+for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','journal.js','compose.js','journal.css','forum.js','post-cost.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
 LANGUAGES=('en','de','fr','ko','es')
 for lang in LANGUAGES:
@@ -232,6 +232,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def public(self,path,params):
         cache=self.server.snapshots
+        if path=='/live/fiat':
+            if params:raise Invalid('params')
+            return live.timed(cache.get('fiat',markets.fiat,180,900,provider='coingecko'),300)
         if path=='/live/valuations':
             if params!={'chain':'main'}:raise Invalid('params')
             return dex.valuations(cache)

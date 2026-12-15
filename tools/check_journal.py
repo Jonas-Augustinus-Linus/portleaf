@@ -71,7 +71,13 @@ def execute(root):
         return {'actor':i, 'address':s['address'], 'nonce':s['nonce']}
 
     def post(i, index, board, text, title=''):
-        return call('post',dict(base(i), board=board, topic=index, text=text, title=title, digest=sha(text.encode())))
+        request = f'estimate/{board}/{index}/{len(title.encode())}/{len(text.encode())}'
+        quote = call(request)
+        proof = call('post',dict(base(i), board=board, topic=index, text=text, title=title,
+                                 digest=sha(text.encode()), estimate=quote))
+        check(int(proof['gasFee'])==quote['fee'] and int(proof['maxDeposit'])==quote['cap']
+              and 0<int(proof['locked'])<=quote['cap'], 'reviewed amount exceeded')
+        return proof
 
     def transfer_once():
         try:

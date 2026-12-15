@@ -96,5 +96,7 @@
   "gBody_follow": "„Neueste Themen“ zeigt die acht zuletzt aktiven Diskussionen. „Thema merken“ speichert den Lesestand in diesem Browser. Über die Anzahl neuer Antworten gelangst du zur ersten. Markiere die Seite danach als gelesen. Das Löschen der Websitedaten entfernt die Liste. Es entstehen keine Gebühren.",
   "gPart_nodes": "Verzögerte Daten erkennen",
   "gBody_nodes": "Eine Pause über 20 Sekunden oder ein Rückstand des Indexers von mehr als drei Blöcken löst eine Warnung aus. Bei RPC-Ausfall kann der Indexer weiterhin Aktivitäten und DEX-Trades liefern. Der Knotenvergleich prüft Hashes auf gleicher Höhe. Auch identische Hashes können alt sein. Eine fehlgeschlagene Kursabfrage wird bei neuen synchronisierten Blöcken bis zu dreimal wiederholt. Es wird keine Transaktion signiert.",
-  "gFollowing": "Gemerkt"
+  "gFollowing": "Gemerkt",
+  "gPart_postCost": "Kosten vor dem Veröffentlichen prüfen",
+  "gBody_postCost": "Bei einer Schreibpause siehst du Gasgebühr und Speicherpfand. Die Entwicklungskette simuliert einen Beitrag mit gleicher Länge von Titel und Text in Bytes. Für die ersten 128 Beiträge und Antworten ist Platz reserviert. Danach steigt das Pfand beim Anlegen einer neuen Speicherseite, jeweils nach 16 Einträgen. Nur das Testkonto wird belastet. Der Text wird erst nach Bestätigung gesendet. Die Themenlisten lassen sich aus der Blockchain wiederherstellen."
 }

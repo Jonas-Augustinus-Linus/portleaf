@@ -140,7 +140,7 @@ def prepare(root, folder, key, source):
         # The first boot is the only one allowed to create the disk databases.
         for first in (True, False):
             ledger = Ledger(stage, folder, key, bootstrap=first)
-            node = node_class(folder)(ledger=ledger)
+            node = JournalNode(ledger=ledger, install=first) if folder == 'journal' else node_class(folder)(ledger=ledger)
             try:
                 actual = snapshot(node, folder, ledger.owners)
                 require(actual == record['evidence'], 'restored ledger differs from source')
@@ -179,7 +179,9 @@ def fresh(root, folder, key, *, examples=True):
     require(not (private(root) / 'live').exists(), 'refusing to replace live data')
     with tempfile.TemporaryDirectory(dir=root, prefix='initial-') as tmp:
         source = Path(tmp) / 'export'
-        node = node_class(folder)()
+        # Convert the existing single-realm genesis first. Provision the second
+        # package only on the new persistent dev chain, before exposing it.
+        node = JournalNode(compact=False) if folder == 'journal' else node_class(folder)()
         try:
             if folder == 'realm' and examples:
                 for name in ('Studio.webp', 'Orbit.mp4', 'Horizon.webp'):
@@ -202,6 +204,29 @@ def file_digests(directory):
         else:
             require(item.is_dir(), 'unexpected file type')
     return checks
+
+
+def add_forum(root, key):
+    """Install the compact realm in place, never reissue existing entries."""
+    from forum_index import ForumIndex
+    backup(root, 'journal', key)
+    ledger = Ledger(root/'live', 'journal', key)
+    node = JournalNode(ledger=ledger, compact=False)
+    try:
+        before = snapshot(node, 'journal', ledger.owners)
+        node.book = ForumIndex(node, install=True)
+        after = snapshot(node, 'journal', ledger.owners)
+        if not node.book.compact:
+            require(before == after, 'original journal changed')
+        count = len(node.book.compact)
+    finally:
+        node.close()
+    result = verify_live(root/'live', 'journal', key)
+    require(result['digest'] == hashlib.sha256(encode(after)).hexdigest(),
+            'journal changed across restart')
+    result['compactPosts'] = count
+    backup(root, 'journal', key)
+    return result
 
 
 def verify_live(root, folder, key):
@@ -276,7 +301,7 @@ def backup(root, folder, key):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('init', 'import', 'verify', 'backup', 'restore'))
+    parser.add_argument('action', choices=('init', 'import', 'verify', 'backup', 'restore', 'add-forum'))
     parser.add_argument('folder', choices=ROLE)
     parser.add_argument('--snapshot')
     args = parser.parse_args()
@@ -284,7 +309,11 @@ def main():
         parser.error('Only restore requires --snapshot')
     root = service_directory()
     key = password_from_service()
-    if args.action == 'backup':
+    if args.action == 'add-forum':
+        if args.folder != 'journal':
+            parser.error('add-forum is only for a private journal')
+        result = add_forum(root, key)
+    elif args.action == 'backup':
         result = backup(root, args.folder, key)
     elif args.action == 'init':
         result = fresh(root, args.folder, key)

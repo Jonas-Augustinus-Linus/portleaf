@@ -147,5 +147,17 @@
   "fFollowInstructions": "Ein Thema öffnen und „Thema merken“ wählen. Neue Antworten erscheinen hier. Die Liste bleibt in diesem Browser.",
   "fRecentHint": "Die letzten acht Themen mit neuen Beiträgen aus allen Foren, nach dem neuesten Eintrag in der Blockchain sortiert.",
   "fFollowHint": "Diese Liste bleibt in diesem Browser. Über die Anzahl neuer Antworten weiterlesen und dann die Seite unten als gelesen markieren.",
-  "fPartial": "Einige Foren sind nicht erreichbar. Die Liste ist möglicherweise unvollständig."
+  "fPartial": "Einige Foren sind nicht erreichbar. Die Liste ist möglicherweise unvollständig.",
+  "fNeeded": "Benötigtes Guthaben (ca.)",
+  "fDeposit": "Speicherpfand",
+  "fMaximum": "Maximal benötigt",
+  "fNewSlot": "Dieser Beitrag beginnt eine neue Speicherseite. Das Pfand ist daher höher.",
+  "fTestOnly": "Nur auf der Entwicklungskette. Es wird kein echtes Geld abgebucht.",
+  "fCostDetails": "Die Gasgebühr wird verbraucht. Das Pfand bleibt für die Dauer der Speicherung gebunden. Die Umrechnung dient zur Orientierung. Keine echte Zahlung.",
+  "fDraftCost": "Eine kurze Schreibpause zeigt die Kosten. Vor der Bestätigung werden nur die Textlängen übertragen.",
+  "fEstimating": "Kosten werden anhand der Beitragsgröße berechnet…",
+  "fNoEstimate": "Kosten derzeit nicht verfügbar. Lass den Entwurf offen und versuche die Vorschau erneut.",
+  "fReprice": "Die Schätzung hat sich geändert. Es wurde nichts veröffentlicht. Prüfe den neuen Betrag im Entwurf.",
+  "fActual": "Verbraucht und gebunden",
+  "fLocked": "Gebundenes Pfand"
 }

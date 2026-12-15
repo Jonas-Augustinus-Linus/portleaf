@@ -11,7 +11,7 @@ For the dashboard to follow browser preferences, pass through `Accept-Language` 
 | `/srv/portleaf/current-dashboard` | Read-only source including the root Python files, `hub`, `dashboard` and `web` |
 | `/srv/portleaf/current-lab` | Read-only source including `*.py` at the repository root, `realm`, `examples` and `web` |
 | `/srv/portleaf/current-native` | Read-only source including `*.py` at the repository root and `native` |
-| `/srv/portleaf/current-journal` | Read-only source including the root Python files, `hub`, `dashboard`, `web` and `journal` |
+| `/srv/portleaf/current-journal` | Read-only source including the root Python files, `hub`, `dashboard`, `web`, `journal` and `forum`. See [in-place upgrade](JOURNAL.md#upgrade-an-existing-journal). |
 | `__GNO__/bin` and `__GNO__/gno` | Matching `gnokey`, `gnodev`, `portleaf-node`, `gnoweb` executables and Gno v1.8.1 source |
 | `/var/lib/portleaf-ROLE` for `lab`, `native` and `journal` | Per-service `live/` data, plus up to three recent cold copies under `snapshots/` |
 | `/etc/portleaf/ROLE.cred` for each ledger | Host-encrypted keyring credentials required at every boot |

@@ -15,7 +15,7 @@ export const when=time=>'<time datetime="'+new Date(time*1000).toISOString()+'">
 const explain={
   amount:'badAmount',recipient:'jRecipientErr',conflict:'jConflict',wallet:'jWalletErr',balance:'jBalanceErr',name:'jNameErr',
   text:'fBodyErr',link:'jLinkErr',size:'jSizeErr',digest:'mismatch',mismatch:'mismatch',missing:'jMissing',topic:'jMissing',
-  full:'jFull',busy:'jBusy',rate:'rate',format:'jFormat',unknown:'jUncertain',secret:'jSecret'
+  full:'jFull',busy:'jBusy',rate:'rate',format:'jFormat',unknown:'jUncertain',secret:'jSecret',estimate:'fNoEstimate',reprice:'fReprice'
 }
 let actor=0
 export const problem=e=>t(explain[e?.message]||'unavailable')
@@ -23,6 +23,7 @@ export async function journal(path,body){
   const write=body!==undefined
   try{
     const options={cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(write?95000:25000)}
+    if(!write&&path.startsWith('estimate/'))Object.assign(options,{credentials:'omit',signal:AbortSignal.timeout(10000)})
     if(write)Object.assign(options,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'application/json','X-Portleaf':'journal'}})
     const response=await fetch('/journal/'+path,options)
     const result=await response.json().catch(()=>null)
@@ -59,7 +60,7 @@ export function bindIdentity(s,change){
 }
 export function cost(s,action,bytes=0){
   const f=s.fees,fee=action==='save'?(bytes<=f.threshold?f.small:f.large):f[action]
-  const cap=action==='post'?f.postCap:f.baseCap+(action==='save'?bytes*f.byteCap:0)
+  const cap=f.baseCap+(action==='save'?bytes*f.byteCap:0)
   return '<div class="feeGrid">'+line('gasFee',coins(fee))+line('jCap',coins(cap))+'</div>'+msg('jTestFee')
 }
 export function shareURL(hash){
@@ -77,7 +78,15 @@ export function failPage(e,back){
 }
 export async function checkProof(p,expectedID,expectedHash){
   const r=p?.entry
-  if(!r||p.format!=='portleaf.journal.v1'||p.network!=='dev'||p.realm!==realm||!Number.isSafeInteger(r.id)||r.id<1||!address(r.owner)||!Number.isSafeInteger(r.height)||!validTx(p.transaction)||
+  const compact=p?.format==='portleaf.forum.v1'
+  if(compact){
+    if(r?.kind!=='post'||p.realm!=='gno.land/r/demo/portleaf/forum'||!Number.isSafeInteger(p.sourceId)||
+      p.sourceId<1||p.sourceId>r.id||r.size>4096||r.mime!=='text/plain'||
+      !['gasFee','maxDeposit','locked','gasUsed'].every(k=>typeof p[k]==='string'&&/^[1-9][0-9]{0,8}$/.test(p[k]))||
+      Number(p.locked)>Number(p.maxDeposit)||Number(p.maxDeposit)>600000||
+      Number(p.gasFee)>30000||Number(p.gasUsed)>Number(p.gasFee)*1000)throw Error('mismatch')
+  }else if(p?.format!=='portleaf.journal.v1'||p.realm!==realm)throw Error('mismatch')
+  if(!r||p.network!=='dev'||!Number.isSafeInteger(r.id)||r.id<1||!address(r.owner)||!Number.isSafeInteger(r.height)||!validTx(p.transaction)||
     (expectedID!=null&&r.id!==expectedID)||(expectedHash&&expectedHash!==p.transaction))throw Error('mismatch')
   if(r.kind==='send'){
     if(!address(r.to)||!/^[1-9]\d{0,12}$/.test(r.amount))throw Error('mismatch')
@@ -95,16 +104,21 @@ async function activate(s){
   return fresh
 }
 // A wallet is enrolled only after the user explicitly opts into writing on dev.
-export function review(s,action,data,summary,done,back=closeSheet){
+export function review(s,action,data,summary,done,back=closeSheet,showCost){
   const writing=action!=='send'
   const size=action==='post'?encode(data.text).length:action==='save'?unpack(data.content).length:0
-  const body=summary+(s.active?line('from','<code>'+esc(s.address)+'</code>'):msg('jNew'))+
-    (writing?line('jBytes',number(size)+' B')+line('SHA-256','<code>'+esc(data.digest)+'</code>'):'')+
-    cost(s,action,size)+(writing?warn(action==='post'?'fWarning':'jWarning'):warn('noStable'))+
+  const meta=action==='post'?'<details class="postDigest"><summary>'+t('jBytes')+' · '+number(size)+' B · SHA-256</summary><code>'+esc(data.digest)+'</code></details>':
+    writing?line('jBytes',number(size)+' B')+line('SHA-256','<code>'+esc(data.digest)+'</code>'):''
+  const body=(action==='post'?'<div id="reviewCost"></div>':'')+summary+(s.active?line('from','<code>'+esc(s.address)+'</code>'):msg('jNew'))+
+    meta+
+    (action==='post'?'':cost(s,action,size))+(writing?warn(action==='post'?'fWarning':'jWarning'):warn('noStable'))+
     '<label class="commit-box"><input id="consent" type="checkbox"><span>'+t(writing?'jConsent':'jPractice')+'</span></label>'+
     '<div id="commitError" role="alert"></div>'+btn('commitBook',action==='post'?'fPublish':action==='send'?'usdTest':'jPublish','check','main wide')
   sheet(t('jReview'),body,false,back)
-  if(action==='post')$('dismiss').setAttribute('aria-label',t('jBack'))
+  if(action==='post'){
+    $('dismiss').setAttribute('aria-label',t('jBack'))
+    showCost($('reviewCost'),data.estimate)
+  }
   $('commitBook').disabled=true
   on('consent',()=>{$('commitBook').disabled=!$('consent').checked},'change')
   on('commitBook',async()=>{
@@ -122,7 +136,9 @@ export function review(s,action,data,summary,done,back=closeSheet){
       }else{
         if(row.digest!==data.digest||row.size!==size)throw Error('mismatch')
         if(action==='post'){
-          if(row.kind!=='post'||row.board!==data.board||row.topic!==(data.topic||row.id)||
+          if(result.format!=='portleaf.forum.v1'||Number(result.gasFee)!==data.estimate.fee||
+            Number(result.maxDeposit)!==data.estimate.cap||result.sourceId!==data.estimate.slot+1||
+            row.kind!=='post'||row.board!==data.board||row.topic!==(data.topic||row.id)||
             (!data.topic&&row.title!==data.title)||row.mime!=='text/plain')throw Error('mismatch')
         }else if(!result.duplicate&&(row.kind!==data.kind||row.title!==data.title||row.mime!==data.mime))throw Error('mismatch')
       }
@@ -210,7 +226,8 @@ async function renderProof(id,tx,version){
   $('page').innerHTML='<div class="module-split proofLayout">'+panel('bookReceipt',badge(p)+
     '<div class="proofTag">#'+r.id+' · '+kindName(r.kind)+' · Gno dev</div>'+proofBody(p)+line('from','<code>'+esc(r.owner)+'</code>')+
     line('nDate',when(r.time))+line('jBlock','#'+number(r.height))+line('nTestTx','<code>'+esc(p.transaction)+'</code>')+
-    (p.locked!=null?line('sLocked',coins(p.locked)):'')+(p.gasUsed!=null?line('jGas',number(Number(p.gasUsed))):'')+
+    (p.gasFee?line('fActual',coins(Number(p.gasFee)+Number(p.locked)))+line('gasFee',coins(p.gasFee)):'')+
+    (p.locked!=null?line(p.gasFee?'fLocked':'sLocked',coins(p.locked)):'')+(p.gasUsed!=null?line('jGas',number(Number(p.gasUsed))):'')+
     '<code class="proofPath">'+esc(p.realm)+'</code>'+msg('jTrust'))+
     '<div class="stack">'+panel('keepProof',title('jKeep')+btn('copyRecord','jLinkCopy','link','main wide')+
       btn('getProof','jExport','save','secondary wide')+(r.kind!=='send'?btn('getBody','jFile','file','secondary wide'):'')+

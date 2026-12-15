@@ -188,10 +188,11 @@ class DevNode:
     def gas_limit(self, action, args):
         return 300000000
 
-    def _tx(self, who, action, args):
+    def _tx(self, who, action, args, *, gas=None):
         if self._rpc('/status')['node_info']['network'] != 'dev':
             raise Problem('network')
-        gas = self.gas_limit(action, args)
+        if gas is None:
+            gas = self.gas_limit(action, args)
         cmd = [self.keytool, 'maketx', action, '-home', self.key_home, '-insecure-password-stdin',
                '-remote', self.rpc, '-chainid', 'dev', '-gas-wanted', str(gas),
                '-gas-fee', str((gas + 999) // 1000)+'ugnot', *args, who]

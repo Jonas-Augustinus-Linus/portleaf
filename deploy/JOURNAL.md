@@ -1,7 +1,8 @@
 # Journal, forum and demo isolation
 
-The journal is an independent Gno **development** ledger. Its realm is
-`gno.land/r/demo/portleaf/journal`. The chain ID must be `dev`. Its direct
+The journal is an independent Gno **development** ledger. It runs both
+`gno.land/r/demo/portleaf/journal` for records, transfers and historical posts
+and `gno.land/r/demo/portleaf/forum` for new topics and replies. The chain ID must be `dev`. Its direct
 wallet calls refuse attached coins. Changing the dashboard network affects
 public reads only. It never moves journal writes to Onyx or mainnet.
 
@@ -18,7 +19,7 @@ Leave the runtime used by the other two workers intact.
    and file digest. Check that loopback port 8193 is free. Check for a
    pre-existing journal unit, state, snapshots, symlinks or credential. If
    any exist, identify the original journal before proceeding.
-2. Install the root Python modules, `journal/`, `hub/`, `web/` and
+2. Install the root Python modules, `journal/`, `forum/`, `hub/`, `web/` and
    `dashboard/` together. Point `/srv/portleaf/current-journal` to this
    release. Include the journal modules with every hub release. Render
    [the unit](portleaf-journal.service.in) with the actual Gno runtime path
@@ -49,10 +50,70 @@ confirms a new reply. Use `ledgerctl journal backup` only with that worker
 stopped. Keep access to the encrypted keyring credential and corresponding
 host key. Same-host snapshots do not protect against losing the host.
 
+## Upgrade an existing journal
+
+For a journal created before the compact forum, keep the existing chain,
+validator, keyring, sessions, genesis, runtime and URLs. Do not run init or
+replace a live volume. Use the matching private or isolated demo paths in
+every step. Rehearse with disposable data before making changes.
+
+1. Check the configured installation and the previous dashboard and
+   journal release links. Save the current service state and verified proofs.
+   Stage new, root-owned releases with matching Python modules and both
+   sets of Gno sources. Keep the old releases. Update the matching
+   `ledgerctl` wrapper with the correct private or demo root.
+2. Pause journal writes and stop only the appropriate journal worker.
+   Verify a cold backup. Preserve a recovery copy independently of the
+   rotating snapshots. Point that worker’s release link at the new code.
+3. Run `/usr/local/lib/portleaf/ledgerctl journal add-forum` for the
+   **private** installation. This offline action creates a local dev
+   package using the existing development treasury. Existing topic numbers
+   and board codes form a fixed list of allowed legacy reply targets.
+   No prior messages are reposted. The installer checks the package
+   source and creator, closes and reopens the databases, compares the
+   original records and saves a snapshot. Repeating it verifies the same
+   code. An ordinary startup cannot install a missing package.
+4. Start the journal. Verify `/journal/head` reports `dev`, persistence,
+   the expected main journal and `forum.realm`. Check the five boards,
+   old links and proofs. Confirm that
+   `/journal/estimate/general/0/10/300` returns positive gas and deposit
+   amounts without a browser wallet, transaction or change in entry count.
+   Activate the matching dashboard and recheck through HTTPS.
+5. A failed upgrade must keep the original database and recovery copies.
+   Before the first compact write the original worker can still serve its
+   records. Once compact posts exist, keep a compatible reader and ledger
+   together. Reverting the reader alone could hide entries or reassign links.
+
+New test installations provision the second realm after creating the
+single-realm genesis. Existing installations always use the offline upgrade.
+If an old snapshot predates this upgrade, restore it with the matching
+original release in isolation, check its proofs and repeat the upgrade.
+
+## How the compact forum works
+
+The dev realm stores one text record per post. It contains the wallet,
+block height, time, board, parent number, original title if present, and
+body. A reply references a topic and inherits its title. The on-chain call
+validates the SHA-256 of the body and expected append position. Each
+storage page holds 16 records. The installer reserves eight empty pages.
+Beginning with post 129, a new page costs more every 16 entries. This
+number is shared across all boards and includes replies.
+
+At startup, the worker merges journal and forum records by block height
+on this single-writer dev chain. It rebuilds topic lists, reply ordering
+and account history in memory, with at most 64 cached post bodies.
+The stable public entry ID reflects this combined order. A receipt
+includes the source realm and, when needed, its local `sourceId`.
+Proof lookup re-reads the stored body, compares the exact transaction
+arguments, payment and deposit ceiling and checks execution events.
+Earlier records retain their original links, bodies and transaction IDs.
+
 ## What a visitor can do
 
-- Browsing and composing a draft require no wallet enrollment. The review
-  lists the data, gas fee and maximum storage deposit. A separate confirmation
+- Browsing and composing a draft require no wallet enrollment. A pause
+  while typing triggers a same-origin estimate for the board, topic and
+  lengths only. The review lists the gas fee, stored amount, expected
+  deposit and maximum combined balance. A separate confirmation
   starts a pair of server-managed test accounts if required. A browser
   cookie selects the pair. See [session limits](PERSISTENCE.md).
 - `Post` appends a topic or reply. A topic has a board and a title up to 128
@@ -97,9 +158,21 @@ host key. Same-host snapshots do not protect against losing the host.
 | Action | Test gas fee in TEST GNOT | Maximum storage deposit in µgnot |
 | --- | ---: | ---: |
 | Send | 0.015 | 600,000 |
-| Post or reply | 0.030 | 1,300,000 |
+| Compact post or reply | Quoted per entry | Simulated deposit + 1,000 |
 | Save up to 2,048 bytes | 0.012 | 600,000 + 100 per stored byte |
 | Save 2,049 to 32,768 bytes | 0.018 | 600,000 + 100 per stored byte |
+
+For a post, the worker sends a same-size example and a blank signature to
+the local `.app/simulate` endpoint. It reads the storage event at the
+current append position. The test fee in µGNOT is 110% of simulated gas
+divided by 1,000, rounded up, plus 450 µGNOT for input-dependent costs.
+It is capped at 30,000 µGNOT. The maximum deposit cannot exceed 600,000
+µGNOT. After consent, the worker rechecks the exact bytes, wallet nonce
+and quote. A stale slot, altered quote or higher requirement stops
+publication. The user must review a new estimate. The final call carries
+the agreed fee, maximum deposit and append position. No automatic retry
+publishes a post. The display-only fiat comparison can expire or be
+unavailable. It never affects the transaction.
 
 These are the configured dev limits. The deposit ceiling is separate from
 the fee. A chain reset, roll-back, data loss or shutdown can remove access.

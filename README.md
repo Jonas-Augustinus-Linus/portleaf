@@ -15,14 +15,14 @@ The gateway includes one matching dictionary in the first HTML response. Changin
 | [News](http://127.0.0.1:8188/#news) | See the status page, releases, commits, network upgrades, blog, GovDAO and channel uploads. Each has its own time and source. |
 | [Record](http://127.0.0.1:8188/#record) | Save a small file, compressed photo, note, link, SHA-256 fingerprint or snapshot. Compare an exported proof with the journal. |
 | [Send](http://127.0.0.1:8188/#transfer) | Practice a six-decimal USD-test transfer between enrolled dev addresses. These units have no reserve, market value or redemption. Real USDC and USDT transfers are unavailable. |
-| [Forum](http://127.0.0.1:8188/#forum) | Open a board, start a topic or reply. Review the text, digest and costs before confirming. Reply to a specific post by number. A first line such as `>>2` links to post 2 in that topic. Browse [recent conversations](http://127.0.0.1:8188/#forum/recent), follow a topic in this browser and jump to new replies from [Following](http://127.0.0.1:8188/#forum/following). Select a post number and use **Copy link** for its permalink. Save the visible posts on a page for offline reading. [Read without JavaScript](http://127.0.0.1:8188/r/demo/portleaf/journal:en/boards). |
+| [Forum](http://127.0.0.1:8188/#forum) | Open a board, start a topic or reply. Pause while typing to see the simulated gas fee and storage deposit. Review the text, SHA-256 and maximum required balance before confirming. Reply to a specific post by number. A first line such as `>>2` links to post 2 in that topic. Browse [recent conversations](http://127.0.0.1:8188/#forum/recent), follow a topic in this browser and jump to new replies from [Following](http://127.0.0.1:8188/#forum/following). Select a post number and use **Copy link** for its permalink. Save the visible posts on a page for offline reading. [Read without JavaScript](http://127.0.0.1:8188/r/demo/portleaf/journal:en/boards). |
 | [About](http://127.0.0.1:8188/#about) | Search the guide or read the [disclaimer](http://127.0.0.1:8188/#about/disclaimer). |
 
 The public demo and the private installation have independent test wallets and storage. The demo disables extension signing, pairing and Telegram. Everyone who can open a given site can read its shared test history. Keep keys, personal information and real money out of it.
 
 ## Keep private test data across restarts
 
-The [systemd installation](deploy/README.md) runs three independent disk-backed Gno development ledgers. The Drive ledger stores file versions, ownership, practice balances and swaps. The payment ledger stores wallet pairs, documents, payment requests and their proofs. The journal stores forum posts, personal records and USD-test transfers. Each has its own encrypted test keyring, validator and databases. The dashboard keeps alert settings separately.
+The [systemd installation](deploy/README.md) runs three independent disk-backed Gno development ledgers. The Drive ledger stores file versions, ownership, practice balances and swaps. The payment ledger stores wallet pairs, documents, payment requests and their proofs. The journal stores personal records and USD-test transfers. Its [compact forum](forum/) stores each new post once and reconstructs lists from the same ledger. Each has its own encrypted test keyring, validator and databases. The dashboard keeps alert settings separately.
 
 Use the same browser profile. The private gateway uses HTTP-only cookies to reopen test wallets for up to 90 days of inactivity. Losing the cookie ends access from that profile. A restart does not change the original wallet, file ID or receipt. Testers with access to a ledger can read its shared content. Keep real funds and sensitive data out of these ledgers. Keep any client-side file decryption keys separately.
 
@@ -113,7 +113,7 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [Compare nodes](hub/nodes.py) | On demand the hub reads only public block metadata from [Gno.land](https://docs.gno.land/resources/rpc-endpoints/), [Nodely](https://nodely.io/docs/gno) and [NodesHub](https://services.nodeshub.net/mainnet/gnoland). It compares hashes at the lowest eligible height and excludes nodes still syncing. The result is cached for ten seconds. While the report is visible it refreshes about every 14 seconds. Opening a hash or selecting text holds the comparison. A match can include an old block. The view shows the gap to the highest responsive, synchronized node and flags stale comparisons. This diagnostic never selects a wallet or trade endpoint. |
 | [News](hub/updates.py) | Fixed public feeds with independent caches and direct links. A software release can precede a network upgrade. |
 | [CCIP](hub/signals.py) | Directory, travel time and message lookup are informational. No bridge transaction is signed. |
-| [Journal](journal/) | Separate development ledger for records, practice sends and forum entries. Only additions are supported. [Storage and proof details](deploy/JOURNAL.md). |
+| [Journal](journal/) | Records, practice sends and older posts share a ledger with the [append-only forum](forum/). [Fee simulation](forum_meter.py) uses only lengths and public context before confirmation. [Topic and account views](forum_index.py) are rebuilt in memory. [Storage and proof details](deploy/JOURNAL.md). |
 | [Gno ↔ Solana](hub/bridge.py) | Read the mainnet GNOT and BUBBLE routes, pause flags, lock and claims at one Gno height. The bridge is in a testing phase. Solana's finalized Token-2022 mint supply is read separately at a recorded slot. Both asset quantities use six decimals. The flags cover Gno sends, return claims and Gno payouts. An unset flag does not guarantee delivery. The app never initiates a bridge transfer. |
 | [Drive and swap](realm/) | An isolated Gno realm for versioned files and a two-credit practice pool. New addresses receive 10,000 PORT and TIDE apiece. Files are chunked in 12 KiB parts and capped at 256 KiB. A persistent worker checks its upload journal at startup, discards a matching unfinished draft and keeps the last published version. The deposit estimate uses a reference rate of 100 µGNOT per payload byte. |
 | [Payment realm](native/) | Separate isolated Gno state at `gno.land/r/demo/portleaf/v1`. A request binds recipient, amount, expiration, file revision and digest. Exact payment is checked and forwarded in a single call. [Gnoweb view](http://127.0.0.1:8188/r/demo/portleaf/v1:en) uses realm Render output and a restrictive HTML reader. |
@@ -131,12 +131,13 @@ A delayed public block can still be read. A new swap estimate needs a recent blo
 
 ## Verify
 
-From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This runs all three Gno packages, Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Run the separate storage test for changes to the persistent workers, even if the full preview checks pass.
+From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This runs all four Gno packages, Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Run the separate storage test for changes to the persistent workers, even if the full preview checks pass.
 
 | Command | Additional coverage |
 | --- | --- |
 | `python3 -B tools/check_storage.py` | Real disk-backed migration and crash test in temporary directories. Requires the [two additional binaries](deploy/PERSISTENCE.md). |
 | `python3 -B tools/check_journal.py` | Crash, restart and snapshot restoration with real Gno calls, persistent sessions, proof comparisons, replies and a transfer race. |
+| `python3 -B tools/check_forum_cost.py --boundary` | Compare estimates, signed test limits, locked amounts and payer balances across 130 disposable posts and replies. Omit the flag for a 10-entry check. |
 | `python3 -B tools/check_preview.py --browser` | Both standalone readers and an actual Drive restart with a fresh Gno chain and wallet. |
 | `python3 -B tools/check_preview.py --full` | Core and browser checks plus the dashboard, mock Telegram, transfer budget, accessibility and standalone Drive. Requires public read APIs and free local ports 8186, 8188, 8189 and 8190. Starts and closes its own temporary services. |
 
@@ -148,6 +149,7 @@ Use `npm run test:recovery` for the isolated Drive test alone. It uses two dispo
 (cd realm && gno fmt -diff . && gno lint . && gno test -v .)
 (cd native && gno fmt -diff . && gno lint . && gno test -v .)
 (cd journal && gno fmt -diff . && gno lint . && gno test -v .)
+(cd forum && gno fmt -diff . && gno lint . && gno test -v .)
 python3 -B -m unittest discover -s tests -v
 npm test
 ```

@@ -1,4 +1,4 @@
-"""Small HTML reader over the same Gno Render pages. No cookie, JS, media or separate content index."""
+"""Script-free HTML reader over the same journal and compact forum views."""
 import base64
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -84,4 +84,4 @@ def page(node, route):
             f'<nav><a href="{base}boards">Portleaf · {text["forum"]}</a><a href="{app}">{text["fInApp"]}</a></nav>'
             f'<main><h1 dir="auto">{title}</h1><p>Gno dev · {text["fReaderNote"]}</p>'
             + ''.join(content) + '</main><footer>'+' · '.join(pages)
-            + '<p>gno.land/r/demo/portleaf/journal</p></footer></body></html>').encode('utf-8')
+            + '<p>gno.land/r/demo/portleaf/journal · gno.land/r/demo/portleaf/forum</p></footer></body></html>').encode('utf-8')

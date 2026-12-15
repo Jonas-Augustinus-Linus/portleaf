@@ -6,6 +6,8 @@ import re
 import unicodedata
 from urllib.parse import urlsplit
 
+from forum_index import BOARDS, ForumIndex
+from forum_meter import REALM, arguments, proof_cost
 from hub.chain import address, storage_events
 from port import DevNode, Problem, check_file
 
@@ -14,8 +16,6 @@ HEX = re.compile('[a-f0-9]{64}')
 MEDIA = ('image/jpeg', 'image/webp')
 PLAIN = ('youtube', 'link', 'note', 'digest', 'snapshot')
 GAS_SEND = 15000000
-GAS_POST = 30000000
-BOARDS = ('general','help','builders','markets','governance')
 GAS_SMALL = 12000000
 GAS_LARGE = 18000000
 BASE_CAP = 600000
@@ -75,39 +75,62 @@ class JournalNode(DevNode):
     folder = 'journal'
     realm = 'gno.land/r/demo/portleaf/journal'
 
+    book = None
+
+    def __init__(self, *, ledger=None, compact=True, install=False, **kwargs):
+        super().__init__(ledger=ledger, **kwargs)
+        if compact:
+            try:
+                self.book = ForumIndex(self, install=install or ledger is None)
+            except BaseException:
+                self.close()
+                raise
+
     def gas_limit(self, action, args):
+        if action == 'addpkg':
+            return 100000000
         if action == 'call' and args[args.index('-func')+1] == 'Save':
             data = args[args.index('-args')+7]
             return charge(len(base64.b64decode(data, validate=True)))
-        if action == 'call' and args[args.index('-func')+1] == 'Post':
-            return GAS_POST
         return GAS_SEND
 
     def deposit_limit(self, name, values):
         # Pass a real upper bound to gnokey. Never treat the byte count as an exact deposit.
         if name == 'Save':
             return BASE_CAP + BYTE_CAP*len(base64.b64decode(values[3],validate=True))
-        if name == 'Post':
-            return 1300000
         return BASE_CAP
 
-    def state(self, who):
+    def raw_state(self, who):
         if who and not address(who):
             raise Problem('wallet')
         data = json.loads(self.render('state/'+(who or '-')))
         if data.get('chain') != 'dev' or type(data.get('last')) is not int:
             raise Problem('network')
+        return data
+
+    def state(self, who):
+        with self.lock:
+            data = self.raw_state(who)
+            if self.book:
+                self.book.sync(data['last'])
+                data['last'] = len(self.book.entries)
+                if data['active']:
+                    data['nonce'] += self.book.posts[who]
+                    data['count'] += self.book.posts[who]
         data.update(address=who, realm=self.realm, limit=LIMIT, persistent=bool(self.ledger),
-                    fees={'send': GAS_SEND//1000, 'post': GAS_POST//1000, 'postCap': 1300000, 'small': GAS_SMALL//1000, 'large': GAS_LARGE//1000,
+                    fees={'send': GAS_SEND//1000, 'small': GAS_SMALL//1000, 'large': GAS_LARGE//1000,
                           'threshold': 2048, 'baseCap': BASE_CAP, 'byteCap': BYTE_CAP})
         return data
 
     def history(self, who, page=0):
         if not address(who) or type(page) is not int or not 0 <= page <= 1000000:
             raise Problem('wallet')
+        if self.book:
+            with self.lock:
+                return self.book.history(who, page)
         return json.loads(self.render('history/'+who+'/'+str(page)))
 
-    def entry(self, ident):
+    def raw_entry(self, ident):
         if type(ident) is not int or not 1 <= ident < 10**12:
             raise Problem('missing')
         row = json.loads(self.render('entry/'+str(ident)))
@@ -115,22 +138,42 @@ class JournalNode(DevNode):
             raise Problem('missing')
         return row
 
+    def entry(self, ident):
+        if type(ident) is not int or not 1 <= ident < 10**12:
+            raise Problem('missing')
+        return self.book.entry(ident) if self.book else self.raw_entry(ident)
+
     def proof(self, ident):
+        with self.lock:
+            return self._proof(ident)
+
+    def _proof(self, ident):
         row = self.entry(ident)
+        compact, local = self.book.source[ident] if self.book else (False, ident)
+        if self.book and not compact and dict(self.raw_entry(local), id=ident) != row:
+            raise Problem('mismatch')
         h = row['height']
         block = self.ledger.block(self,h) if self.ledger else self._rpc('/block?height='+str(h))['block']
         if block['header']['chain_id'] != 'dev' or int(block['header']['height']) != h or len(block['data']['txs']) != 1:
             raise Problem('mismatch')
         raw = base64.b64decode(block['data']['txs'][0], validate=True)
-        if self.realm.encode() not in raw:
+        realm = REALM if compact else self.realm
+        if realm.encode() not in raw:
             raise Problem('mismatch')
-        proof = {'format': 'portleaf.journal.v1', 'network': 'dev', 'realm': self.realm, 'entry': row,
+        proof = {'format': 'portleaf.journal.v1', 'network': 'dev', 'realm': realm, 'entry': row,
                  'transaction': hashlib.sha256(raw).hexdigest(), 'blockTime': block['header']['time']}
-        if row['kind'] == 'send':
+        if local != ident or compact:
+            proof['sourceId'] = local
+        if compact:
+            data, args = self.book.verify_post(ident)
+            fee, limit = proof_cost(raw, row['owner'], args)
+            proof.update(format='portleaf.forum.v1', content=base64.b64encode(data).decode(),
+                         gasFee=str(fee), maxDeposit=str(limit))
+        elif row['kind'] == 'send':
             if b'Send' not in raw or row['to'].encode() not in raw or row['amount'].encode() not in raw:
                 raise Problem('mismatch')
         else:
-            payload = self.render('body/'+str(ident))
+            payload = self.render('body/'+str(local))
             data = base64.b64decode(payload, validate=True)
             method = b'Post' if row['kind']=='post' else b'Save'
             if (len(data) != row['size'] or len(data)>LIMIT or hashlib.sha256(data).hexdigest()!=row['digest']
@@ -145,6 +188,9 @@ class JournalNode(DevNode):
             if cost:
                 proof['locked'] = cost['locked']
             proof['gasUsed'] = str(result[0]['GasUsed'])
+            if compact and (not cost or not 0 < int(cost['locked']) <= limit or
+                            int(result[0]['GasWanted']) != fee*1000 or not 0 < int(proof['gasUsed']) <= fee*1000):
+                raise Problem('mismatch')
         return proof
 
     def _account(self, who, nonce):
@@ -154,6 +200,8 @@ class JournalNode(DevNode):
         return state
 
     def _verified(self, number, tx):
+        if self.book:
+            self.book.sync(self.raw_state(None)['last'])
         result = self.proof(number)
         if (result['entry']['height'] != tx['height'] or
                 result['transaction'] != base64.b64decode(tx['hash'], validate=True).hex()):
@@ -172,7 +220,8 @@ class JournalNode(DevNode):
                 raise Problem('recipient')
             if int(amount)>int(state['balance']):
                 raise Problem('balance')
-            tx = self._call(who, 'Send', to, amount, nonce)
+            old_nonce = nonce - self.book.posts[who] if self.book else nonce
+            tx = self._call(who, 'Send', to, amount, old_nonce)
             proof = self._verified(state['last']+1, tx)
             row = proof['entry']
             if ((row['owner'],row['to'],row['amount']) != (who,to,amount) or
@@ -189,9 +238,11 @@ class JournalNode(DevNode):
                 raise Problem('wallet')
             existing = self.render('find/'+who+'/'+digest)
             if existing != '0' and existing.isdigit():
-                return dict(self.proof(int(existing)), duplicate=True)
+                number = self.book.journal[int(existing)] if self.book else int(existing)
+                return dict(self.proof(number), duplicate=True)
             state = self._account(who, nonce)
-            tx = self._call(who, 'Save', kind, title, mime, base64.b64encode(raw).decode(), digest, nonce)
+            old_nonce = nonce - self.book.posts[who] if self.book else nonce
+            tx = self._call(who, 'Save', kind, title, mime, base64.b64encode(raw).decode(), digest, old_nonce)
             proof = self._verified(state['last']+1, tx)
             row = proof['entry']
             if (row['owner'], row['title'], row['mime'], row['kind'], row['digest']) != (who,title,mime,kind,digest):
@@ -199,6 +250,9 @@ class JournalNode(DevNode):
             return proof
 
     def forum(self, path):
+        if self.book:
+            with self.lock:
+                return self.book.read(path)
         data = json.loads(self.render(path))
         if not isinstance(data,dict):
             raise Problem('missing')
@@ -210,6 +264,13 @@ class JournalNode(DevNode):
                 raise Problem('mismatch')
         return data
 
+    def estimate(self, board, topic, title_bytes, body_bytes):
+        with self.lock:
+            if not self.book:
+                raise Problem('estimate')
+            self.book.sync(self.raw_state(None)['last'])
+            return dict(self.book.estimate(board, topic, title_bytes, body_bytes, len(self.book.compact)))
+
     def post(self, who, data):
         section, parent = data['board'],data['topic']
         title, text, nonce, digest = data['title'],data['text'],data['nonce'],data['digest']
@@ -218,7 +279,7 @@ class JournalNode(DevNode):
         if (type(title) is not str or len(title.encode())>128 or (parent and title) or
                 (not parent and (not title.strip() or title!=title.strip() or not title.isprintable()))):
             raise Problem('name')
-        if (type(text) is not str or not text.strip() or len(text.encode())>4096 or
+        if (type(text) is not str or not text or text != text.strip() or len(text.encode())>4096 or
                 any(not c.isprintable() and c not in '\t\n' for c in text)):
             raise Problem('text')
         raw = text.encode()
@@ -226,14 +287,27 @@ class JournalNode(DevNode):
             raise Problem('digest')
         with self.lock:
             state = self._account(who, nonce)
-            if parent:
-                initial = self.entry(parent)
-                if (initial['kind']!='post' or initial['topic']!=parent or initial['board']!=section):
-                    raise Problem('topic')
-            tx = self._call(who,'Post',section,parent,title,base64.b64encode(raw).decode(),digest,nonce)
+            if not self.book:
+                raise Problem('forum_upgrade')
+            slot = len(self.book.compact)
+            quote = self.book.estimate(section, parent, len(title.encode()), len(raw), slot)
+            reviewed = data.get('estimate')
+            if (type(reviewed) is not dict or reviewed != quote or
+                    any(type(n) is not int for n in reviewed.values())):
+                raise Problem('reprice')
+            args = arguments(section, self.book.parent(section, parent), title, raw, slot)
+            # Exact bytes are available only after consent. A concurrent append,
+            # costly payload or stale review cannot raise the approved ceiling.
+            used, locked = self.book.meter.simulate(args)
+            if used+20000 > quote['fee']*1000 or locked > quote['cap']:
+                raise Problem('reprice')
+            params = ['-max-deposit', str(quote['cap'])+'ugnot', '-pkgpath', REALM, '-func', 'Post']
+            for value in args:
+                params += ['-args', value]
+            tx = self._tx(who, 'call', params, gas=quote['fee']*1000)
             proof = self._verified(state['last']+1,tx)
             item = proof['entry']
             if (item['kind']!='post' or item['board']!=section or item['topic']!=(parent or item['id']) or
-                    item['owner']!=who or item['digest']!=digest):
+                    item['owner']!=who or item['digest']!=digest or (not parent and item['title']!=title)):
                 raise Problem('mismatch')
             return proof

@@ -96,5 +96,7 @@
   "gBody_follow": "Latest topics brings together the eight most recently active discussions. Choose “Follow topic” to track future replies in this browser. Select the new reply count to jump to the first one and mark the page as read when you finish. Clearing site data removes this list. Following never creates a transaction.",
   "gPart_nodes": "What “Delayed” means",
   "gBody_nodes": "A gap of over 20 seconds or an index lag of more than three blocks triggers a delay warning. If RPC is offline, activity and DEX trades can still update from the indexer. Compare nodes checks hashes at one height. A match can still be old. A failed estimate can retry on up to three newer, synced blocks. No trade is signed.",
-  "gFollowing": "Following"
+  "gFollowing": "Following",
+  "gPart_postCost": "Check the cost before posting",
+  "gBody_postCost": "Pause while typing to see the gas fee and storage deposit. The development chain simulates a post with the same title and body lengths in bytes. The first 128 posts and replies use reserved pages. After that, opening a new page every 16 entries requires an extra deposit. Only test wallets are charged. The text is sent after confirmation. The topic lists can be rebuilt from the chain."
 }

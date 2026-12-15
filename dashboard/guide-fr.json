@@ -96,5 +96,7 @@
   "gBody_follow": "Les sujets récents regroupent les huit dernières discussions actives. Choisissez « Suivre le sujet » pour retrouver les nouvelles réponses dans ce navigateur. Sélectionnez leur nombre pour aller à la première, puis marquez la page comme lue. Effacer les données du site supprime la liste. Aucune transaction n’est créée.",
   "gPart_nodes": "Comprendre les retards",
   "gBody_nodes": "Un délai de plus de 20 secondes ou un retard de plus de trois blocs de l’indexeur déclenche une alerte. Si le RPC est indisponible, l’indexeur peut encore fournir l’activité et les échanges DEX. La comparaison des nœuds vérifie les empreintes à une même hauteur, même ancienne. En cas d’échec, le devis peut être redemandé sur trois nouveaux blocs synchronisés au maximum. Aucune transaction n’est signée.",
-  "gFollowing": "Suivis"
+  "gFollowing": "Suivis",
+  "gPart_postCost": "Voir le coût avant de publier",
+  "gBody_postCost": "Faites une pause en écrivant pour voir les frais et le dépôt de stockage. La chaîne de développement simule un message de même taille en octets, titre compris. Les 128 premiers messages et réponses utilisent des pages réservées. Ensuite, l’ouverture d’une page tous les 16 messages nécessite un dépôt plus élevé. Seul le portefeuille de test est débité. Le texte est envoyé après confirmation. Les listes peuvent être reconstituées depuis la chaîne."
 }

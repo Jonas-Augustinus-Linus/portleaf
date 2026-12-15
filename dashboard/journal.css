@@ -170,3 +170,31 @@
  .lostTopic{padding:12px}
 }
 @media(max-width:375px){.forumMenu svg{display:none}}
+
+/* Draft and confirmation share the same simulated dev amounts. */
+.costStatus{margin:12px 0;color:var(--muted);font-size:13px;line-height:1.5}
+.postCost{background:#f1f6fd;border:1px solid #d4e4f9;border-radius:12px;padding:14px;color:var(--ink);font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}
+.costTop{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.costTop{font-size:18px;color:#0755b9;margin:3px 0 9px}
+.costTop strong,.costTop b{font-weight:700}
+.costRows{margin:0;border-top:1px solid #cfdef0;padding:5px 0 0;font-size:13px}
+.costRows div{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:3px 0}
+.costRows dd{margin:0;text-align:right;font-weight:500;flex:none}
+.costRows dt{color:#405775;flex:1;min-width:0}
+.costRows dd[data-cash]{min-width:24%;color:#405775}
+.postCost :empty{display:none}
+.postCost p{font-size:13px;color:#425e80;margin:7px 0 0}
+.postCost .newSlot{color:#864800;font-weight:500}
+.postRate{display:block;color:#48607b;font-size:12px;margin-top:6px}
+#reviewCost{margin:0 0 15px}
+.postDigest{font-size:13px;margin-top:9px;color:var(--muted)}
+.postDigest summary{cursor:pointer;padding:3px 0}
+.postDigest code{display:block;margin-top:5px;overflow-wrap:anywhere}
+@media(max-width:520px){
+ .postCost{padding:11px}
+ .costTop{font-size:16px}
+ .costRows div{font-size:12px}
+ .postCost p{font-size:12px}
+ #forumForm label.input-label{margin-top:10px}
+}
+@media(max-width:365px){.costTop{font-size:14px}.costRows div{gap:4px}}

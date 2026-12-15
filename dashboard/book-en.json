@@ -147,5 +147,17 @@
   "fFollowInstructions": "Open a topic and choose “Follow topic”. New replies will appear here. This list stays in this browser.",
   "fRecentHint": "The eight most recently active topics across all boards, in the order posts reached the ledger.",
   "fFollowHint": "Saved in this browser. Select the new reply count to continue, then mark the page as read at the bottom.",
-  "fPartial": "Some boards are unavailable. The list may be incomplete."
+  "fPartial": "Some boards are unavailable. The list may be incomplete.",
+  "fNeeded": "Estimated balance needed",
+  "fDeposit": "Storage deposit",
+  "fMaximum": "Maximum required",
+  "fNewSlot": "This post opens a new storage page, so the deposit is higher.",
+  "fTestOnly": "Development chain only. You pay no real money.",
+  "fCostDetails": "Gas is spent. The deposit stays locked while the post is stored. Currency values are estimates. No real money is charged.",
+  "fDraftCost": "Pause while typing to see the cost. Only lengths are sent before confirmation.",
+  "fEstimating": "Estimating from the size of your post…",
+  "fNoEstimate": "Couldn’t estimate the cost. Keep your draft open and try Preview again.",
+  "fReprice": "The posting estimate changed. Nothing was published. Return to your draft and check the new amount.",
+  "fActual": "Total spent and locked",
+  "fLocked": "Deposit locked"
 }

@@ -147,5 +147,17 @@
   "fFollowInstructions": "Abre un tema y pulsa «Seguir tema». Verás las respuestas nuevas aquí. La lista solo se guarda en este navegador.",
   "fRecentHint": "Los ocho temas con actividad más reciente de todos los foros, según el orden de registro en la cadena.",
   "fFollowHint": "Lista guardada en este navegador. Pulsa el número de respuestas nuevas para seguir leyendo y marca la página como leída al final.",
-  "fPartial": "Algunos foros no están disponibles. Puede que falten temas en la lista."
+  "fPartial": "Algunos foros no están disponibles. Puede que falten temas en la lista.",
+  "fNeeded": "Saldo estimado necesario",
+  "fDeposit": "Depósito de almacenamiento",
+  "fMaximum": "Máximo necesario",
+  "fNewSlot": "Este mensaje abre una página de almacenamiento y requiere un depósito mayor.",
+  "fTestOnly": "Solo en la red de desarrollo. No se cobra dinero real.",
+  "fCostDetails": "La comisión se gasta. El depósito queda bloqueado mientras se almacena el mensaje. La conversión es orientativa. No hay ningún cobro real.",
+  "fDraftCost": "Haz una pausa al escribir para ver el coste. Antes de confirmar solo se envían las longitudes.",
+  "fEstimating": "Calculando el coste según el tamaño del mensaje…",
+  "fNoEstimate": "No se pudo estimar el coste. Conserva el borrador y vuelve a abrir la vista previa.",
+  "fReprice": "La estimación ha cambiado. No se ha publicado nada. Vuelve al borrador y revisa el nuevo importe.",
+  "fActual": "Total gastado y bloqueado",
+  "fLocked": "Depósito bloqueado"
 }

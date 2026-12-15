@@ -112,7 +112,7 @@ function verifyEvents(){
       out.textContent=t('loading')
       const original=await checkProof(await journal('entry/'+saved.entry.id),saved.entry.id,saved.transaction)
       if(!active())return
-      if(saved.content!==original.content||saved.blockTime!==original.blockTime||
+      if(['format','realm','sourceId','content','blockTime','gasFee','maxDeposit','gasUsed','locked'].some(k=>saved[k]!==original[k])||
           Object.keys(original.entry).length!==Object.keys(saved.entry).length||
           Object.keys(original.entry).some(k=>saved.entry[k]!==original.entry[k]))throw Error('mismatch')
       out.innerHTML='<a class="go" href="#record/'+original.entry.id+'/'+original.transaction+'">'+icon('check')+t('jMatches')+'</a>'

@@ -144,7 +144,7 @@ async function keepPage(data,r){
     'header,article{padding:1rem 0;border-bottom:1px solid #bdcfe3}b{color:#0a59be}h1{line-height:1.25;margin:.5em 0}h2{margin:0;font-size:1rem}'+
     'article p{white-space:pre-wrap}code,small{font-size:13px;color:#405571}footer{margin:1rem 0}</style>'+
     '<header><b>Portleaf · Gno dev</b><div>'+context+'</div><h1 dir="auto">'+head+'</h1><small>'+t('fCopyHint')+'</small></header>'+
-    '<main>'+posts.join('')+'</main><footer><code>gno.land/r/demo/portleaf/journal</code></footer></html>'
+    '<main>'+posts.join('')+'</main><footer><code>gno.land/r/demo/portleaf/journal · gno.land/r/demo/portleaf/forum</code></footer></html>'
   const bytes=encode(html),digest=await sha(bytes)
   if(version!==ui.version||$('sheet').open)return
   sheet(t('fKeep'),msg('fCopyHint')+line('fPosts',number(posts.length))+line('jBytes',number(bytes.length)+' B')+
@@ -160,9 +160,12 @@ function composer(s,r,old,position=0){
     (reply?'<p class="replyName" dir="auto">'+topicName(r.first)+'</p>':'<label class="input-label" for="fTitle">'+t('fSubject')+'</label><input id="fTitle" class="entry" dir="auto" required maxlength="128" autocomplete="off">'+
     '<small id="titleSize"></small>')+
     (position?'<p class="hint" id="replyRef"><code>&gt;&gt;'+position+'</code> '+t('fRefNote')+'</p>':'')+
-    '<label class="input-label" for="fText">'+t('fBody')+'</label><textarea required id="fText" class="entry" rows="7" dir="auto" maxlength="4096"></textarea>'+
-    '<small id="bodySize"></small><div id="authorSelect">'+devIdentity(s)+'</div>'+msg('fWarning')+
+    '<label class="input-label" for="fText">'+t('fBody')+'</label><textarea required id="fText" class="entry" rows="5" dir="auto" maxlength="4096"></textarea>'+
+    '<small id="bodySize"></small><div id="draftCost" class="costStatus" role="status" aria-atomic="true">'+t('fDraftCost')+'</div><div id="authorSelect">'+devIdentity(s)+'</div>'+msg('fWarning')+
     '<div id="draftErr" role="alert"></div>'+btn('previewPost','fPreview','eye','main wide')+'</form>')
+  const out=$('draftCost')
+  const pricing=import('./post-cost.js').then(m=>out.isConnected?m.costs(out,journal):null)
+    .catch(()=>{if(out.isConnected)out.textContent=t('fNoEstimate');return null})
   function select(fresh){
     s=fresh
     $('authorSelect').innerHTML=devIdentity(s)
@@ -176,7 +179,10 @@ function composer(s,r,old,position=0){
     $('bodySize').textContent=number(k)+' / '+number(4096)+' B'
     const invalid=unsafeChars(name)||unsafeChars(text.replace(/[\t\n]/g,''))
     $('draftErr').textContent=n>128?t('jNameErr'):k>4096?t('fBodyErr'):invalid?t('fCharacters'):''
-    $('previewPost').disabled=invalid||n>128||k>4096||!text||(!reply&&!n)
+    const blocked=invalid||n>128||k>4096||!text||(!reply&&!n)
+    $('previewPost').disabled=blocked
+    const board=$('boardName').value
+    pricing.then(p=>p?.change(board,r.id||0,n,blocked?0:k))
   }
   counts()
   on('forumForm',counts,'input')
@@ -187,15 +193,18 @@ function composer(s,r,old,position=0){
     const {isRecoveryKey}=await import('/lock.js')
     if(!form.isConnected)return
     if(isRecoveryKey(title,encode(text))||/-----BEGIN [^-\n]*PRIVATE KEY-----/.test(title+'\n'+text)){$('draftErr').textContent=t('jSecret');return}
-    const digest=await sha(encode(text))
+    const author=s,prices=await pricing
+    if(!form.isConnected||!prices)return
+    const [digest,estimate]=await Promise.all([sha(encode(text)),prices.load()])
+    if(!estimate||author!==s)return
     if(!form.isConnected||draft!==$('fText').value.trim()||(!reply&&title!==$('fTitle').value.trim())||
       section!==$('boardName').value||$('switchBook')?.disabled)return
-    const data={board:section,topic:r.id||0,title,text,digest}
+    const data={board:section,topic:r.id||0,title,text,digest,estimate}
     const shown='<b>'+label(section)+'</b><h3 class="draft-title" dir="auto">'+(reply?topicName(r.first):esc(title))+'</h3><pre dir="auto" class="entryText">'+esc(text)+'</pre>'
     review(s,'post',data,shown,proof=>{
       success=proof
       invoke(topic(proof.entry.topic)+(reply?'/latest':''))
-    },()=>composer(s,r,{board:section,title,text:draft},position))
+    },()=>composer(s,r,{board:section,title,text:draft},position),prices.review)
   },'submit')
   if(old){
     if(!reply)$('fTitle').value=old.title

@@ -10,6 +10,7 @@ import threading
 
 from durable import COOKIE_AGE, Ledger, SessionBook, WorkerHTTP, notify_ready
 from journal_node import JournalNode, Problem
+from forum_meter import REALM as FORUM_REALM
 import journal_reader
 
 COOKIE = 'leafjournal'
@@ -17,7 +18,8 @@ STATE = re.compile(r'/journal/state/([01])')
 LIST = re.compile(r'/journal/history/([01])/([0-9]{1,6})')
 ENTRY = re.compile(r'/journal/entry/([1-9][0-9]{0,11})')
 FORUM = re.compile(r'/journal/(head|boards|topics/(?:general|help|builders|markets|governance)/[0-9]{1,12}|thread/[1-9][0-9]{0,11}/[0-9]{1,7})')
-READ = (STATE, LIST, ENTRY, FORUM, journal_reader.PAGE)
+ESTIMATE = re.compile(r'/journal/estimate/(general|help|builders|markets|governance)/(0|[1-9][0-9]{0,11})/(0|[1-9][0-9]{0,2})/([1-9][0-9]{0,3})')
+READ = (STATE, LIST, ENTRY, FORUM, ESTIMATE, journal_reader.PAGE)
 WRITE = ('/journal/start', '/journal/save', '/journal/send', '/journal/post')
 
 
@@ -55,8 +57,16 @@ class Handler(BaseHTTPRequestHandler):
         sid = cookie.value if cookie else ''
         users = s.sessions.get(sid)
         if self.command == 'GET':
+            if route := ESTIMATE.fullmatch(path):
+                return self.reply(node.estimate(route[1], int(route[2]), int(route[3]), int(route[4])))
             if route := FORUM.fullmatch(path):
-                return self.reply(node.state(None) if route[1]=='head' else node.forum(route[1]))
+                if route[1]=='head':
+                    with node.lock:
+                        head = node.state(None)
+                        head['forum'] = dict(realm=FORUM_REALM, posts=len(node.book.compact),
+                                             newPage=node.book.new_page)
+                    return self.reply(head)
+                return self.reply(node.forum(route[1]))
             if route := STATE.fullmatch(path):
                 actor = int(route[1])
                 with node.lock:
@@ -103,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
         base = {'actor','address','nonce'}
         if path == '/journal/save' and set(body)==base|{'content','title','digest','kind','mime'}:
             return self.reply(node.save(users[actor],body))
-        if path=='/journal/post' and set(body)==base|{'board','title','topic','text','digest'}:
+        if path=='/journal/post' and set(body)==base|{'board','title','topic','text','digest','estimate'}:
             return self.reply(node.post(users[actor],body))
         if path == '/journal/send' and set(body)==base|{'to','amount'}:
             return self.reply(node.send(users[actor], body['to'],body['amount'],body['nonce']))
