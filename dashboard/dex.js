@@ -17,9 +17,10 @@ let state
 function current(v){
   return v===state&&v.turn===ui.version&&ui.view==='dex'
 }
+const lateData=r=>!!r.delayed||!!r.cachedStale||Math.abs(Date.now()/1000-r.time)>25
 function heads(v){
   const d=v.data
-  const stale=d.cachedStale||Math.abs(Date.now()/1000-d.time)>25||v.failed
+  const stale=lateData(d)||v.failed
   const fills=d.pairs.reduce((n,p)=>n+p.count,0)
   const w=d.pairs.filter(p=>p.quote==='WUGNOT')
   const vol=w.reduce((n,p)=>n+BigInt(p.volume),0n)
@@ -169,6 +170,13 @@ function tape(v,p){
 function poolStats(data){
   return data.map(([k,text])=>'<div><small>'+t(k)+'</small><b>'+text+'</b></div>').join('')
 }
+function reserveTime(r){
+  const stamp=$('reserveTime')
+  if(!stamp)return
+  const late=lateData(r)
+  stamp.classList.toggle('dLate',late)
+  stamp.textContent=(late?t('delayed')+' · ':'')+'#'+number(r.height)+' · '+formatTime(r.time)
+}
 async function reserves(v,p){
   const id=++v.liquidity
   try{
@@ -176,11 +184,15 @@ async function reserves(v,p){
     if(!current(v)||id!==v.liquidity||p.id!==v.id)return
     if(r.chain!==chainId()||r.id!==v.id)throw Error('wrongData')
     v.reserves=r
-    const late=r.cachedStale||Math.abs(Date.now()/1000-r.time)>25
-    $('balances').innerHTML='<div class="dBalance"><span>'+t('dReserves')+'</span><span'+(late?' class="dLate"':'')+'>'+(late?t('delayed')+' · ':'')+'#'+number(r.height)+' · '+time(r.time)+'</span></div>'+
+    $('balances').innerHTML='<div class="dBalance"><span>'+t('dReserves')+'</span><span id="reserveTime"></span></div>'+
       '<div class="poolStats">'+poolStats([[p.base,atomic(r.base,p.baseDecimals)],[p.quote,atomic(r.quote,p.quoteDecimals)],['poolSpot',f(r.spot,7)]])+'</div>'
+    reserveTime(r)
   }catch{
-    if(current(v)&&id===v.liquidity&&v.id===p.id){v.reserves=null;$('balances').innerHTML=msg('unavailable')}
+    if(!current(v)||id!==v.liquidity||v.id!==p.id)return
+    if(v.reserves?.id===p.id){
+      v.reserves.cachedStale=true
+      reserveTime(v.reserves)
+    }else $('balances').innerHTML=msg('unavailable')
   }
 }
 function details(v,p){
@@ -213,7 +225,8 @@ function capture(v){
   if(!p)return
   const {trades,...pair}=p
   const snapshot={source:'GnoSwap',chain:v.data.chain,height:v.data.height,start:v.data.start,end:v.data.time,partial:v.data.partial,
-    pair,lastFill:trades[0],balances:v.reserves?.id===p.id?v.reserves:null}
+    delayed:lateData(v.data)||!!v.failed,pair,lastFill:trades[0],
+    balances:v.reserves?.id===p.id?{...v.reserves,delayed:lateData(v.reserves)}:null}
   ui.recordDraft={kind:'snapshot',title:'GnoSwap · '+p.base+' · '+p.quote,text:'Portleaf · '+JSON.stringify(snapshot,null,2)}
   invoke('record')
 }
@@ -289,7 +302,7 @@ async function update(v){
       if(p)details(v,p)
     }else if(v.id){
       const p=d.pairs.find(r=>r.id===v.id)
-      if(!v.reserves||d.time-v.reserves.time>=12)reserves(v,p)
+      if(!v.reserves||v.reserves.cachedStale||d.time-v.reserves.time>=12)reserves(v,p)
       if(!$('candlePoint')?.matches(':focus,:hover')&&Math.floor(d.time/60)!==v.minute)chart(v,p)
     }
     v.minute=Math.floor(d.time/60)
@@ -310,6 +323,8 @@ export async function mount(){
   await update(v)
 }
 window.addEventListener('dex-clock',()=>{
-  if(state?.data&&current(state)&&Date.now()/1000-state.data.time>25&&!$('dexTime')?.querySelector('.dLate'))heads(state)
+  if(!state?.data||!current(state))return
+  if(lateData(state.data)&&!$('dexTime')?.querySelector('.dLate'))heads(state)
+  if(state.reserves&&lateData(state.reserves)&&!$('reserveTime')?.classList.contains('dLate'))reserveTime(state.reserves)
 })
 window.addEventListener('dex-tick',()=>{if(state)update(state)})

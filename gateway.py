@@ -15,7 +15,7 @@ import time
 from urllib.parse import parse_qsl, urlsplit
 
 from durable import COOKIE_AGE, notify_ready
-from hub import chain, signals, alerts, activity, bridge, markets, updates, dex, live
+from hub import chain, signals, alerts, activity, bridge, markets, updates, dex, live, nodes
 import journal_server as journal
 from hub.transport import Invalid, Unavailable, RetryLater, Snapshots
 
@@ -32,7 +32,7 @@ STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
 for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
-for name in ('dashboard.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','journal.js','compose.js','journal.css','forum.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
+for name in ('dashboard.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','journal.js','compose.js','journal.css','forum.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
 for lang in ('en','de','fr','ko','es'):
     for area in ('book','guide','exchange','bulletin','extras'):
@@ -187,6 +187,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def public(self,path,params):
         cache=self.server.snapshots
+        if path=='/live/nodes':
+            if params:raise Invalid('params')
+            return cache.get('node-compare',nodes.compare,fresh=10,stale=30)
         if path=='/live/pulse':
             key=params.get('chain','main')
             chain.network(key)
@@ -202,12 +205,12 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/live/pair':
                 if set(params)-{'chain','pool'}:raise Invalid('params')
                 row=self.server.dex.selected(key,params.get('pool'))
-                return cache.get(('pair',key,row['id']),lambda:dex.reserves(key,row),fresh=3,stale=120)
+                return live.timed(cache.get(('pair',key,row['id']),lambda:dex.reserves(key,row),fresh=3,stale=120))
             if path=='/live/head':
                 if set(params)-{'chain'}:raise Invalid('params')
                 return live.latest(cache,key)
             if set(params)-{'chain','version'}:raise Invalid('params')
-            current=cache.get(('dex',key),lambda:self.server.dex.read(key,live.latest(cache,key)),fresh=1.8,stale=240)
+            current=live.timed(cache.get(('dex',key),lambda:self.server.dex.read(key,live.latest(cache,key)),fresh=1.8,stale=240))
             if params.get('version')==current['version']:
                 return {k:v for k,v in current.items() if k!='pairs'}
             return current

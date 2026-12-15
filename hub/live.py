@@ -1,6 +1,7 @@
 """Shared block heads and incremental, coverage-checked windows for visible dashboards."""
 from concurrent.futures import ThreadPoolExecutor
 import threading
+import time
 
 from . import chain
 from .transport import Invalid, Unavailable
@@ -36,9 +37,17 @@ def head(key):
                     blocks=[[b['height'],t,b['num_txs']] for b,t in zip(blocks,when)])
 
 
+def timed(row, seconds=25):
+    """A fresh HTTP response can contain an old block during a network halt."""
+    return dict(row, delayed=bool(row.get('cachedStale') or abs(time.time()-row['time'])>seconds))
+
+
 def latest(cache, key):
     chain.network(key)
-    return cache.get(('head',key),lambda:head(key),fresh=1.1,stale=45)
+    result = timed(cache.get(('head',key),lambda:head(key),fresh=1.1,stale=45),20)
+    if result.get('lag') is None or result['lag']>3:
+        result['delayed'] = True
+    return result
 
 
 class Rolling:

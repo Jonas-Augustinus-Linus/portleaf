@@ -77,7 +77,7 @@
   "nSelect": "Für Anfrage verwenden",
   "nName": "Dateiname",
   "nText": "Öffentliche Notiz",
-  "nMissing": "Link und Eintrag stimmen nicht überein. Bitte beim Absender nachfragen.",
+  "nMissing": "Zu wenige Antworten",
   "nReviewNotice": "Speicher- und Netzgebühren in Test-GNOT können anfallen.",
   "nShare": "Mit dem Link können alle Personen mit Zugriff auf diese private Seite die Anfrage einsehen.",
   "wrap": "GNOT umwandeln",
@@ -129,5 +129,10 @@
   "nArchive": "Offline-Kopie sichern",
   "nZip": "ZIP herunterladen",
   "nSaved": "Test-Wallets, Dateien und Zahlungen bleiben nach einem Neustart erhalten. Andere Teilnehmer sehen Dateien und Zahlungen. Behalte die Cookies dieses Browsers für den Wallet-Zugriff. Er endet nach 90 Tagen ohne Nutzung.",
-  "nStorage": "Datenspeicherung"
+  "nStorage": "Datenspeicherung",
+  "nSyncing": "Synchronisierung",
+  "nHash": "Block-Hash",
+  "nAgree": "Identische Block-Hashes",
+  "nDiffer": "Abweichende Block-Hashes",
+  "nReadOnly": "Jeder Knoten zeigt seinen letzten Block. Verglichen wird ein gemeinsamer Block. Auch identische Daten können veraltet sein. Der Knoten für Wallet und Tausch bleibt derselbe."
 }

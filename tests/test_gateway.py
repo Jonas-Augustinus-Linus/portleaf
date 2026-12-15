@@ -66,6 +66,25 @@ class GatewayTests(unittest.TestCase):
         self.req('/live/message',{'id':'not-a-message'},status=400)
         self.req('/live/record',{'hash':'bad','chain':'onyx'},status=400)
 
+    def test_fixed_node_comparison(self):
+        from hub.transport import Snapshots
+        clock=[100]
+        result={'chain':'gnoland-1','checked':0,'matched':None,'common':None,'rows':[]}
+        with patch.object(self.app,'snapshots',Snapshots(lambda:clock[0])), \
+             patch('gateway.nodes.compare',return_value=result) as read:
+            self.req('/live/nodes?chain=onyx',status=400)
+            self.req('/live/nodes?url=https://other.invalid',status=400)
+            self.req('/live/nodes',{},status=404)
+            read.assert_not_called()
+            first=self.req('/live/nodes')
+            self.assertEqual(first,dict(result,asOf=100,cachedStale=False))
+            clock[0]+=9
+            self.assertEqual(self.req('/live/nodes'),first)
+            read.assert_called_once_with()
+            clock[0]+=1
+            self.assertEqual(self.req('/live/nodes')['asOf'],110)
+            self.assertEqual(read.call_count,2)
+
     def test_fixed_bridge_snapshot(self):
         pin={'height':12,'chain':'gnoland-1','solana':None}
         with patch('gateway.bridge.snapshot',return_value=pin) as read:

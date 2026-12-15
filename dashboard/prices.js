@@ -10,7 +10,17 @@ const moneyURL='https://www.coingecko.com/en/coins/gno-land'
 const dial=()=>'<select id="currency" aria-label="'+t('currency')+'">'+['usd','eur','krw'].map(k=>'<option value="'+k+'" '+(k===iso?'selected':'')+'>'+k.toUpperCase()+'</option>').join('')+'</select>'
 const poolLabel=n=>number(n*5)+' '+t('minutes')+' · '+t('poolTrend')
 const spinner=()=>'<span class="plotStatus">'+t('loading')+'</span>'
-const when=(x,age)=>'<span class="'+(x.cachedStale||now()-x.time>age?'late':'')+'">'+(x.cachedStale||now()-x.time>age?t('delayed')+' · ':'')+formatTime(x.time,true)+'</span>'
+const delayed=(x,age)=>!!x.delayed||!!x.cachedStale||Math.abs(now()-x.time)>age
+const when=(x,age)=>'<span data-price-until="'+(Number(x.time)+age)+'" class="'+(delayed(x,age)?'late':'')+'">'+(delayed(x,age)?t('delayed')+' · ':'')+formatTime(x.time,true)+'</span>'
+export function priceClock(){
+  // No new block or network response is needed to expire a displayed rate.
+  for(const el of document.querySelectorAll('[data-price-until]:not(.late)')){
+    if(now()>Number(el.dataset.priceUntil)){
+      el.classList.add('late')
+      el.prepend(t('delayed')+' · ')
+    }
+  }
+}
 
 export function pricesPanel(){
   if(!iso){
@@ -162,8 +172,10 @@ function rows(){
   if($('poolTrend'))showNative(p,$('poolTrend'))
   on('recordPrice',()=>{
     const data={network:v.chain}
-    if(p)Object.assign(data,{pool:p.path,rate:p.spot,height:p.height,time:p.time,means:p.mean,observationHeight:p.observationHeight,observedAt:p.observed,interval:p.window,averageGns:p.history})
-    if(price)Object.assign(data,{provider:'CoinGecko',price:price.price,unit:iso,providerTime:m.time})
+    if(p)Object.assign(data,{pool:p.path,rate:p.spot,height:p.height,time:p.time,rateDelayed:delayed(p,25),
+      means:p.mean,observationHeight:p.observationHeight,observedAt:p.observed,interval:p.window,averageGns:p.history,
+      observationsDelayed:delayed({time:p.observed,cachedStale:p.historyStale},150)})
+    if(price)Object.assign(data,{provider:'CoinGecko',price:price.price,unit:iso,providerTime:m.time,priceDelayed:delayed(m,300)})
     ui.recordDraft={kind:'snapshot',title:'Gno · '+networkName(),text:'Portleaf · '+JSON.stringify(data,null,2)}
     invoke('record')
   })
@@ -195,7 +207,7 @@ export async function loadPrices(live=false){
   }catch(e){
     if(version!==ui.version)return
     if(selected){
-      if(selected.pool)selected.pool.cachedStale=true
+      if(selected.pool)selected.pool.cachedStale=selected.pool.historyStale=true
       if(selected.fiat)selected.fiat.cachedStale=true
       rows()
     }else{

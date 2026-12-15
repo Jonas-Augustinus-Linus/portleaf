@@ -2,7 +2,7 @@ import {$,ui,t,query,languages,api,formatTime,number,strings,featureCSS,icon,btn
 import {identity,walletPanel,historyPanel,loadWallet,openIdentity,lookup,showReceipt,send} from './wallet.js'
 import {pulseCard,ranksCard,loadPulse,pulseStatus,swapPanel,loadSwap} from './market.js'
 
-import {pricesPanel,loadPrices} from './prices.js'
+import {pricesPanel,loadPrices,priceClock} from './prices.js'
 const routes=['home','wallet','swap','drive','prices','dex','chain','news','forum','about']
 const views=[...routes,'alerts','lab','activity','native','record','transfer','bridgeView']
 let first=true,observer
@@ -202,9 +202,16 @@ async function render(){
       }
       break
     case 'chain':
-      page.innerHTML=two(pulseCard()+ranksCard(),panel('metrics',title('summary')+'<div id="chainTotals">'+waiting()+'</div>')+
+      page.innerHTML=two(pulseCard()+ranksCard(),panel('metrics',title('summary',ui.key==='main'?btn('compareNodes','nodeCheck','cube','text-button'):'')+'<div id="chainTotals">'+waiting()+'</div>')+
         panel('chainRecent',title('latest',btn('searchRecent','lookup','search','text-button'))+'<div id="latestRows">'+waiting()+'</div>'),'chain-layout')
       on('searchRecent',lookup)
+      on('compareNodes',async()=>{
+        const ticket=sheet(t('nodeCheck'),'<div id="nodeReport">'+waiting()+'</div>')
+        try{
+          const module=await import('./nodes.js')
+          if(ticket===ui.sheet)await module.compare(ticket)
+        }catch(e){if(ticket===ui.sheet)failure($('nodeReport'),e)}
+      })
       loadPulse()
       break
     case 'swap':
@@ -366,7 +373,7 @@ function liveStatus(head){
     box.textContent=t('offline')
     return
   }
-  const stale=head.cachedStale||Math.abs(Date.now()/1000-head.time)>20||head.lag==null||head.lag>3
+  const stale=head.delayed||head.cachedStale||Math.abs(Date.now()/1000-head.time)>20||head.lag==null||head.lag>3
   $('networkDelay').hidden=!stale
   box.className=stale?'late':'synced'
   box.innerHTML='<i></i><b><span class="liveLabel">'+t(stale?'delayed':'liveNow')+' · </span>#'+number(head.height)+'</b>'+
@@ -377,6 +384,7 @@ let previousNews=0,previousPrice=0
 async function refreshVisible(){
   const version=ui.version, key=ui.key
   if(ui.live)liveStatus(ui.live)
+  if(!document.hidden&&['home','prices'].includes(ui.view))priceClock()
   if(ui.view==='dex'&&!document.hidden)window.dispatchEvent(new Event('dex-clock'))
   if(ui.refresh===version||navigator.onLine===false||document.hidden||ui.busy||$('sheet').open||$('modal').open)return
   if(ui.view==='forum'){
@@ -394,6 +402,7 @@ async function refreshVisible(){
     ui.live=p
     liveStatus(p)
     const changed=p.indexed&&p.indexed!==before?.indexed
+    if($('headStatus')?.classList.contains('synced'))$('getQuote')?.dispatchEvent(new Event('market-resumed'))
     if(['home','prices'].includes(ui.view)&&Date.now()-previousPrice>(changed?2600:25000)){
       previousPrice=Date.now()
       loadPrices(true)

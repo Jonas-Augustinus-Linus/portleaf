@@ -329,5 +329,7 @@
   "newActivity": "Voir les transactions récentes",
   "poolTrend": "Moyennes sur 5 min",
   "poolPartial": "Seules les périodes avec assez de relevés sont affichées. Un tiret indique une moyenne indisponible.",
-  "chartResume": "Graphique retardé. Nouvel essai à"
+  "chartResume": "Graphique retardé. Nouvel essai à",
+  "quoteWaiting": "En attente d’un bloc récent. Le devis se mettra à jour automatiquement.",
+  "nodeCheck": "Comparer les nœuds"
 }

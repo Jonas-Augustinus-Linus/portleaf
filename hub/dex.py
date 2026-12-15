@@ -224,7 +224,7 @@ def reserves(key,p):
     """Current on-chain holdings. These are pool token balances, not dollar liquidity or TVL."""
     if not p or p['id']!=pair(key,p['path'])['id']:
         raise Invalid('pair')
-    head = chain.tip(key)
+    head = chain.tip(key, strict=False)  # Historical balances for display at this specific block.
     def scalar(method):
         return chain.query(key,'vm/qeval',f'{markets.POOL}.{method}("{p["path"]}")',head['height']).strip()
     def balance(which):

@@ -9,7 +9,7 @@ A lightweight dashboard for Gno.land. Browse live blocks, market pairs and proje
 | [Prices](http://127.0.0.1:8188/#prices) | Switch between USD, EUR and KRW, compare market history with up to one hour of five-minute WUGNOT/GNS pool averages, or save a dated observation. |
 | [DEX](http://127.0.0.1:8188/#dex) | Filter GnoSwap pools, sort by activity, watch a pair, read candles and follow a fill to its transaction. |
 | [Swap](http://127.0.0.1:8188/#swap) | Choose what to pay, reverse the direction, review the estimated and minimum return and practice with test credits. |
-| [Network](http://127.0.0.1:8188/#chain) | Check the block number, indexing delay, recent blocks and which apps received transactions. |
+| [Network](http://127.0.0.1:8188/#chain) | Check the block number, indexing delay, recent blocks and which apps received transactions. **Compare nodes** checks hashes from up to three mainnet nodes at the same height. |
 | [News](http://127.0.0.1:8188/#news) | See the status page, releases, commits, network upgrades, blog, GovDAO and channel uploads. Each has its own time and source. |
 | [Record](http://127.0.0.1:8188/#record) | Save a small file, compressed photo, note, link, SHA-256 fingerprint or snapshot. Compare an exported proof with the journal. |
 | [Send](http://127.0.0.1:8188/#transfer) | Practice a six-decimal USD-test transfer between enrolled dev addresses. These units have no reserve, market value or redemption. Real USDC and USDT transfers are unavailable. |
@@ -107,6 +107,7 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [Prices](hub/markets.py) | GnoSwap pool reads and oracle observations plus a separate CoinGecko market reference for the gno-land asset. The hub shares provider cooldowns across chart currencies and spot prices. A visible chart shows the next retry time and resumes automatically. GnoSwap observations stay independent. Fiat references never enter the signing path. |
 | [Pool activity](hub/dex.py) | Successful Swap events with allowlisted package paths, token identities, decimals and fees. Each pool leg counts separately. Balances show token holdings. Partial intervals and skipped events are labelled. |
 | [Live blocks](hub/live.py) | A visible page polls the head roughly every 3.5 seconds. Cached data and late blocks are labelled. The activity window rechecks the join when it advances. |
+| [Compare nodes](hub/nodes.py) | On demand the hub reads only public block metadata from [Gno.land](https://docs.gno.land/resources/rpc-endpoints/), [Nodely](https://nodely.io/docs/gno) and [NodesHub](https://services.nodeshub.net/mainnet/gnoland). It compares hashes at the lowest eligible height and excludes nodes still syncing. The result is cached for ten seconds. A match can include an old block. This diagnostic never selects a wallet or trade endpoint. |
 | [News](hub/updates.py) | Fixed public feeds with independent caches and direct links. A software release can precede a network upgrade. |
 | [CCIP](hub/signals.py) | Directory, travel time and message lookup are informational. No bridge transaction is signed. |
 | [Journal](journal/) | Separate development ledger for records, practice sends and forum entries. Only additions are supported. [Storage and proof details](deploy/JOURNAL.md). |
@@ -116,6 +117,12 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [Personal alerts](hub/alerts.py) | Private Telegram pairing, transaction alerts, one GNOT/USD reference threshold, opt-in Gno bridge pause changes, optional single-attempt development payment notifications, and manual receipt delivery. See [deployment](deploy/README.md). No arbitrary bot signing or transfers. |
 
 All three development ledgers use `dev` but have different realms, keys and histories. All ledger bytes are visible to other testers with access, including older versions. For encrypted files only the encrypted copy is stored there. A private site does not make on-chain data confidential. Never use real documents, personal identifiers, real credentials or funds as fixtures. The small WebP and MP4 examples are included. Optional local conversion creates a still image or a muted clip of about four seconds. Long videos can be fingerprinted separately.
+
+### When public data stops changing
+
+The live indicator turns amber after 20 seconds without a new block, when the index falls more than three blocks behind or when readings are unavailable. Market pairs, pool balances and exchange rates each display their own time and are flagged after 25 seconds. Pool history has a 150-second threshold and reference currency prices have a 300-second threshold. Saved market snapshots include the delay flags.
+
+A delayed public block can still be read. A new swap estimate needs a recent block. If a public estimate was refused for an old block, the first fresh update on the same screen can retry that estimate once. Changing the input or switching pages cancels it. The retry only asks for a price. It never authorizes a transfer or opens a signing prompt. The forum and development ledgers can keep working while a public node is behind.
 
 ## Verify
 

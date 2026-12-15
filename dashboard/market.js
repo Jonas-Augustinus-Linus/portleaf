@@ -204,10 +204,11 @@ export function loadSwap(auto=true){
     '<button id="reverse" aria-label="'+t('reverse')+'">'+icon('flip',20)+'</button>'+
     '<div class="trade-field"><div class="row"><label for="result">'+t('estimatedOut')+'</label><span id="quoteTime"></span></div><div class="row"><output id="result" aria-live="polite">—</output>'+token(buy,'chooseBuy')+'</div></div></div>'+
     '<div id="quoteTerms" class="quote-meta"></div><div id="tradeError" role="status"></div>'+btn('getQuote','quoteNow','refresh','main wide')+
-    '<div class="origin"><span>GnoSwap · '+networkName()+'</span>'+nav('lab','practice')+'</div>'
+    '<div class="origin"><span>GnoSwap · '+networkName()+'</span>'+(ui.view==='swap'?nav('prices','viewPrice'):nav('lab','practice'))+'</div>'
   const button=$('getQuote'),input=$('sellAmount'),result=$('result'),terms=$('quoteTerms')
-  let seq=0,quote=null,timeout,typing
+  let seq=0,quote=null,timeout,typing,pausedAt=null
   const dirty=()=>{
+    pausedAt=null
     clearTimeout(timeout)
     clearTimeout(typing)
     seq++
@@ -280,7 +281,17 @@ export function loadSwap(auto=true){
     }
     $('tradeError').innerHTML=diff < -3?warn('wideDifference'):''
   }
-  const refresh=async()=>{
+  const pause=()=>{
+    pausedAt=ui.live?.height||0
+    $('tradeError').innerHTML=warn('quoteWaiting')
+    button.textContent=t('refreshPrice')
+  }
+  // Only retry an unchanged, read-only estimate. Edits, chain switches and
+  // navigation discard the pending estimate. No wallet or signing calls here.
+  button.addEventListener('market-resumed',()=>{
+    if(pausedAt!==null&&ui.live?.height>pausedAt&&key===ui.key&&input.isConnected)refresh(true)
+  })
+  const refresh=async(resuming=false)=>{
     if(!input.isConnected)return
     dirty()
     const run=seq
@@ -302,15 +313,21 @@ export function loadSwap(auto=true){
           quote=null
           result.textContent='—'
           $('quoteTime').textContent=''
-          terms.innerHTML=msg('expired')
-          button.textContent=t('refreshPrice')
+          if(ui.live&&now()-ui.live.time>20){
+            terms.innerHTML=''
+            pause()
+          }else{
+            terms.innerHTML=msg('expired')
+            button.textContent=t('refreshPrice')
+          }
         }
       },Math.max(0,(q.time+46)*1000-Date.now()))
     }catch(e){
       if(!input.isConnected||run!==seq)return
       button.disabled=false
       button.textContent=t('quoteNow')
-      $('tradeError').innerHTML=warn(err(e))+nav('lab','practice')
+      if(resuming!==true&&['stale','expired'].includes(e.message))pause()
+      else $('tradeError').innerHTML=warn(err(e))
     }
   }
   button.onclick=()=>{

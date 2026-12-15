@@ -651,3 +651,12 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
  .pricePairs .priceRow strong{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.hub *{animation:none!important;scroll-behavior:auto!important}}
+
+.nodeVerdict{margin:15px 0 7px;font-size:16px;font-weight:600;color:#086550}
+#nodeReport .nodeVerdict.warning{color:#754604;font-size:16px}
+#nodeReport>div:not(.wait){border-top:1px solid var(--border);padding:12px 0}
+#nodeReport .nodeItem .kv{margin:0 0 4px;flex-wrap:wrap}
+#nodeReport details{font-size:13px;margin-top:6px}
+#nodeReport code{display:block;font-size:12px;margin-top:4px;overflow-wrap:anywhere}
+#nodeReport .hint{margin:10px 0 16px}
+#nodeReport .kv{flex-wrap:wrap}

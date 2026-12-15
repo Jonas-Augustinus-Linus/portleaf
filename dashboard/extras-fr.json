@@ -77,7 +77,7 @@
   "nSelect": "Joindre à la demande",
   "nName": "Nom du fichier",
   "nText": "Note publique",
-  "nMissing": "Ce lien ne correspond pas au registre. Contactez l’expéditeur.",
+  "nMissing": "Trop peu de réponses",
   "nReviewNotice": "Le stockage et le réseau peuvent coûter des GNOT de test.",
   "nShare": "Sur ce site privé, toute personne ayant le lien peut consulter la demande.",
   "wrap": "Convertir des GNOT",
@@ -129,5 +129,10 @@
   "nArchive": "Enregistrer une copie hors ligne",
   "nZip": "Télécharger le ZIP",
   "nSaved": "Portefeuilles, fichiers et paiements de test restent disponibles après redémarrage. Les autres participants voient les fichiers et les paiements. Conservez les cookies du navigateur pour accéder aux portefeuilles. L’accès expire après 90 jours d’inactivité.",
-  "nStorage": "Conservation"
+  "nStorage": "Conservation",
+  "nSyncing": "Synchronisation",
+  "nHash": "Empreinte du bloc",
+  "nAgree": "Empreintes identiques",
+  "nDiffer": "Empreintes différentes",
+  "nReadOnly": "Chaque nœud indique son dernier bloc. La comparaison porte sur un bloc commun. Les données peuvent dater même si les empreintes concordent. Le nœud du portefeuille et des échanges reste le même."
 }

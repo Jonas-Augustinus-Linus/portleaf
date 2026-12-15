@@ -77,7 +77,7 @@
   "nSelect": "Adjuntar a solicitud",
   "nName": "Nombre del archivo",
   "nText": "Nota pública",
-  "nMissing": "Este enlace no coincide con el registro. Consulta al remitente.",
+  "nMissing": "Faltan respuestas",
   "nReviewNotice": "Se pueden cobrar costes de almacenamiento y red en GNOT de prueba.",
   "nShare": "En este sitio privado, cualquiera con el enlace puede ver la solicitud.",
   "wrap": "Convertir GNOT",
@@ -129,5 +129,10 @@
   "nArchive": "Guardar copia sin conexión",
   "nZip": "Descargar ZIP",
   "nSaved": "Las billeteras, los archivos y los pagos de prueba se conservan al reiniciar el servidor. Los demás participantes ven archivos y pagos. Conserva las cookies de este navegador para abrir tus billeteras. El acceso caduca tras 90 días sin uso.",
-  "nStorage": "Conservación"
+  "nStorage": "Conservación",
+  "nSyncing": "Sincronizando",
+  "nHash": "Hash del bloque",
+  "nAgree": "Los hashes coinciden",
+  "nDiffer": "Los hashes difieren",
+  "nReadOnly": "Cada nodo muestra su último bloque. La comparación se hace en un bloque común. Los datos pueden estar desactualizados aunque los hashes coincidan. El nodo de la cartera y del intercambio sigue siendo el mismo."
 }

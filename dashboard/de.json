@@ -329,5 +329,7 @@
   "newActivity": "Neue Transaktionen anzeigen",
   "poolTrend": "5-Minuten-Mittelwerte",
   "poolPartial": "Nur Zeiträume mit genügend Messwerten werden angezeigt. Ein Strich steht für fehlende Mittelwerte.",
-  "chartResume": "Diagramm verzögert. Neuer Versuch um"
+  "chartResume": "Diagramm verzögert. Neuer Versuch um",
+  "quoteWaiting": "Wir warten auf einen neuen Block. Das Angebot wird dann automatisch aktualisiert.",
+  "nodeCheck": "Knoten vergleichen"
 }

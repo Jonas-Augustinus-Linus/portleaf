@@ -77,7 +77,7 @@
   "nSelect": "Use for request",
   "nName": "File name",
   "nText": "Public note",
-  "nMissing": "This link does not match an active ledger record. Verify it with the sender.",
+  "nMissing": "Too few responses to compare",
   "nReviewNotice": "The test ledger may charge storage and network fees in test GNOT.",
   "nShare": "Anyone on this private site with the link can review the request.",
   "wrap": "Convert GNOT",
@@ -129,5 +129,10 @@
   "nArchive": "Save offline copy",
   "nZip": "Download ZIP",
   "nSaved": "Test wallets, files and payments survive server restarts. Other testers can see files and payments. Keep this browser’s cookies to reopen your wallets. Access expires after 90 days without use.",
-  "nStorage": "Data retention"
+  "nStorage": "Data retention",
+  "nSyncing": "Syncing",
+  "nHash": "Block hash",
+  "nAgree": "Block hashes match",
+  "nDiffer": "Block hashes differ",
+  "nReadOnly": "Each node shows its latest block. The comparison checks one shared block. A match can still be out of date. It never changes the node used for your wallet or swap."
 }

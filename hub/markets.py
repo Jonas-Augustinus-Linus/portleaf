@@ -5,7 +5,7 @@ import math
 import re
 import time
 
-from . import chain
+from . import chain, live
 from .transport import Invalid, Unavailable, fetch
 
 POOL = 'gno.land/r/gnoswap/pool'
@@ -115,7 +115,9 @@ def shorter_history(key, head):
 
 
 def pool(key):
-    head = chain.tip(key)
+    # Historical reads are labelled with the actual block time. Quotes still
+    # require a current tip and never consume this display cache.
+    head = chain.tip(key, strict=False)
     first, second, _ = chain.route('WUGNOT')
     times = ','.join(str(n*BUCKET) for n in reversed(range(STEPS+1)))
     with ThreadPoolExecutor(5) as executor:
@@ -176,7 +178,7 @@ def curve(currency, days):
 
 
 def spot(key):
-    head = chain.tip(key)
+    head = chain.tip(key, strict=False)
     raw = _read(key,head['height'],'GetSlot0SqrtPriceX96')
     n = _positive(_scalar(raw),160)
     return {**head,'spot':format(Decimal(n*n)/Decimal(1<<192),'.12g')}
@@ -199,9 +201,12 @@ def board(cache, key):
     base = rows['pool']
     if base:
         update = fast if fast and fast['height'] >= base['height'] else base
-        rows['pool'] = dict(base, observed=base['time'], observationHeight=base['height'],
-                            historyStale=base['cachedStale'], time=update['time'],
-                            height=update['height'], spot=update['spot'],cachedStale=update['cachedStale'])
+        rows['pool'] = live.timed(dict(
+            base, observed=base['time'], observationHeight=base['height'],
+            historyStale=live.timed(base,150)['delayed'], time=update['time'],
+            height=update['height'], spot=update['spot'], cachedStale=update['cachedStale']))
+    if rows.get('fiat'):
+        rows['fiat'] = live.timed(rows['fiat'],300)
     return {'chain': chain.network(key)['id'], 'checked': int(time.time()), **rows}
 
 

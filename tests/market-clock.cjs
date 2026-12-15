@@ -1,0 +1,161 @@
+// A halt can keep returning HTTP 200 and index lag 0 indefinitely.
+// Reproduce a stationary tip without waiting for a real public upgrade.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const base='http://127.0.0.1:8188'
+const chain='gnoland-1',id='0123456789abcdef'
+;(async()=>{
+  const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
+  try{
+    const p=await b.newPage({viewport:{width:390,height:830}})
+    p.setDefaultTimeout(12000)
+    const errors=[]
+    let baseTime=Math.floor(Date.now()/1000),height=2300800,clock=baseTime,block=baseTime
+    let reads=0,reserves=0,comparisons=0
+    const quotes=[]
+    await p.addInitScript(instant=>{
+      window.current=instant
+      Date.now=()=>window.current*1000
+    },clock)
+    p.on('pageerror',e=>errors.push(e.message))
+    await p.route('**/live/**',async route=>{
+      const req=route.request(),url=new URL(req.url())
+      const send=json=>route.fulfill({json})
+      const head={chain,height,time:block,cachedStale:false}
+      if(url.pathname==='/live/quote'){
+        assert.equal(req.method(),'POST')
+        const params=req.postDataJSON()
+        quotes.push(params)
+        if(clock-block>25)return route.fulfill({status:503,json:{error:'stale'}})
+        return send({...head,asset:'WUGNOT',in:'1000000',out:'4000000',minimum:'3980000',
+          router:'gno.land/r/gnoswap/router',method:'DrySwapRoute',
+          path:'gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000'})
+      }
+      assert.equal(req.method(),'GET')
+      if(url.pathname==='/live/pulse')return route.fulfill({status:503,json:{error:'unavailable'}})
+      if(url.pathname==='/live/nodes'){
+        assert.equal(url.search,'')
+        const mode=++comparisons,ok=mode===3
+        const hash='6b'.repeat(32)
+        return send({chain,asOf:clock,matched:mode===2?null:ok,common:mode===2?null:height,checked:mode===2?0:2,
+          rows:[
+            {name:'gno',height,time:block,hash:mode===2?null:hash},
+            {name:'nodely',height,time:block,syncing:mode===2,hash:ok?hash:mode===2?null:'ab'.repeat(32)},
+            {name:'nodeshub'}
+          ]})
+      }
+      if(url.pathname==='/live/head'){
+        reads++
+        return send({...head,indexed:height,lag:0,blocks:[[height,block,0]]})
+      }
+      if(url.pathname==='/live/dex'){
+        const pair={id,path:'pool',base:'GNS',quote:'WUGNOT',baseDecimals:6,quoteDecimals:6,
+          fee:3000,last:'0.25',high:'0.25',low:'0.25',volume:'250000',time:baseTime-20,count:1,buys:1,
+          trades:[{buy:true,base:'1000000',quote:'250000',price:'0.25',time:baseTime-20,height:2300799}]}
+        const version='aaaaaaaaaaaaaaaaaaaaaaaa'
+        return send({...head,version,start:block-86400,pairs:url.searchParams.has('version')?undefined:[pair]})
+      }
+      if(url.pathname==='/live/pair'){
+        reserves++
+        return send({...head,id,spot:'0.25',base:'1000000',quote:'250000'})
+      }
+      if(url.pathname==='/live/chart')return send({currency:'usd',days:'1',time:block,asset:'gno-land',
+        points:[[block-86400,0.03],[block,0.04]]})
+      assert.equal(url.pathname,'/live/prices')
+      return send({chain,fiat:{time:block,prices:{usd:{price:0.04,change:0}}},
+        pool:{...head,path:'pool',observed:block,observationHeight:height,window:300,
+          history:['4.01','4.00'],mean:{},spot:'4.00'}})
+    })
+    async function tick(elapsed,resume=false){
+      clock+=elapsed
+      if(resume){block=clock;height++}
+      const n=reads
+      await p.evaluate(now=>{window.current=now;document.dispatchEvent(new Event('visibilitychange'))},clock)
+      await p.waitForSelector(resume?'#headStatus.synced':'#headStatus.late')
+      await p.waitForFunction(ok=>document.querySelector('#networkDelay').hidden===ok,resume)
+      if(reads===n)await p.waitForResponse(r=>r.url().includes('/live/head?'))
+    }
+    const snapshot=async button=>{
+      await p.click(button)
+      await p.waitForSelector('#jDetails .entryText')
+      const text=await p.textContent('#jDetails .entryText')
+      return JSON.parse(text.slice(text.indexOf('{')))
+    }
+    await p.goto(base+'/?lang=en&lite=1#dex')
+    await p.waitForSelector('#reserveTime')
+    await p.waitForSelector('#headStatus.synced')
+    assert(!await p.locator('#balances .dLate').count())
+    await tick(38)
+    await p.waitForSelector('#dexTime .dLate')
+    await p.waitForSelector('#reserveTime.dLate')
+    assert.equal(reserves,1)
+    assert.equal(await p.locator('[data-pair]').count(),1)
+    await tick(4,true)
+    await p.waitForSelector('#reserveTime:not(.dLate)')
+    assert.equal(await p.locator('#dexTime .dLate').count(),0)
+    assert(reserves>=2)
+    await tick(46)
+    const market=await snapshot('#snapshotPool')
+    assert.equal(market.delayed,true)
+    assert.equal(market.balances.delayed,true)
+    assert.equal(market.balances.height,height)
+    block=clock
+    height++
+    await p.evaluate(()=>{location.hash='prices'})
+    await p.waitForSelector('.priceRow')
+    await p.waitForSelector('#headStatus.synced')
+    await p.waitForSelector('#priceCursor')
+    assert.equal(await p.locator('#feedRows .late').count(),0)
+    await tick(30)
+    await p.waitForSelector('#feedRows .late')
+    assert.equal(await p.locator('#priceSource .late').count(),0)
+    const price=await snapshot('#recordPrice')
+    assert.equal(price.rateDelayed,true)
+    assert.equal(price.observationsDelayed,false)
+    assert.equal(price.priceDelayed,false)
+    await p.evaluate(()=>{location.hash='swap'})
+    await p.waitForSelector('#tradeError .warning')
+    assert.match(await p.innerText('#tradeError'),/fresh block/)
+    assert.equal(await p.innerText('#result'),'—')
+    await tick(40)
+    assert.equal(quotes.length,1)
+    await tick(4,true)
+    await p.waitForSelector('#renew')
+    assert.equal(await p.innerText('#result'),'4')
+    assert.deepEqual(quotes,Array(2).fill({chain:'main',asset:'WUGNOT',amount:'1'}))
+    assert.equal(await p.locator('#sheet[open], #submitSwap').count(),0)
+    await tick(60)
+    await p.click('#renew')
+    await p.waitForSelector('#tradeError .warning')
+    assert.equal(quotes.length,3)
+    await p.fill('#sellAmount','2')
+    await tick(4,true)
+    assert.equal(await p.innerText('#result'),'—')
+    assert.equal(await p.inputValue('#sellAmount'),'2')
+    assert.equal(quotes.length,3)
+    console.log('PASS first fresh block retries one estimate only. New input cancels it.')
+    await p.evaluate(()=>{location.hash='chain'})
+    await p.waitForSelector('#compareNodes')
+    assert.equal(comparisons,0)
+    await p.click('#compareNodes')
+    await p.waitForSelector('.nodeVerdict.warning')
+    assert.match(await p.innerText('.nodeVerdict'),/Block hashes differ \(2\/3\)/)
+    assert.equal(await p.locator('#nodeReport details').count(),2)
+    await p.click('#retryNodes')
+    await p.waitForSelector('#retryNodes')
+    assert.match(await p.innerText('.nodeVerdict'),/Too few responses to compare \(0\/3\)/)
+    assert.match(await p.innerText('#nodeReport'),/Syncing/)
+    assert.equal(await p.locator('#nodeReport details').count(),0)
+    await p.click('#retryNodes')
+    await p.waitForSelector('.nodeVerdict:not(.warning)')
+    assert.match(await p.innerText('.nodeVerdict'),/Block hashes match \(2\/3\)/)
+    await p.locator('#nodeReport summary').first().click()
+    assert.equal(await p.locator('#nodeReport code').first().innerText(),'6b'.repeat(32))
+    await p.keyboard.press('Escape')
+    await p.waitForSelector('#sheet[open]',{state:'detached'})
+    assert.equal(comparisons,3)
+    console.log('PASS opt-in node comparison, different hashes, too few responses, partial match and dismissal')
+    assert.deepEqual(errors,[])
+    console.log('PASS stationary Gno tip, stale DEX reserves, independent rate clocks, saved flags and recovery')
+  }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

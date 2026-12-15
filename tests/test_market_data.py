@@ -102,6 +102,39 @@ class MarketData(TestCase):
                 fetch_bytes('https://invalid')
         self.assertEqual(issue.exception.delay,11)
 
+    def test_stationary_tip_is_distinct_from_a_cache_failure(self):
+        item = dict(TOP, indexed=TOP['height'], lag=0)
+        now = [NOW]
+        with patch.object(live, 'head', return_value=item), \
+             patch.object(live.time, 'time', side_effect=lambda: now[0]):
+            cache=Snapshots(lambda:now[0])
+            self.assertFalse(live.latest(cache,'main')['delayed'])
+            now[0]+=21
+            tip=live.latest(cache,'main')
+            self.assertTrue(tip['delayed'])
+            self.assertFalse(tip['cachedStale'])
+            self.assertNotIn('delayed',item)
+            self.assertFalse(live.timed(item,25)['delayed'])
+            now[0]+=5
+            self.assertTrue(live.timed(item,25)['delayed'])
+            self.assertFalse(live.timed(item,150)['delayed'])
+            self.assertTrue(live.timed(dict(item,cachedStale=True),150)['delayed'])
+
+    def test_halt_keeps_last_pool_readable_but_rejects_a_quote(self):
+        status={'node_info':{'network':'gnoland-1'},'sync_info':{
+            'latest_block_height':'2300800','latest_block_time':datetime.fromtimestamp(NOW,timezone.utc).isoformat(),
+            'catching_up':False}}
+        with patch.object(chain,'rpc',return_value=status), patch.object(chain.time,'time',return_value=NOW+85), \
+             patch.object(markets,'_read',return_value=f'("{2**97}" string) (undefined)') as read, \
+             patch.object(chain,'query') as query:
+            r=markets.spot('main')
+            self.assertEqual((r['height'],r['spot']),(2300800,'4'))
+            self.assertTrue(live.timed(r)['delayed'])
+            read.assert_called_once_with('main',2300800,'GetSlot0SqrtPriceX96')
+            with self.assertRaisesRegex(Unavailable,'stale'):
+                markets.quote('main','WUGNOT','1')
+            query.assert_not_called()
+
     def test_index_and_rpc_disagreement(self):
         data = dict(latestBlockHeight=501,getBlocks=blocks(497,501))
         with patch.object(chain,'tip',return_value=TOP), patch.object(chain,'graph',return_value=data):
