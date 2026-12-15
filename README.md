@@ -90,7 +90,7 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [Swap](dashboard/market.js) | One GnoSwap WUGNOT and GNS pool at 0.30%, with exact-amount approval. The displayed minimum uses a 0.5% tolerance. Quotes expire after 45 seconds. Check the exact contract, sender, output and network before any independent use. |
 | [Signals](hub/signals.py) | BTC, ETH, LINK and USDC against USD from Chainlink Ethereum proxy contracts. Two responses must agree at a common block. Feed age and stale snapshots are labeled. CCIP directory, estimated travel time and message lookup are informational. There is no GNOT/USD feed here. |
 | [Gno ↔ Solana](hub/bridge.py) | Read the mainnet GNOT and BUBBLE routes, pause flags, lock and claims at one Gno height. The bridge is in a testing phase. Solana's finalized Token-2022 mint supply is read separately at a recorded slot. Both asset quantities use six decimals. The flags cover Gno sends, return claims and Gno payouts. An unset flag does not guarantee delivery. The app never initiates a bridge transfer. |
-| [Drive and swap](realm/) | An isolated Gno realm for versioned files and a two-credit practice pool. New addresses receive 10,000 PORT and TIDE apiece. Files are chunked in 12 KiB parts and capped at 256 KiB. Partial drafts can remain after interruption. The deposit estimate uses a reference rate of 100 µGNOT per payload byte. |
+| [Drive and swap](realm/) | An isolated Gno realm for versioned files and a two-credit practice pool. New addresses receive 10,000 PORT and TIDE apiece. Files are chunked in 12 KiB parts and capped at 256 KiB. A persistent worker checks its upload journal at startup, discards a matching unfinished draft and keeps the last published version. The deposit estimate uses a reference rate of 100 µGNOT per payload byte. |
 | [Payment realm](native/) | Separate isolated Gno state at `gno.land/r/demo/portleaf/v1`. A request binds recipient, amount, expiration, file revision and digest. Exact payment is checked and forwarded in a single call. [Gnoweb view](http://127.0.0.1:8188/r/demo/portleaf/v1:en) uses realm Render output and a restrictive HTML reader. |
 | [Personal alerts](hub/alerts.py) | Private Telegram pairing, transaction alerts, one price threshold, opt-in Gno bridge pause changes, optional single-attempt development payment notifications, and manual receipt delivery. See [deployment](deploy/README.md). No arbitrary bot signing or transfers. |
 
@@ -98,13 +98,13 @@ Both development ledgers use `dev` but have different realms, keys and histories
 
 ## Verify
 
-From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This runs both Gno packages, Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Choose one command depending on the scope.
+From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This runs both Gno packages, Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Run the separate storage test for changes to the persistent workers, even if the full preview checks pass.
 
 | Command | Additional coverage |
 | --- | --- |
 | `python3 -B tools/check_storage.py` | Real disk-backed migration and crash test in temporary directories. Requires the [two additional binaries](deploy/PERSISTENCE.md). |
 | `python3 -B tools/check_preview.py --browser` | Both standalone readers and an actual Drive restart with a fresh Gno chain and wallet. |
-| `python3 -B tools/check_preview.py --full` | All of the above plus the dashboard, mock Telegram, transfer budget, accessibility and standalone Drive. Requires public read APIs and free local ports 8186, 8188, 8189 and 8190. Starts and closes its own temporary services. |
+| `python3 -B tools/check_preview.py --full` | Core and browser checks plus the dashboard, mock Telegram, transfer budget, accessibility and standalone Drive. Requires public read APIs and free local ports 8186, 8188, 8189 and 8190. Starts and closes its own temporary services. |
 
 Use `npm run test:recovery` for the isolated Drive test alone. It uses two disposable servers on spare ports. None of these commands loads a live Telegram bot or requests an actual wallet signature.
 
