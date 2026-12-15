@@ -155,7 +155,7 @@ function makeFingerprint(d){
 function addDoc(d,mode,old=null,incoming=null){
   rememberDraft()
   const note=mode==='note'
-  const seq=sheet(t(old?'nUpdate':note?'nNote':'nUpload'),warn('nScope')+
+  const seq=sheet(t(old?'nUpdate':note?'nNote':'nUpload'),warn(d.persistent?'nSaved':'nScope')+
     (old?line('nDoc',esc(old.name)+' · v'+old.revision):'')+
     (note?label('docName','nName')+'<input id="docName" class="entry" maxlength="120" value="Note.txt">'+
       label('docText','nText')+'<textarea id="docText" rows="5" class="entry" maxlength="8000"></textarea>':
@@ -401,9 +401,11 @@ export async function mountNative(){
     if(!current(v))return
     if(d.chain!=='dev'||d.realm!=='gno.land/r/demo/portleaf/v1'||d.address&&(!address(d.address)||d.address!==d.users[d.actor]))throw Error('wrongChain')
     const q=params()
+    const scope=d.persistent?'nSaved':'nScope'
+    $('foot').textContent=t(d.address?scope:'nTest')
     target.innerHTML='<div class="nGrid">'+desk(d)+'<section id="nRight" class="panel">'+waiting()+'</section>'+
       '<div class="stack nHistory">'+(d.address?['received','sent','files'].map(k=>'<section class="panel" id="n-'+k+'"></section>').join(''):
-        '<section class="panel">'+title('nNative',reader(''),'cube')+msg('nScope')+'</section>')+'</div></div>'
+        '<section class="panel">'+title('nStorage',reader(''),'cube')+msg(scope)+'</section>')+'</div></div>'
     on('nStart',start)
     if(d.address){
       on('seat0',()=>change(0));on('seat1',()=>change(1))

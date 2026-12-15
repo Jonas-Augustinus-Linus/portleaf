@@ -5,7 +5,8 @@ const langs=['en','ko','fr','de','es']
 const query=new URLSearchParams(location.search)
 let lang=langs.includes(query.get('lang'))?query.get('lang'):'en'
 let text,state,filter='all',layout='cards',token='PORT',amount='100',pending=false,dialogId=0,refreshId=0
-const t=k=>text[k]
+const savedLabels={demo:'demoSaved',accountNote:'accountSaved'}
+const t=k=>text[state?.persistent&&savedLabels[k]||k]
 const amountFmt=n=>n.toLocaleString(lang)
 const size=n=>n<1024?n+' B':(n/1024).toLocaleString(lang,{maximumFractionDigits:1})+' KiB'
 const paths={

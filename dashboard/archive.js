@@ -47,11 +47,11 @@ const copy={
     'Descomprime los archivos. Abre Portleaf-offline.html en español, selecciona receipt.json e introduce el enlace o la referencia original obtenidos de otra fuente de confianza.'
   ],
   limit:[
-    'The offline check compares the files. Verify payment on the original development ledger before it resets.',
-    '오프라인 검사는 자료의 일치 여부를 확인합니다. 결제 여부는 초기화 전에 원래 개발 체인에서 확인하세요.',
-    'Offline werden Dateien verglichen. Prüfen Sie die Zahlung vor dem Zurücksetzen auf der ursprünglichen Entwicklungskette.',
-    'La vérification hors ligne compare les fichiers. Confirmez le paiement sur la chaîne de développement d’origine avant sa réinitialisation.',
-    'La comprobación sin conexión compara los archivos. Verifica el pago en la cadena de desarrollo original antes de que se reinicie.'
+    'The offline check compares the files. Verify payment on the original development ledger.',
+    '오프라인 검사는 자료의 일치 여부를 확인합니다. 결제 여부는 원래 개발 체인에서 확인하세요.',
+    'Offline werden Dateien verglichen. Prüfen Sie die Zahlung auf der ursprünglichen Entwicklungskette.',
+    'La vérification hors ligne compare les fichiers. Confirmez le paiement sur la chaîne de développement d’origine.',
+    'La comprobación sin conexión compara los archivos. Verifica el pago en la cadena de desarrollo original.'
   ]
 }
 

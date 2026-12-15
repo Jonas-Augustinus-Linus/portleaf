@@ -18,7 +18,7 @@
   "foot": "Öffentliche Daten · Ortszeit",
   "sources": "Quellen und Grenzen",
   "accountScope": "Gno liefert Guthaben und Blöcke, der Indexer Transaktionsdaten. Öffentliche Adressen und Hashes gehen an das gewählte Netzwerk.",
-  "driveScope": "Gno-Entwicklungskette · Neustart löscht alle Daten · Nur Testdateien",
+  "driveScope": "Gemeinsame Gno-Entwicklungskette · Nur Testdateien",
   "loading": "Wird geladen…",
   "close": "Schließen",
   "copy": "Kopieren",
@@ -320,7 +320,7 @@
   "vBad": "Datei nicht lesbar. Unveränderten Portleaf-Export wählen.",
   "vMismatch": "Der Beleg weicht vom aktuellen Eintrag ab.",
   "vMatch": "Beleg und Eintrag stimmen überein.",
-  "vUnavailable": "Kein verifizierter Eintrag verfügbar. Testdaten verfallen beim Neustart.",
+  "vUnavailable": "Kein bestätigter Eintrag gefunden. Prüfe Netzwerk und Belegnummer.",
   "vCompare": "Lokales Dokument abgleichen",
   "vDocMismatch": "Die Datei weicht vom Anhang ab.",
   "skip": "Zum Inhalt springen",
@@ -398,7 +398,9 @@
   "paperHash": "Transaktionshash",
   "paperPublic": "Öffentlicher Transaktionsnachweis",
   "paperNote": "Diese Kopie bestätigt weder die Identität noch den Besitz einer Adresse. Prüfen Sie den Transaktionshash im ursprünglichen Netzwerk.",
-  "paperLimit": "Nur Testguthaben. Beim Neustart wird das Register gelöscht. Bewahren Sie die Belegdatei und die ursprüngliche Anfragereferenz separat auf.",
+  "paperLimit": "Nur Testguthaben. Bewahre Beleg und ursprüngliche Anfragereferenz getrennt auf.",
   "nArchive": "Offline-Kopie sichern",
-  "nZip": "ZIP herunterladen"
+  "nZip": "ZIP herunterladen",
+  "nSaved": "Test-Wallets, Dateien und Zahlungen bleiben nach einem Neustart erhalten. Andere Teilnehmer sehen Dateien und Zahlungen. Behalte die Cookies dieses Browsers für den Wallet-Zugriff. Er endet nach 90 Tagen ohne Nutzung.",
+  "nStorage": "Datenspeicherung"
 }

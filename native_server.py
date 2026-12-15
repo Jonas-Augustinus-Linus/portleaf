@@ -1,7 +1,8 @@
 """Private two-wallet Gno test ledger. The dashboard can only reach listed operations."""
+import argparse
 import base64
 from http.cookies import SimpleCookie
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 import os
 import re
@@ -9,13 +10,9 @@ import secrets
 import signal
 import threading
 
+from durable import COOKIE_AGE, Ledger, SessionBook, WorkerHTTP, notify_ready
 from native_node import NativeNode, Problem
 from native_web import PAGE, page
-
-
-class Local(ThreadingHTTPServer):
-    def handle_error(self,*args):
-        pass
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -30,7 +27,10 @@ class Handler(BaseHTTPRequestHandler):
                          ('X-Content-Type-Options','nosniff')]:
             self.send_header(name,val)
         if sid:
-            self.send_header('Set-Cookie','leafdemo='+sid+'; Path=/; SameSite=Strict; HttpOnly')
+            cookie='leafdemo='+sid+'; Path=/; SameSite=Strict; HttpOnly'
+            if self.server.node.ledger:
+                cookie+='; Max-Age='+str(COOKIE_AGE)
+            self.send_header('Set-Cookie',cookie)
         self.end_headers()
         self.wfile.write(raw)
 
@@ -56,7 +56,7 @@ class Handler(BaseHTTPRequestHandler):
                     result=node.state(users[person] if users else None)
                     result["users"]=users or []
                     result["actor"]=person
-                    return self.reply(result)
+                    return self.reply(result,sid=cookie.value if users and node.ledger else None)
             route=re.fullmatch('/native/(sent|received|files)/([01])/([0-9]{1,8})',path)
             if route and users:
                 return self.reply(node.listing(users[int(route[2])],route[1],int(route[3])))
@@ -79,7 +79,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem("format")
         if path=='/native/start':
             with node.lock:
-                sid=None
+                sid=cookie.value if users and node.ledger else None
                 if not users:
                     if len(s.sessions)>=64:raise Problem('full')
                     users=[node.open_account(),node.open_account()]
@@ -116,16 +116,17 @@ class Handler(BaseHTTPRequestHandler):
     do_GET=do_POST=handle_action
 
 
-def make_server(port=8189,web_port=8190):
-    s=Local(('127.0.0.1',port),Handler)
+def make_server(port=8189,web_port=8190,*,ledger=None):
+    s=WorkerHTTP(('127.0.0.1',port),Handler)
     s.slots=threading.BoundedSemaphore(8)
-    s.sessions={}
     s.origin='http://127.0.0.1:'+str(s.server_port)
     s.web=web_port
     try:
-        s.node=NativeNode(web_port=s.web)
+        s.node=NativeNode(web_port=s.web,ledger=ledger)
+        s.sessions=SessionBook(ledger)
     except BaseException:
         s.server_close()
+        if hasattr(s,'node'):s.node.close()
         raise
     return s
 
@@ -134,11 +135,20 @@ if __name__=='__main__':
     os.umask(0o077)
     def stop(*_):raise KeyboardInterrupt
     signal.signal(signal.SIGTERM,stop)
-    server=make_server(int(os.environ.get("NATIVE_PORT","8189")),int(os.environ.get("NATIVE_WEB_PORT","8190")))
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--persistent',action='store_true')
+    args=parser.parse_args()
+    ledger=Ledger.service('native') if args.persistent or os.getenv('STATE_DIRECTORY') else None
+    server=make_server(int(os.environ.get("NATIVE_PORT","8189")),int(os.environ.get("NATIVE_WEB_PORT","8190")),ledger=ledger)
     try:
+        notify_ready()
         print("Portleaf · private Gno development chain",flush=True)
         server.serve_forever()
     except KeyboardInterrupt:pass
     finally:
         server.server_close()
         server.node.close()
+    if ledger:
+        from ledger_admin import backup
+        result = backup(ledger.root.parent, ledger.folder, ledger.key)
+        print('Portleaf snapshot', result['backup'], flush=True)

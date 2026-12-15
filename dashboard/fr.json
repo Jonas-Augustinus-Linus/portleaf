@@ -18,7 +18,7 @@
   "foot": "Données publiques · Heure locale",
   "sources": "Sources et limites",
   "accountScope": "Le nœud Gno fournit soldes et blocs, l’indexeur les transactions. Les adresses et empreintes publiques sont envoyées au réseau choisi.",
-  "driveScope": "Chaîne de test partagée · Réinitialisée au redémarrage · Fichiers de test",
+  "driveScope": "Chaîne de développement Gno partagée · Fichiers de test uniquement",
   "loading": "Chargement…",
   "close": "Fermer",
   "copy": "Copier",
@@ -320,7 +320,7 @@
   "vBad": "Fichier illisible. Choisissez l’original téléchargé depuis Portleaf.",
   "vMismatch": "Le reçu diffère de l’enregistrement actuel.",
   "vMatch": "Le reçu correspond au registre.",
-  "vUnavailable": "Vérification indisponible. Les tests disparaissent au redémarrage du nœud.",
+  "vUnavailable": "Aucune opération vérifiée. Vérifiez le réseau et le numéro du reçu.",
   "vCompare": "Comparer un document local au reçu",
   "vDocMismatch": "Ce fichier diffère du document joint.",
   "skip": "Aller au contenu",
@@ -398,7 +398,9 @@
   "paperHash": "Empreinte de la transaction",
   "paperPublic": "Relevé d’une transaction publique",
   "paperNote": "Cette copie ne prouve ni l’identité ni la propriété d’une adresse. Vérifiez l’empreinte de la transaction sur le réseau d’origine.",
-  "paperLimit": "Paiement en jetons de test. Le registre est effacé au redémarrage. Conservez séparément le reçu et la référence de la demande d’origine.",
+  "paperLimit": "Actifs de test uniquement. Conservez séparément le reçu et la référence de la demande initiale.",
   "nArchive": "Enregistrer une copie hors ligne",
-  "nZip": "Télécharger le ZIP"
+  "nZip": "Télécharger le ZIP",
+  "nSaved": "Portefeuilles, fichiers et paiements de test restent disponibles après redémarrage. Les autres participants voient les fichiers et les paiements. Conservez les cookies du navigateur pour accéder aux portefeuilles. L’accès expire après 90 jours d’inactivité.",
+  "nStorage": "Conservation"
 }

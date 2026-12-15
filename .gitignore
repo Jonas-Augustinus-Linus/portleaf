@@ -22,3 +22,14 @@ coverage/
 *.jwk
 *.jwk.json
 *.jwe
+
+# Private development stores and offline migration workspaces
+/live/
+/incoming/
+/snapshots/
+portleaf-node
+gnoweb
+ledger-key
+**/priv_validator_key.json
+**/node_key.json
+**/portleaf-move/

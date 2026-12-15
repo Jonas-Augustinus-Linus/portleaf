@@ -1,24 +1,28 @@
 # Private installation
 
-Keep the three services on loopback. Only the gateway belongs behind a private authenticated HTTPS origin. The development nodes use disposable keys and sample data. Do not proxy their RPC, native Gnoweb listener or worker ports. Never expose this preview with public forwarding.
+Keep the three services on loopback. Only the gateway belongs behind a private authenticated HTTPS origin. The development nodes use persistent private test keyrings and independent ledger directories. Do not proxy their RPC, native Gnoweb listener or worker ports. Never expose this preview with public forwarding.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `/srv/portleaf/current-dashboard` | Read-only source including `gateway.py`, `hub`, `dashboard` and `web` |
-| `/srv/portleaf/current-lab` | Read-only source including `server.py`, `port.py`, `realm`, `examples` and `web` |
-| `/srv/portleaf/current-native` | Read-only source including `native*.py`, `port.py` and `native` |
-| `__GNO__/bin` and `__GNO__/gno` | Matching `gnokey`, `gnodev` executables and a Gno source tree |
+| `/srv/portleaf/current-dashboard` | Read-only source including `gateway.py`, `durable.py`, `hub`, `dashboard` and `web` |
+| `/srv/portleaf/current-lab` | Read-only source including `*.py` at the repository root, `realm`, `examples` and `web` |
+| `/srv/portleaf/current-native` | Read-only source including `*.py` at the repository root and `native` |
+| `__GNO__/bin` and `__GNO__/gno` | Matching `gnokey`, `gnodev`, `portleaf-node`, `gnoweb` executables and Gno v1.8.1 source |
+| `/var/lib/portleaf-lab` and `/var/lib/portleaf-native` | Per-service `live/` data, plus up to three recent cold copies under `snapshots/` |
+| `/etc/portleaf/lab.cred` and `/etc/portleaf/native.cred` | Host-encrypted keyring credentials required at every boot |
 | `/var/lib/portleaf-hub` | Private SQLite state, managed by the gateway systemd service |
 | `/etc/portleaf/telegram.cred` | Optional encrypted credential that belongs to this host |
 
+For a new installation follow [the storage runbook](PERSISTENCE.md) alongside these steps. If a temporary worker is running, keep it alive until migration and recovery tests have passed.
+
 1. Choose a server with systemd, Tailscale and Python 3.11 or later. Install the Gno tools and the code above as unprivileged-service-readable, root-owned files. Point each `current-*` link at the corresponding versioned directory.
-2. Render the three `*.service.in` templates in this folder. Replace `__ORIGIN__` with the exact private HTTPS origin including the port, without a trailing slash. Replace `__GNO__` with the root above. Check for pre-existing services and ports first. Install each resulting file without the `.in` suffix in `/etc/systemd/system`. Verify the units and run `systemctl daemon-reload`. The lab service skips startup while a legacy transient development service exists.
+2. Render the three `*.service.in` templates in this folder. Replace `__ORIGIN__` with the exact private HTTPS origin including the port, without a trailing slash. Replace `__GNO__` with the root above. Check for pre-existing services and ports first. Install each resulting file without the `.in` suffix in `/etc/systemd/system`. Verify the units and run `systemctl daemon-reload`. Install `ledgerctl` and provision each empty ledger once, as described in the runbook.
 3. Enable and start `portleaf-lab`, `portleaf-native` and `portleaf-hub` in that order. The lab uses 8186. The native worker uses 8191 with Gnoweb at 8192. The hub uses 8188. The latter two worker ports differ from the laptop defaults.
 4. Expose only `http://127.0.0.1:8188` through Tailscale Serve on a dedicated private HTTPS port. Use the exact origin from step 2. Keep Funnel off. The proxy must preserve the host and replace user identity headers. Restrict access in the tailnet. A share link alone does not grant access.
-5. Read `/api/state` and `/native/state/0` through the private origin. Expect `chain=dev` with two different realm names. Check `/r/demo/portleaf/v1:en/functions` and the wallet page. Verify the existing development receipts before and after a gateway update.
-6. To roll back a gateway release, point only `current-dashboard` at the preceding compatible version and restart `portleaf-hub`. Do not restart ledger services during a dashboard update. Rebooting or restarting a ledger discards its chain, demo keys, balances and files. Download test artifacts before any maintenance. A database backup alone cannot recreate the test chain.
+5. Read `/api/state` and `/native/state/0` through the private origin. Expect `chain=dev`, `persistent=true` and two different realm names. Check `/r/demo/portleaf/v1:en/functions` and the wallet page. Verify the existing development receipts before and after a gateway update.
+6. To roll back the gateway, point only `current-dashboard` at a compatible version and restart `portleaf-hub`. Keep the workers, their credentials, the Gno runtime and the data directories paired. Read the [recovery procedure](PERSISTENCE.md) before rolling back a worker.
 
 ## Telegram
 

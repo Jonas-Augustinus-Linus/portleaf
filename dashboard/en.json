@@ -18,7 +18,7 @@
   "foot": "Public chain data · Local time",
   "sources": "Sources & limits",
   "accountScope": "Gno RPC supplies balances and block bytes. The indexer supplies transaction details. Public addresses and hashes go to the selected network.",
-  "driveScope": "Shared Gno development chain · Resets on restart · Test files only",
+  "driveScope": "Shared Gno development chain · Test files only",
   "loading": "Loading…",
   "close": "Close",
   "copy": "Copy",
@@ -320,7 +320,7 @@
   "vBad": "Cannot read this export. Choose the unchanged file downloaded from Portleaf.",
   "vMismatch": "The saved receipt differs from the current record.",
   "vMatch": "Receipt matches the retrieved record.",
-  "vUnavailable": "No verified record available. Test records disappear when the dev node restarts.",
+  "vUnavailable": "No verified record found. Check the network and receipt number.",
   "vCompare": "Compare a local document with this receipt",
   "vDocMismatch": "This file differs from the attached document.",
   "skip": "Skip to content",
@@ -398,7 +398,9 @@
   "paperHash": "Transaction hash",
   "paperPublic": "Public transaction record",
   "paperNote": "This copy does not prove ownership of an address or identity. Check the transaction hash on the original network.",
-  "paperLimit": "Test assets only. A restart clears this ledger. Keep the receipt file and the original request reference separately.",
+  "paperLimit": "Test assets only. Keep the receipt and the original request reference separately.",
   "nArchive": "Save offline copy",
-  "nZip": "Download ZIP"
+  "nZip": "Download ZIP",
+  "nSaved": "Test wallets, files and payments survive server restarts. Other testers can see files and payments. Keep this browser’s cookies to reopen your wallets. Access expires after 90 days without use.",
+  "nStorage": "Data retention"
 }

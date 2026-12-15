@@ -67,7 +67,7 @@ function frame(){
     if(ui.pulse)pulseStatus(ui.pulse)
     on('sync',render)
   }
-  $('foot').textContent=t(ui.view==='native'?'nScope':demo?'driveScope':'foot')
+  $('foot').textContent=t(demo?'driveScope':'foot')
   $('sources').innerHTML=icon('info',15)+t('sources')
   $('sources').onclick=about
 }

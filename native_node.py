@@ -1,4 +1,4 @@
-"""Disposable ledger for the private native demo. It has no public-chain signer."""
+"""Development ledger for the private native demo. It has no public-chain signer."""
 import base64
 import hashlib
 import json
@@ -24,7 +24,7 @@ class NativeNode(DevNode):
         data = json.loads(self.render("info"))
         if data.get("chain") != "dev" or data.get("version") != 1:
             raise Problem("network")
-        data.update(address=who,realm=self.realm,limit=MAX_BYTES)
+        data.update(address=who,realm=self.realm,limit=MAX_BYTES,persistent=bool(getattr(self,'ledger',None)))
         if who:
             data["balance"] = self.render("balance/" + who)
             data["created"] = self.listing(who,"received",0)
@@ -123,7 +123,8 @@ class NativeNode(DevNode):
         p=self.invoice(ident)
         if p["status"]!="paid" or p["height"]<=0:
             raise Problem("request")
-        block=self._rpc("/block?height="+str(p["height"]))["block"]
+        block=(self.ledger.block(self,p["height"]) if self.ledger else
+               self._rpc("/block?height="+str(p["height"]))["block"])
         header=block["header"]
         txs=block["data"]["txs"]
         if header["chain_id"]!="dev" or int(header["height"])!=p["height"] or len(txs)!=1:

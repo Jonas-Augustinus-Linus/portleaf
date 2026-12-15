@@ -1,4 +1,4 @@
-"""Local development chain adapter. It only connects to its own loopback gnodev."""
+"""Local development chain adapter. Only its own loopback Gno node is reachable."""
 import base64
 import hashlib
 import json
@@ -57,7 +57,7 @@ class DevNode:
     realm = REALM
     folder = "realm"
 
-    def __init__(self, *, web_port=None):
+    def __init__(self, *, web_port=None, ledger=None, password=None):
         if web_port is not None and (type(web_port)!=int or not 1024<=web_port<=65535):
             raise ValueError("invalid gnoweb port")
         web = ["-no-web"] if web_port is None else [
@@ -66,51 +66,87 @@ class DevNode:
             "-web-html=false", "-web-analytics=false",
         ]
         self.lock = threading.RLock()
-        self.home = tempfile.TemporaryDirectory(prefix="portleaf-")
+        self.ledger = ledger
+        self.home = None if ledger else tempfile.TemporaryDirectory(prefix="portleaf-")
+        self.key_home = str(ledger.home) if ledger else self.home.name
         self.keytool = shutil.which("gnokey")
-        self.proc = None
-        self.password = (secrets.token_urlsafe(32) + "\n").encode()
-        self.treasury = self._key()
+        self.proc = self.web_proc = None
+        self.password = ledger.key if ledger else password or (secrets.token_urlsafe(32) + "\n").encode()
         self.client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             self.rpc = "127.0.0.1:" + str(sock.getsockname()[1])
         try:
-            self.proc = subprocess.Popen([
-                "gnodev", "local", "-home", self.home.name, "-root", os.environ["GNOROOT"],
+            self.treasury = ledger.treasury if ledger else self._key()
+            if ledger and ledger.folder != self.folder:
+                raise Problem('network')
+            command = ledger.command(self.rpc) if ledger else [
+                "gnodev", "local", "-home", self.key_home, "-root", os.environ["GNOROOT"],
                 "-chain-id", "dev", "-no-watch", "-unsafe-api=false", *web,
                 "-node-rpc-listener", self.rpc, "-add-account", self.treasury + "=1000000000000ugnot",
-                str(ROOT / self.folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, cwd=ROOT)
-            for _ in range(120):
+                str(ROOT / self.folder)]
+            self.proc = self._spawn(command)
+            for _ in range(450 if ledger else 120):
                 if self.proc.poll() is not None:
                     raise Problem("node_start")
                 try:
-                    if self.state(None)['chain'] == 'dev':
-                        return
+                    if self.state(None)['chain'] == 'dev' and (not ledger or
+                            int(self._rpc('/status')['sync_info']['latest_block_height']) > len(ledger.history)):
+                        break
                 except urllib.error.HTTPError as error:
                     error.close()
                 except (OSError, ValueError, KeyError, Problem):
                     pass
                 time.sleep(.12)
-            raise Problem("node_start")
+            else:
+                raise Problem("node_start")
+            if ledger:
+                ledger.verify(self)
+                if web_port:
+                    self._start_web(web_port)
         except BaseException:
             self.close()
             raise
 
-    def close(self):
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+    def _spawn(self, args):
+        return subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, cwd=self.ledger.root if self.ledger else ROOT)
+
+    def _start_web(self, port):
+        url = '127.0.0.1:' + str(port)
+        self.web_proc = self._spawn(['gnoweb', '-bind', url, '-remote', self.rpc, '-chainid', 'dev',
+                                     '-html=false', '-with-analytics=false', '-no-index'])
+        for _ in range(120):
+            if self.web_proc.poll() is not None:
+                break
             try:
-                self.proc.wait(4)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait()
-        self.home.cleanup()
+                with self.client.open('http://' + url + self.realm.removeprefix('gno.land'), timeout=6) as r:
+                    if r.status == 200 and b'md-renderer' in r.read(260001):
+                        return
+            except urllib.error.HTTPError as exc:
+                exc.close()
+            except OSError:
+                pass
+            time.sleep(.1)
+        raise Problem("web_start")
+
+    def close(self):
+        for child in (self.web_proc, self.proc):
+            if child and child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(15)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+        if self.home:
+            self.home.cleanup()
+        if self.ledger:
+            self.ledger.close()
 
     def _key(self):
         response = subprocess.run(
-            [self.keytool, "add", "-home", self.home.name, "-insecure-password-stdin",
+            [self.keytool, "add", "-home", self.key_home, "-insecure-password-stdin",
              "-nobackup", secrets.token_hex(10)], input=self.password * 2,
             capture_output=True, timeout=15)
         addr = re.search(rb"\bg1[a-z0-9]{38}\b", response.stdout + response.stderr)
@@ -126,24 +162,33 @@ class DevNode:
                 raise Problem('node')
             return json.load(response)['result']
 
-    def render(self, path):
-        data = (self.realm + ':' + path).encode().hex()
-        base = self._rpc('/abci_query?path=%22vm%2Fqrender%22&data=0x' + data)['response']['ResponseBase']
+    def _query(self, mode, query):
+        data = (self.realm + query).encode().hex()
+        base = self._rpc('/abci_query?path=%22vm%2F' + mode + '%22&data=0x' + data)['response']['ResponseBase']
         if base.get('Error') is not None or not isinstance(base.get('Data'), str):
             raise Problem('read')
         return base64.b64decode(base['Data'], validate=True).decode()
+
+    def render(self, path):
+        return self._query('qrender', ':' + path)
+
+    def draft(self, ident):
+        if not ID.fullmatch(ident):
+            raise Problem('file')
+        raw = self._query('qeval_json', '.Draft("' + ident + '")')
+        return json.loads(json.loads(raw)['results'][0]['V']['value'])
 
     def state(self, who):
         data = json.loads(self.render('state/' + (who or '-')))
         if data.get('chain') != 'dev':
             raise Problem("network")
-        data.update(address=who, realm=self.realm, limit=MAX_BYTES)
+        data.update(address=who, realm=self.realm, limit=MAX_BYTES,persistent=bool(getattr(self,'ledger',None)))
         return data
 
     def _tx(self, who, action, args):
         if self._rpc('/status')['node_info']['network'] != 'dev':
             raise Problem('network')
-        cmd = [self.keytool, 'maketx', action, '-home', self.home.name, '-insecure-password-stdin',
+        cmd = [self.keytool, 'maketx', action, '-home', self.key_home, '-insecure-password-stdin',
                '-remote', self.rpc, '-chainid', 'dev', '-gas-wanted', '300000000',
                '-gas-fee', '300000ugnot', *args, who]
         result = subprocess.run(cmd, input=self.password, timeout=35, capture_output=True)
@@ -152,7 +197,10 @@ class DevNode:
         receipt = re.search(r'TX HASH:\s+(\S+)', text)
         if result.returncode or not height or not receipt or 'OK!' not in text:
             raise Problem("transaction")
-        return {"height": int(height[1]), "hash": receipt[1]}
+        result = {"height": int(height[1]), "hash": receipt[1]}
+        if self.ledger:
+            self.ledger.checkpoint(result['height'], result['hash'])
+        return result
 
     def _call(self, who, name, *values):
         args = ['-max-deposit', '100000000ugnot', '-pkgpath', self.realm, '-func', name]
@@ -162,7 +210,7 @@ class DevNode:
 
     def open_account(self):
         with self.lock:
-            # Only disposable development coins, sent from a fresh, isolated genesis.
+            # Only development coins, funded by this isolated ledger.
             who = self._key()
             self._tx(self.treasury, 'send', ['-to', who, '-send', '1000000000ugnot'])
             self._call(who, 'Faucet')
@@ -213,17 +261,24 @@ class DevNode:
                 raise Problem('file')
             rev = expected + 1
             sha = hashlib.sha256(raw).hexdigest()
-            receipts = [self._call(who, 'Begin', ident, expected, name, mime, len(raw), sha)]
+            if self.ledger:
+                self.ledger.recover_upload(self)
+                self.ledger.begin_upload(who, ident, rev, sha)
             try:
+                receipts = [self._call(who, 'Begin', ident, expected, name, mime, len(raw), sha)]
                 for i, pos in enumerate(range(0,len(raw),CHUNK)):
                     encoded = base64.b64encode(raw[pos:pos+CHUNK]).decode()
                     receipts.append(self._call(who, 'Append', ident, rev, i, encoded, sha))
                 receipts.append(self._call(who, 'Publish', ident, rev, sha))
             except (Problem,subprocess.TimeoutExpired):
                 # A cancelled draft leaves the last published version intact.
-                if self.manifest(ident, rev) is None:
+                if self.ledger:
+                    self.ledger.recover_upload(self)
+                elif self.draft(ident):
                     self._call(who, 'Cancel', ident, rev, sha)
                 raise
+            if self.ledger:
+                self.ledger.finish_upload()
             info, read_back = self.read_file(ident, rev)
             if read_back != raw:
                 raise Problem('digest')

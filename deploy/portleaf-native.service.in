@@ -1,10 +1,17 @@
 # Portleaf private Gno development ledger
 [Unit]
-Description=Portleaf document and payment ledger on a disposable Gno network
+Description=Portleaf document and payment ledger on a persistent private Gno network
 After=network.target
 
 [Service]
+Type=notify
 DynamicUser=yes
+StateDirectory=portleaf-native
+StateDirectoryMode=0700
+LoadCredentialEncrypted=ledger-key:/etc/portleaf/native.cred
+KillMode=mixed
+TimeoutStartSec=120s
+TimeoutStopSec=180s
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes
@@ -29,7 +36,7 @@ Environment=PATH=__GNO__/bin:/usr/bin:/bin
 Environment=NATIVE_PORT=8191
 Environment=NATIVE_WEB_PORT=8192
 WorkingDirectory=/srv/portleaf/current-native
-ExecStart=/usr/bin/python3 -B native_server.py
+ExecStart=/usr/bin/python3 -B native_server.py --persistent
 Restart=on-failure
 RestartSec=5
 

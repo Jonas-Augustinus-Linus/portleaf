@@ -1,0 +1,14 @@
+#!/bin/sh
+# Build using a clean Gno v1.8.1 source checkout. No source patches or vendored binaries.
+set -eu
+[ "$#" = 2 ] || { echo "usage: deploy/build-ledger GNO_SOURCE OUTPUT_DIR" >&2; exit 2; }
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
+cd "$1"
+printf '%s\n' \
+ '3640db498d3698e527bfc88c2bad6dbcc79aaf7cc59d0f9173c59b55886b4319  go.mod' \
+ '6215205bb99f7cc6eaa868cba3faedfb894713b5653e5fb2165d013cde17b83e  go.sum' | sha256sum --check --quiet
+export CGO_ENABLED=0 GOWORK=off
+go build -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o "$out/portleaf-node" "$here"/ledger/*.go
+go build -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o "$out/gnoweb" ./gno.land/cmd/gnoweb

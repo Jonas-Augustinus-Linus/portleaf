@@ -2,11 +2,19 @@
 
 A private Gno dashboard for finding transactions, checking receipts and attaching a specific document revision to a payment request. The dashboard starts in English. The other languages are Korean, French, German and Spanish.
 
+## Keep private test data across restarts
+
+The [systemd installation](deploy/README.md) runs two independent disk-backed Gno development ledgers. The Drive ledger stores file versions, ownership, practice balances and swaps. The payment ledger stores wallet pairs, documents, payment requests and their proofs. Each has its own encrypted test keyring, validator and databases. The dashboard keeps alert settings separately.
+
+Use the same browser profile. The private gateway uses HTTP-only cookies to reopen test wallets for up to 90 days of inactivity. Losing the cookie ends access from that profile. A restart does not change the original wallet, file ID or receipt. Testers with access to a ledger can read its shared content. Keep real funds and sensitive data out of these ledgers. Keep any client-side file decryption keys separately.
+
+See the [recovery runbook](deploy/PERSISTENCE.md) for migration, backups, crash checks and the limits of same-host storage.
+
 ## Try it locally
 
 Use Python 3.11+, the [Gno v1.8.1 source tree](https://github.com/gnolang/gno/tree/v1.8.1) and compatible `gno`, `gnokey` and `gnodev` binaries on PATH. The tested gnodev build is [296f29ac3a70](https://github.com/gnolang/gno/tree/296f29ac3a70/contribs/gnodev). The application uses the Python standard library. Use a recent Node release with the built-in File and Web Crypto APIs for development tests. The team preview was tested on Linux with Python 3.14 and Node 26.
 
-All three Gno tools used for this preview were built from commit `296f29ac3a70e2110bdc84c0975aa43625b31132` with Go 1.25.9. `go version -m "$(command -v gnodev)"` shows the build revision. The three module paths are `github.com/gnolang/gno/gnovm/cmd/gno`, `github.com/gnolang/gno/gno.land/cmd/gnokey` and `github.com/gnolang/gno/contribs/gnodev`.
+The three Gno tools used for the disposable preview were built from commit `296f29ac3a70e2110bdc84c0975aa43625b31132` with Go 1.25.9. `go version -m "$(command -v gnodev)"` shows the build revision. The three module paths are `github.com/gnolang/gno/gnovm/cmd/gno`, `github.com/gnolang/gno/gno.land/cmd/gnokey` and `github.com/gnolang/gno/contribs/gnodev`.
 
 ```sh
 export GNOROOT=/absolute/path/to/gno
@@ -94,6 +102,7 @@ From a fresh checkout or an unpacked source ZIP with the Gno tools configured, r
 
 | Command | Additional coverage |
 | --- | --- |
+| `python3 -B tools/check_storage.py` | Real disk-backed migration and crash test in temporary directories. Requires the [two additional binaries](deploy/PERSISTENCE.md). |
 | `python3 -B tools/check_preview.py --browser` | Both standalone readers and an actual Drive restart with a fresh Gno chain and wallet. |
 | `python3 -B tools/check_preview.py --full` | All of the above plus the dashboard, mock Telegram, transfer budget, accessibility and standalone Drive. Requires public read APIs and free local ports 8186, 8188, 8189 and 8190. Starts and closes its own temporary services. |
 

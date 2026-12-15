@@ -14,6 +14,7 @@ import threading
 import time
 from urllib.parse import parse_qsl, urlsplit
 
+from durable import COOKIE_AGE, notify_ready
 from hub import chain, signals, alerts, activity, bridge
 from hub.transport import Invalid, Unavailable, Snapshots
 
@@ -137,9 +138,13 @@ class Handler(BaseHTTPRequestHandler):
             response=conn.getresponse()
             blob=response.read(1024*1024+1)
             if len(blob)>1024*1024:raise Unavailable('limit')
-            sid=re.match(name+r'=([a-f0-9]{64});',response.getheader('Set-Cookie',''))
-            if sid and response.status==200 and path==('/native/start' if native else '/api/start'):
-                self.setcookie(name,sid[1])
+            cookie=response.getheader('Set-Cookie','')
+            sid=re.match(name+r'=([a-f0-9]{64});',cookie)
+            start=path==('/native/start' if native else '/api/start')
+            refresh=path in (('/native/state/0','/native/state/1') if native else ('/api/state',))
+            if sid and response.status==200 and (start or (refresh and session==sid[1])):
+                lifetime=COOKIE_AGE if 'Max-Age='+str(COOKIE_AGE) in cookie.split('; ') else None
+                self.setcookie(name,sid[1],lifetime)
             kind='application/json'
             if response.status==200:
                 if path.startswith(('/api/content/','/native/content/')):kind='application/octet-stream'
@@ -360,6 +365,8 @@ if __name__=='__main__':
                        os.environ.get('PORT_ORIGIN',''),Path(directory)/'bot-token' if directory else None,
                        native_port=int(os.environ.get('NATIVE_PORT','8189')))
     try:
+        service.daemon_threads=False
+        notify_ready()
         print('Portleaf dashboard · 127.0.0.1:'+str(service.server_port),flush=True)
         service.serve_forever()
     except KeyboardInterrupt:pass

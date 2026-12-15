@@ -1,0 +1,55 @@
+#!/bin/bash
+# Offline actions for an installed systemd ledger. No network outside the host.
+set -euo pipefail
+umask 077
+test "$(id -u)" = 0 || { echo "Run as the server administrator." >&2; exit 1; }
+case "$1" in
+    lab) folder=realm ;;
+    native) folder=native ;;
+    *) echo "Select lab or native." >&2; exit 2 ;;
+esac
+role=$1
+action=$2
+shift 2
+case "$action" in
+    init|import|verify|backup) test "$#" = 0 ;;
+    restore) test "$#" = 1 && [[ $1 =~ ^[0-9]{20}-[0-9a-f]{24}$ ]] || exit 2
+             set -- --snapshot "$1" ;;
+    *) echo "Choose init, import, verify, backup or restore." >&2; exit 2 ;;
+esac
+svc="portleaf-$role"
+root=/srv/portleaf/current-"$role"
+cred=/etc/portleaf/"$role".cred
+unit=/etc/systemd/system/"$svc".service
+test -f "$unit"
+test -f "$root/ledger_admin.py"
+case "$(systemctl show --value -p ActiveState "$svc")" in
+    inactive|failed) ;;
+    *) echo "Stop $svc before offline maintenance." >&2; exit 1 ;;
+esac
+gno=$(sed -n 's|^Environment=GNOROOT=\(/[^ ]*\)/gno$|\1|p' "$unit")
+test -n "$gno"
+test -x "$gno/bin/portleaf-node"
+test -x "$gno/bin/gnokey"
+test -d "$gno/gno/gnovm/stdlibs"
+if [[ "$action" == init && ! -e "$cred" ]]; then
+    # Never replace a missing credential for an existing volume.
+    test ! -e "/var/lib/private/$svc"
+    test ! -e "/var/lib/$svc"
+    test ! -L "$cred"
+    install -d -m0700 /etc/portleaf
+    tmp=$(mktemp -d -p /etc/portleaf)
+    trap 'rm -f "$tmp/key"; rmdir "$tmp"' EXIT
+    openssl rand -hex 32 | systemd-creds encrypt --with-key=host --name=ledger-key - "$tmp/key"
+    chmod 0600 "$tmp/key"
+    ln "$tmp/key" "$cred"
+fi
+test -s "$cred"
+systemd-run --quiet --wait --pipe --collect --unit="$svc-maintenance" \
+    -p DynamicUser=yes -p StateDirectory="$svc" -p StateDirectoryMode=0700 \
+    -p LoadCredentialEncrypted=ledger-key:"$cred" \
+    -p PrivateTmp=yes -p ProtectSystem=strict -p ProtectHome=yes -p NoNewPrivileges=yes \
+    -p PrivateDevices=yes -p LimitCORE=0 -p UMask=0077 \
+    -p IPAddressDeny=any -p IPAddressAllow=localhost -p MemoryMax=2G -p TasksMax=256 \
+    --setenv=HOME=/tmp --setenv=PATH="$gno/bin:/usr/bin:/bin" --setenv=GNOROOT="$gno/gno" \
+    --working-directory="$root" /usr/bin/python3 -B ledger_admin.py "$action" "$folder" "$@"

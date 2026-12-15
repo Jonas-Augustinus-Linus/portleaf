@@ -18,7 +18,7 @@
   "foot": "Datos públicos · Hora local",
   "sources": "Fuentes y límites",
   "accountScope": "Gno aporta saldos y bloques. El indexador aporta transacciones. Las direcciones y hashes públicos se envían a la red elegida.",
-  "driveScope": "Cadena de desarrollo compartida · Se borra al reiniciar · Solo archivos de prueba",
+  "driveScope": "Cadena de desarrollo Gno compartida · Solo archivos de prueba",
   "loading": "Cargando…",
   "close": "Cerrar",
   "copy": "Copiar",
@@ -320,7 +320,7 @@
   "vBad": "No se puede leer. Selecciona el archivo original de Portleaf.",
   "vMismatch": "El recibo difiere del registro actual.",
   "vMatch": "El recibo coincide con el registro.",
-  "vUnavailable": "Registro no disponible. Los datos de prueba se pierden al reiniciar el nodo.",
+  "vUnavailable": "No hay un registro verificado. Comprueba la red y el número de recibo.",
   "vCompare": "Comparar un documento local con el recibo",
   "vDocMismatch": "Este archivo difiere del documento adjunto.",
   "skip": "Saltar al contenido",
@@ -398,7 +398,9 @@
   "paperHash": "Hash de transacción",
   "paperPublic": "Registro de una transacción pública",
   "paperNote": "Esta copia no acredita la identidad ni la titularidad de una dirección. Comprueba el hash de transacción en la red original.",
-  "paperLimit": "Pago con activos de prueba. El registro se borra al reiniciar. Guarda el archivo del recibo y la referencia de la solicitud original por separado.",
+  "paperLimit": "Solo activos de prueba. Guarda el recibo y la referencia de la solicitud original por separado.",
   "nArchive": "Guardar copia sin conexión",
-  "nZip": "Descargar ZIP"
+  "nZip": "Descargar ZIP",
+  "nSaved": "Las billeteras, los archivos y los pagos de prueba se conservan al reiniciar el servidor. Los demás participantes ven archivos y pagos. Conserva las cookies de este navegador para abrir tus billeteras. El acceso caduca tras 90 días sin uso.",
+  "nStorage": "Conservación"
 }

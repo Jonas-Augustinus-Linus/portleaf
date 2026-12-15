@@ -1,11 +1,12 @@
 # Portleaf private dashboard
 [Unit]
 Description=Portleaf personal dashboard and opt-in notifications
-After=network-online.target
-Wants=network-online.target
+After=network-online.target portleaf-lab.service portleaf-native.service
+Wants=network-online.target portleaf-lab.service portleaf-native.service
 
 [Service]
-Type=simple
+Type=notify
+TimeoutStopSec=180s
 DynamicUser=yes
 StateDirectory=portleaf-hub
 StateDirectoryMode=0700

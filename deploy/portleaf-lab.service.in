@@ -1,11 +1,17 @@
 # Portleaf private drive and practice swap
 [Unit]
-Description=Portleaf shared drive and practice exchange on a disposable Gno network
-ConditionPathExists=!/run/systemd/transient/portleaf-dev.service
+Description=Portleaf shared drive and practice exchange on a persistent private Gno network
 After=network.target
 
 [Service]
+Type=notify
 DynamicUser=yes
+StateDirectory=portleaf-lab
+StateDirectoryMode=0700
+LoadCredentialEncrypted=ledger-key:/etc/portleaf/lab.cred
+KillMode=mixed
+TimeoutStartSec=120s
+TimeoutStopSec=180s
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes
@@ -29,7 +35,7 @@ Environment=GNOROOT=__GNO__/gno
 Environment=PATH=__GNO__/bin:/usr/bin:/bin
 Environment=PORT_ORIGIN=__ORIGIN__
 WorkingDirectory=/srv/portleaf/current-lab
-ExecStart=/usr/bin/python3 -B server.py
+ExecStart=/usr/bin/python3 -B server.py --persistent
 Restart=on-failure
 RestartSec=5
 

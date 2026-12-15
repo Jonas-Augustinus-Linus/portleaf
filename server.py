@@ -1,6 +1,7 @@
 """Small same-origin sandbox only. No API accepts a destination RPC, signing key or arbitrary call."""
 from http.cookies import SimpleCookie
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+import argparse
 import base64
 import gzip
 import json
@@ -10,6 +11,7 @@ import secrets
 import signal
 import time
 
+from durable import COOKIE_AGE, Ledger, SessionBook, WorkerHTTP, notify_ready
 from port import DevNode, Problem, ROOT
 
 WEB = ROOT / 'web'
@@ -50,6 +52,8 @@ class Handler(BaseHTTPRequestHandler):
             cookie = 'portdev='+sid+'; Path=/; HttpOnly; SameSite=Strict'
             if self.server.origin:
                 cookie += '; Secure'
+            if self.server.node.ledger:
+                cookie += '; Max-Age='+str(COOKIE_AGE)
             self.send_header('Set-Cookie',cookie)
         self.end_headers()
         self.wfile.write(data)
@@ -58,9 +62,11 @@ class Handler(BaseHTTPRequestHandler):
         cookies=SimpleCookie()
         cookies.load(self.headers.get('Cookie',''))
         cookie=cookies.get('portdev')
-        return self.server.sessions.get(cookie.value) if cookie else None
+        self.sid=cookie.value if cookie else None
+        return self.server.sessions.get(self.sid)
 
     def handle_one(self, write):
+        self.connection.settimeout(18)
         node=self.server.node
         origin=self.server.origin
         host=self.headers.get('Host','')
@@ -75,7 +81,8 @@ class Handler(BaseHTTPRequestHandler):
         who=session['address'] if session else None
         if not write:
             if path=='/api/state':
-                return self.reply(dict(node.state(who), activity=session['activity'] if session else []))
+                return self.reply(dict(node.state(who), activity=session['activity'] if session else []),
+                                  sid=self.sid if session and node.ledger else None)
             page=re.fullmatch(r'/api/mine/([0-9]{1,8})',path)
             if page:
                 if not who:
@@ -102,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(body,dict):
             raise Problem('format')
         if path=='/api/start':
-            sid=None
+            sid=self.sid if who and node.ledger else None
             if not who:
                 with node.lock:
                     if len(self.server.sessions)>=128:
@@ -125,11 +132,12 @@ class Handler(BaseHTTPRequestHandler):
             event={'kind':'file','id':meta['id'],'name':meta['name'],'revision':meta['revision'],'digest':meta['digest']}
         else:
             return self.reply({'error':'missing'},status=404)
-        # This short per-wallet index is volatile. All content reads query Gno.
+        # The session index is bounded. All content reads still query Gno.
         event.update(receipts=result['receipts'],time=int(time.time()))
         with node.lock:
             session['activity'].insert(0,event)
             del session['activity'][20:]
+            self.server.sessions[self.sid]=session
             result['state']['activity']=list(session['activity'])
         return self.reply(result)
 
@@ -152,20 +160,20 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(True)
 
 
-def make_server(port=8186,seed=True):
-    http=ThreadingHTTPServer(('127.0.0.1', port), Handler)
-    http.sessions={}
+def make_server(port=8186,seed=True,*,ledger=None):
+    http=WorkerHTTP(('127.0.0.1', port), Handler)
     http.origin=os.environ.get('PORT_ORIGIN','')
-    http.node=DevNode()
     try:
-        if seed:
+        http.node=DevNode(ledger=ledger)
+        http.sessions=SessionBook(ledger)
+        if seed and not ledger:
             for name in ('Studio.webp','Orbit.mp4','Horizon.webp'):
                 mime='video/mp4' if name.endswith('.mp4') else 'image/webp'
                 http.node.store(http.node.treasury,name,mime,(ROOT/'examples'/name).read_bytes())
         return http
     except BaseException:
         http.server_close()
-        http.node.close()
+        if hasattr(http,'node'):http.node.close()
         raise
 
 
@@ -173,12 +181,22 @@ if __name__=='__main__':
     def shutdown(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM,shutdown)
-    service=make_server()
+    os.umask(0o077)
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--persistent',action='store_true')
+    args=parser.parse_args()
+    ledger=Ledger.service('realm') if args.persistent or os.getenv('STATE_DIRECTORY') else None
+    service=make_server(int(os.environ.get('LAB_PORT','8186')),ledger=ledger)
     try:
-        print('Portleaf dev · http://127.0.0.1:8186',flush=True)
+        notify_ready()
+        print('Portleaf drive · private development chain',flush=True)
         service.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         service.server_close()
         service.node.close()
+    if ledger:
+        from ledger_admin import backup
+        result = backup(ledger.root.parent, ledger.folder, ledger.key)
+        print('Portleaf snapshot', result['backup'], flush=True)
