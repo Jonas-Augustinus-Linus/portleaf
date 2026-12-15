@@ -125,6 +125,13 @@ async function finish(p){
    const reader=await tab(browser,'fr-CA',320)
    await reader.click('#leafAudit summary')
    await scan(reader)
+   await reader.setViewportSize({width:1280,height:900})
+   const gap=await reader.evaluate(()=>{
+     const bounds=sel=>document.querySelector(sel).getBoundingClientRect()
+     return bounds('#lfForm').top-bounds('#lfTrade h2').bottom
+   })
+   assert.ok(gap>=0&&gap<80,'expanded balances displaced the swap form')
+   await reader.setViewportSize({width:320,height:810})
    await reader.goto(root+'/?lite=1#leaf/2')
    await reader.waitForSelector('#leafHash')
    assert.equal(await reader.textContent('#leafHash'),sell.proof.hash)

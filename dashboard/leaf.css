@@ -38,7 +38,13 @@
 #leafAudit summary{font-size:14px;cursor:pointer;color:var(--blue);font-weight:500}
 .lfCode{color:var(--muted);font-size:13px;margin:15px 0}
 .lfCode code{display:block;color:var(--ink);background:#f2f6fb;border-radius:7px;overflow-wrap:anywhere;padding:9px 11px;margin-top:4px;font-size:12px;user-select:all}
-#lfTrade{grid-area:trade;display:flex;flex-direction:column;align-self:stretch;justify-content:space-between;gap:4px}
+#lfTrade{grid-area:trade;align-self:start}
+@media(min-width:861px){
+ .lfLayout:not(:has(#leafAudit[open])) #lfTrade{align-self:stretch}
+}
+@media(min-width:861px) and (min-height:810px){
+ .lfLayout:has(#leafAudit[open]) #lfTrade{position:sticky;top:16px}
+}
 #lfWho{color:#264d80;background:#eef5fd}
 .lfAsset{border:1px solid #e0e9f2;border-radius:13px;background:#f5f8fc;padding:14px 16px 16px}
 .lfAsset:first-child{margin-top:2px}
