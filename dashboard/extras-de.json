@@ -134,5 +134,9 @@
   "nHash": "Block-Hash",
   "nAgree": "Identische Block-Hashes",
   "nDiffer": "Abweichende Block-Hashes",
-  "nReadOnly": "Jeder Knoten zeigt seinen letzten Block. Verglichen wird ein gemeinsamer Block. Auch identische Daten können veraltet sein. Der Knoten für Wallet und Tausch bleibt derselbe."
+  "nReadOnly": "Jeder Knoten meldet seinen letzten Block. Der gemeinsame Block kann veraltet sein. Beim Öffnen eines Hashs pausiert die Aktualisierung. Wallet und Tausch behalten ihre Einstellungen.",
+  "nBehind": "Abstand zur höchsten gemeldeten Blockhöhe · {n}",
+  "nCheckTime": "Blockzeiten unten prüfen.",
+  "nHold": "Aktualisierung pausiert",
+  "nAuto": "Automatische Aktualisierung"
 }

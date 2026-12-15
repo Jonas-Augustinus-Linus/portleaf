@@ -153,6 +153,19 @@ class TestAlerts(unittest.TestCase):
         self.service.confirm(SID,self.sent[-1][1].splitlines()[-1])
         self.chat('/help')
         self.assertIn('Dernier reçu',self.sent[-1][1])
+        self.assertIn('/price · Cours du GNOT',self.sent[-1][1])
+
+    def test_price_label_includes_observation_time_and_suppresses_stale_value(self):
+        self.link()
+        tick=dict(ticker='GNOT',price='0.042',updated=self.now,stale=False)
+        with patch('hub.alerts.markets.alert_prices',return_value={'rows':[tick]}):
+            self.chat('/price')
+            self.assertIn('GNOT price\nGNOT / USD  0.042',self.sent[-1][1])
+            self.assertIn('CoinGecko · 2027-01-15 08:00:00 UTC',self.sent[-1][1])
+            tick['stale']=True
+            self.chat('/price')
+            self.assertIn('GNOT / USD  Delayed',self.sent[-1][1])
+            self.assertNotIn(tick['price'],self.sent[-1][1])
 
     def test_mismatch_does_not_advance_cursor(self):
         self.link()

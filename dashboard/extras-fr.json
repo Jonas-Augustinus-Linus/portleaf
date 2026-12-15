@@ -134,5 +134,9 @@
   "nHash": "Empreinte du bloc",
   "nAgree": "Empreintes identiques",
   "nDiffer": "Empreintes différentes",
-  "nReadOnly": "Chaque nœud indique son dernier bloc. La comparaison porte sur un bloc commun. Les données peuvent dater même si les empreintes concordent. Le nœud du portefeuille et des échanges reste le même."
+  "nReadOnly": "Les nœuds affichent leur dernier bloc. Un bloc commun peut être ancien. Ouvrir une empreinte suspend les mises à jour. Les réglages du portefeuille et du swap ne changent pas.",
+  "nBehind": "Écart de {n} avec la hauteur la plus élevée.",
+  "nCheckTime": "Vérifiez l’heure des blocs ci-dessous.",
+  "nHold": "Actualisation en pause",
+  "nAuto": "Actualisation automatique"
 }

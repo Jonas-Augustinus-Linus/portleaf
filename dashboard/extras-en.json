@@ -134,5 +134,9 @@
   "nHash": "Block hash",
   "nAgree": "Block hashes match",
   "nDiffer": "Block hashes differ",
-  "nReadOnly": "Each node shows its latest block. The comparison checks one shared block. A match can still be out of date. It never changes the node used for your wallet or swap."
+  "nReadOnly": "Nodes report their latest blocks. A match at the same height may be old. Open a hash to pause updates. Your wallet and swap settings stay the same.",
+  "nBehind": "The compared block is {n} behind the highest reported height.",
+  "nCheckTime": "Check the block times below.",
+  "nHold": "Auto-refresh paused while reading",
+  "nAuto": "Auto-refresh on"
 }

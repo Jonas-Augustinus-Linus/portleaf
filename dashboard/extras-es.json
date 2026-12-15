@@ -134,5 +134,9 @@
   "nHash": "Hash del bloque",
   "nAgree": "Los hashes coinciden",
   "nDiffer": "Los hashes difieren",
-  "nReadOnly": "Cada nodo muestra su último bloque. La comparación se hace en un bloque común. Los datos pueden estar desactualizados aunque los hashes coincidan. El nodo de la cartera y del intercambio sigue siendo el mismo."
+  "nReadOnly": "Cada nodo indica su último bloque. Un bloque común puede ser antiguo. Abre un hash para pausar la actualización. Se mantienen los ajustes de tu cartera y del intercambio.",
+  "nBehind": "La altura comparada está {n} por debajo de la más alta.",
+  "nCheckTime": "Revisa las horas de los bloques.",
+  "nHold": "Actualización en pausa",
+  "nAuto": "Actualización automática"
 }

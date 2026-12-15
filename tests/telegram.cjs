@@ -67,6 +67,8 @@ const assert=require('node:assert/strict')
     const messages=await simulate({text})
     assert.equal(messages.length,1)
     assert.ok(!messages[0].includes('조회할 수 없습니다'))
+    if(text==='/help')assert.match(messages[0],/\/price · GNOT 시세/)
+    if(text==='/price')assert.match(messages[0],/GNOT 시세\nGNOT \/ USD[\s\S]+CoinGecko · [^\n]+ UTC/)
   }
   console.log('PASS separate browser sessions, address alert, price crossing, no duplicates and private commands')
   if(process.env.TEST_LOCAL_DEV==='1'){

@@ -38,6 +38,8 @@ TEXT={
               'Este chat ya está vinculado. Envía /stop antes de volver a conectar.'),
  'unavailable':('Data unavailable.','데이터를 조회할 수 없습니다.','Données indisponibles.','Daten nicht verfügbar.','Datos no disponibles.'),
  'last':('Last receipt','최근 영수증','Dernier reçu','Letzter Beleg','Último recibo'),
+ 'price':('GNOT price','GNOT 시세','Cours du GNOT','GNOT-Kurs','Precio de GNOT'),
+ 'delayed':('Delayed','지연','En retard','Verzögert','Con retraso'),
  'balance':('Balances','잔액','Soldes','Guthaben','Saldos'),
  'activity':('Network activity','체인 활동','Activité du réseau','Netzwerkaktivität','Actividad de la red'),
  'unlink':('Disconnect','연결 해제','Déconnecter','Trennen','Desconectar'),

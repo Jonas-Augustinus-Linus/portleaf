@@ -412,6 +412,7 @@ async function refreshVisible(){
   if(ui.live)liveStatus(ui.live)
   if(!document.hidden&&['home','prices'].includes(ui.view))pricing?.priceClock()
   if(ui.view==='dex'&&!document.hidden)window.dispatchEvent(new Event('dex-clock'))
+  if(!document.hidden&&$('sheet').open)$('nodeReport')?.dispatchEvent(new Event('node-tick'))
   if(ui.refresh===version||navigator.onLine===false||document.hidden||ui.busy||$('sheet').open||$('modal').open)return
   if(ui.view==='forum'){
     window.dispatchEvent(new Event('forum-tick'))

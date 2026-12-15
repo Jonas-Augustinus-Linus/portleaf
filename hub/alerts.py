@@ -221,7 +221,12 @@ class Alerts:
                 response=self._bridge_message(lang,self._bridge_read())
             elif text=='/price':
                 rows=markets.alert_prices()['rows']
-                response='Gno.land · CoinGecko\n'+'\n'.join(r['ticker']+' / USD  '+(r['price'] if not r['stale'] else '—') for r in rows)
+                lines=[txt(lang,'price')]
+                for row in rows:
+                    price=txt(lang,'delayed') if row['stale'] else row['price']
+                    stamp=time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime(row['updated']))
+                    lines.extend([row['ticker']+' / USD  '+price, 'CoinGecko · '+stamp])
+                response='\n'.join(lines)
             elif text=='/chain':
                 p=chain.pulse(key,240)
                 response='%s · #%s\n240 %s · %s %s · %s %s'%(p['chain'],p['height'],txt(lang,'blocks'),p['total'],txt(lang,'tx'),p['wallets'],txt(lang,'addresses'))
@@ -243,7 +248,7 @@ class Alerts:
                     response=notice(chain.receipt(key,active[0]['hash']),lang,opt['address']) if active else txt(lang,'results')
             else:
                 response='Portleaf\n'+'\n'.join('/'+cmd+' · '+txt(lang,name) for cmd,name in
-                       [('last','last'),('balance','balance'),('chain','activity'),('stop','unlink')])+'\n/price · Chainlink\n/bridge · Gno ↔ Solana'
+                       [('last','last'),('balance','balance'),('chain','activity'),('price','price'),('stop','unlink')])+'\n/bridge · Gno ↔ Solana'
         except Exception:
             response=txt(lang,'unavailable')
         with self.lock:

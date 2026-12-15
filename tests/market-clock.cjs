@@ -39,8 +39,16 @@ const chain='gnoland-1',id='0123456789abcdef'
       if(url.pathname==='/live/pulse')return route.fulfill({status:503,json:{error:'unavailable'}})
       if(url.pathname==='/live/nodes'){
         assert.equal(url.search,'')
-        const mode=++comparisons,ok=mode===3
+        const mode=++comparisons,ok=mode>=3
         const hash='6b'.repeat(32)
+        if(mode===4)return send({chain,asOf:clock,matched:true,common:height-968,checked:3,rows:[
+          {name:'gno',height,time:clock,hash},
+          {name:'nodely',height:height-968,time:clock-4000,hash},
+          {name:'nodeshub',height:height-968,time:clock-4000,hash}
+        ]})
+        if(mode===5)return route.fulfill({status:503,json:{error:'unavailable'}})
+        if(mode>=6)return send({chain,asOf:clock,matched:true,common:height,checked:3,rows:
+          ['gno','nodely','nodeshub'].map(name=>({name,height,time:clock,hash}))})
         return send({chain,asOf:clock,matched:mode===2?null:ok,common:mode===2?null:height,checked:mode===2?0:2,
           rows:[
             {name:'gno',height,time:block,hash:mode===2?null:hash},
@@ -208,7 +216,7 @@ const chain='gnoland-1',id='0123456789abcdef'
     assert.match(await p.innerText('.nodeVerdict'),/Block hashes differ \(2\/3\)/)
     assert.equal(await p.locator('#nodeReport details').count(),2)
     await p.click('#retryNodes')
-    await p.waitForSelector('#retryNodes')
+    await p.waitForFunction(()=>document.querySelector('.nodeVerdict')?.innerText.includes('Too few'))
     assert.match(await p.innerText('.nodeVerdict'),/Too few responses to compare \(0\/3\)/)
     assert.match(await p.innerText('#nodeReport'),/Syncing/)
     assert.equal(await p.locator('#nodeReport details').count(),0)
@@ -217,9 +225,46 @@ const chain='gnoland-1',id='0123456789abcdef'
     assert.match(await p.innerText('.nodeVerdict'),/Block hashes match \(2\/3\)/)
     await p.locator('#nodeReport summary').first().click()
     assert.equal(await p.locator('#nodeReport code').first().innerText(),'6b'.repeat(32))
+    const advanceReport=async n=>{
+      clock+=n
+      await p.evaluate(now=>{window.current=now;document.dispatchEvent(new Event('visibilitychange'))},clock)
+    }
+    await advanceReport(35)
+    assert.equal(comparisons,3)
+    assert.match(await p.innerText('#nodeAt'),/paused while reading/)
+    assert.match(await p.innerText('#nodeSpan'),/Delayed/)
+    assert.equal(await p.locator('#nodeReport details[open]').count(),1)
+    await p.locator('#nodeReport summary').first().click()
+    await advanceReport(1)
+    await p.waitForFunction(()=>document.querySelector('#nodeSpan')?.innerText.includes('968'))
+    assert.equal(comparisons,4)
+    assert.equal(await p.locator('#nodeReport .nodeItem small.late').count(),2)
+    assert.match(await p.innerText('.nodeVerdict.warning'),/Block hashes match \(3\/3\)/)
+    assert.match(await p.innerText('#nodeSpan'),/Delayed.*968 behind/)
+    await advanceReport(15)
+    await p.waitForFunction(()=>document.querySelectorAll('#nodeReport .nodeItem small.late').length===3)
+    assert.equal(comparisons,5)
+    await advanceReport(15)
+    await p.waitForSelector('.nodeVerdict:not(.warning)')
+    assert.equal(comparisons,6)
+    assert.equal(await p.locator('#nodeReport small.late').count(),0)
+    assert.equal(await p.locator('#nodeSpan').isVisible(),false)
+    const selected=await p.evaluate(()=>{
+      const selection=window.getSelection()
+      selection.selectAllChildren(document.querySelector('#nodeResult'))
+      return selection.toString()
+    })
+    assert.match(selected,/Block hashes match/)
+    await advanceReport(28)
+    await advanceReport(4)
+    assert.equal(await p.evaluate(()=>getSelection().toString()),selected)
+    assert.equal(comparisons,6)
+    await p.evaluate(()=>getSelection().removeAllRanges())
     await p.keyboard.press('Escape')
     await p.waitForSelector('#sheet[open]',{state:'detached'})
-    assert.equal(comparisons,3)
+    await advanceReport(35)
+    assert.equal(comparisons,6)
+    console.log('PASS node gap flagged despite a match, open hash held, degraded view and recovery, polling stops on close')
     console.log('PASS opt-in node comparison, different hashes, too few responses, partial match and dismissal')
     assert.deepEqual(errors,[])
     console.log('PASS stationary Gno tip, stale DEX reserves, independent rate clocks, saved flags and recovery')
