@@ -34,5 +34,15 @@
   "dPrice": "Price",
   "dBlock": "Block · Receipt",
   "dHow": "How the market is measured",
-  "dExplain": "Successful GnoSwap pool events on the selected network. Each leg of a route counts once. A buy takes the first token from the pool. Empty intervals have no candle. Only recognized token addresses and fee tiers are shown. Volumes sort by quote token. Balances are the pool’s holdings and include no USD valuation. Spot and trade prices can differ."
+  "dExplain": "Successful GnoSwap pool events on the selected network. Each leg of a route counts once. A buy takes the first token from the pool. Empty intervals have no candle. Only recognized token addresses and fee tiers are shown. Volumes sort by quote token. Balances are the pool’s holdings and include no USD valuation. Spot and trade prices can differ.",
+  "dValue": "Cap / value",
+  "dCirculating": "Market cap",
+  "dIssued": "Issued",
+  "dWrapped": "Wrapped",
+  "dTotalValue": "Value of issued tokens",
+  "dWrapValue": "Wrapped market cap",
+  "dValueHelp": "Market cap uses circulating supply. Issued value includes tokens that may not be circulating. Wrapped value covers only wrapped tokens. Each row values the first token, not the pool. A dash means the figure is unavailable.",
+  "dSourceTime": "Retrieved",
+  "dValueTime": "GnoSwap reports values in USD. The time shown is when Portleaf retrieved them.",
+  "dUnavailableCap": "No circulating supply data"
 }

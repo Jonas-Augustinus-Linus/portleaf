@@ -35,6 +35,7 @@ export function pricesPanel(){
     (ui.key==='main'?'Gno.land <small>GNOT</small>':'GnoSwap <small>Onyx</small>')+'</h2>'+
     (ui.key==='main'?dial():nav('dex','seePools'))+'</div>'+
     '<div class="priceHead"><div id="money">'+waiting()+'</div><div id="timeChoice"></div></div>'+
+    (ui.key==='main'?'<div id="marketCap" class="sourcesLine"></div>':'')+
     '<div id="plot" class="plot">'+spinner()+'</div><div id="priceSource" class="sourcesLine"></div>'+
     '<div id="feedRows">'+waiting()+'</div></section>'
 }
@@ -145,6 +146,8 @@ function rows(){
     $('money').innerHTML=price?'<strong>'+cash(price.price)+'</strong>'+
       (delta==null?'':'<span class="change '+(delta<0?'negative':'positive')+'">'+number(delta,{signDisplay:'exceptZero',maximumFractionDigits:2})+'% <small>· '+t('dayRange')+'</small></span>'):msg('unavailable')
     $('priceSource').innerHTML='<span>'+t('pricesFrom')+' '+ext(moneyURL,'CoinGecko')+'</span>'+(price?when(m,300):'')
+    $('marketCap').innerHTML='<span>'+t('marketCap')+' · '+iso.toUpperCase()+'</span><b>'+
+      (price?.marketCap>0?number(price.marketCap,{style:'currency',currency:iso,maximumFractionDigits:0}):'—')+'</b>'
   }else{
     $('money').innerHTML=p?'<strong>'+fmt(p.spot)+'</strong><span>GNS / WUGNOT</span>':msg('unavailable')
     $('priceSource').innerHTML='<span>GnoSwap · '+t('testPrice')+'</span>'+(p?when(p,25):'')
@@ -175,7 +178,7 @@ function rows(){
     if(p)Object.assign(data,{pool:p.path,rate:p.spot,height:p.height,time:p.time,rateDelayed:delayed(p,25),
       means:p.mean,observationHeight:p.observationHeight,observedAt:p.observed,interval:p.window,averageGns:p.history,
       observationsDelayed:delayed({time:p.observed,cachedStale:p.historyStale},150)})
-    if(price)Object.assign(data,{provider:'CoinGecko',price:price.price,unit:iso,providerTime:m.time,priceDelayed:delayed(m,300)})
+    if(price)Object.assign(data,{provider:'CoinGecko',price:price.price,marketCap:price.marketCap,unit:iso,providerTime:m.time,priceDelayed:delayed(m,300)})
     ui.recordDraft={kind:'snapshot',title:'Gno · '+networkName(),text:'Portleaf · '+JSON.stringify(data,null,2)}
     invoke('record')
   })

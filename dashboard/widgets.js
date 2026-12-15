@@ -12,12 +12,12 @@ function saveData(){
     const setting=localStorage.getItem('leaf.lite')
     if(['0','1'].includes(setting))return setting==='1'
   }catch{}
-  return Boolean(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType))
+  return Boolean(navigator.connection?.saveData||/^(slow-2g|2g|3g)$/.test(navigator.connection?.effectiveType))
 }
 export const ui={
   preview:document.documentElement.dataset.mode==='preview',
   saver:saveData(),
-  key:query.get('chain')==='onyx'?'onyx':'main', lang:languages.includes(query.get('lang'))?query.get('lang'):'en',
+  key:query.get('chain')==='onyx'?'onyx':'main', lang:languages.includes(document.documentElement.lang)?document.documentElement.lang:'en',
   dictionary:{}, view:'home', address:'',connected:false,account:null, busy:false, version:0, sheet:0, blocks:1440, clock:0
 }
 export const t=k=>ui.dictionary[k]??k

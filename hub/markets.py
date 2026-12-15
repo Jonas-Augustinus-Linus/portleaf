@@ -11,7 +11,7 @@ from .transport import Invalid, Unavailable, fetch
 POOL = 'gno.land/r/gnoswap/pool'
 PATH = chain.route('WUGNOT')[-1]
 COINGECKO = ('https://api.coingecko.com/api/v3/simple/price?ids=gno-land&vs_currencies=usd,eur,krw'
-             '&include_24hr_change=true&include_last_updated_at=true')
+             '&include_24hr_change=true&include_last_updated_at=true&include_market_cap=true')
 BUCKET = 300
 STEPS = 12
 ERRORS = (Unavailable, TypeError, IndexError, ValueError, KeyError, ArithmeticError)
@@ -32,6 +32,9 @@ def fiat():
         if type(change) not in (int, float) or not math.isfinite(change) or not -100 <= change <= 1e6:
             change = None
         result[iso] = {'price': price, 'change': change}
+        cap = data.get(iso + '_market_cap')
+        if type(cap) in (int, float) and 0 < cap < 1e22:
+            result[iso]['marketCap'] = cap
     if not result:
         raise Unavailable('market')
     return {'time': at, 'prices': result, 'provider': 'CoinGecko', 'asset': 'gno-land'}

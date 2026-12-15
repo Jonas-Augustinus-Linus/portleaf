@@ -18,6 +18,63 @@ function current(v){
   return v===state&&v.turn===ui.version&&ui.view==='dex'
 }
 const lateData=r=>!!r.delayed||!!r.cachedStale||Math.abs(Date.now()/1000-r.time)>25
+const main=v=>v.chain==='main'
+const dollars=(n,short=false)=>number(Number(n),{currency:'USD',style:'currency',currencyDisplay:short?'narrowSymbol':'symbol',
+  ...(short&&n>=10000?{notation:'compact',maximumSignificantDigits:4,useGrouping:'always'}:{maximumFractionDigits:short&&n>=100?0:2})})
+const capLabels={circulating:['dCirculating','marketCap'],wrapped:['dWrapped','dWrapValue'],issued:['dIssued','dTotalValue']}
+function cap(v,p){
+  const entry=v.values?.tokens?.tokens[p.base]
+  return entry&&Object.hasOwn(capLabels,entry.basis)&&Number(entry.usd)>0&&Number.isFinite(Number(entry.usd))&&
+    p.path.split(':')[p.inverse?1:0]===entry.path?entry:null
+}
+function capCell(v,p){
+  const item=cap(v,p)
+  return item?'<td class="dValue" title="'+esc(dollars(item.usd))+'">'+dollars(item.usd,true)+
+    '<small>'+t(capLabels[item.basis][0])+'</small></td>':'<td>—</td>'
+}
+function capDetails(v,p){
+  if(!main(v)||!p)return
+  const item=cap(v,p)
+  const name=p.base+' · '+t(item?capLabels[item.basis][1]:'marketCap')
+  $('poolValue').innerHTML='<span>'+esc(name)+'</span><b>'+(item?dollars(item.usd):'—')+'</b>'+
+    (item?.basis==='issued'?'<small>'+t('dUnavailableCap')+'</small>':'')
+}
+const lateValue=(v,row,age)=>v.valueError||row?.cachedStale||Math.abs(Date.now()/1000-(row?.time??row?.asOf))>age
+function valueStatus(v){
+  if(!main(v))return
+  const {tokens,gnot}=v.values||{}
+  const late=lateValue(v,tokens,180)
+  v.valuesDelayed=late
+  v.gnotDelayed=lateValue(v,gnot,300)
+  $('dexList').classList.toggle('oldValues',!!late)
+  $('poolValue').classList.toggle('dLate',!!late)
+  $('valueStatus').classList.toggle('dLate',!!late)
+  $('valueStatus').textContent=tokens?(late?t('delayed')+' · ':'')+t('dSourceTime')+' '+formatTime(tokens.asOf,true):t(v.reading?'loading':'unavailable')
+  const box=$('gnotValue')
+  box.querySelector('strong').textContent=gnot?dollars(gnot.usd,true):'—'
+  box.querySelector('small').textContent=gnot?(v.gnotDelayed?t('delayed')+' · ':'')+formatTime(gnot.time):t(v.reading?'loading':'unavailable')
+}
+async function loadValues(v){
+  if(!current(v)||!main(v)||v.reading||document.hidden||navigator.onLine===false||Date.now()<v.nextValue)return
+  v.reading=true
+  if(v.data)valueStatus(v)
+  try{
+    const result=await api('valuations?chain=main')
+    if(!current(v))return
+    if(result.chain!==chainId())throw Error('wrongData')
+    v.values=result
+    v.valueError=false
+  }catch{v.valueError=true}
+  finally{
+    v.reading=false
+    v.nextValue=Date.now()+(ui.saver?120000:90000)
+    if(current(v)&&v.data){
+      valueStatus(v)
+      table(v)
+      capDetails(v,v.data.pairs.find(p=>p.id===v.id))
+    }
+  }
+}
 function heads(v){
   const d=v.data
   const stale=lateData(d)||v.failed
@@ -26,7 +83,9 @@ function heads(v){
   const vol=w.reduce((n,p)=>n+BigInt(p.volume),0n)
   const stat=(key,body)=>'<div><span>'+t(key)+'</span><strong>'+body+'</strong></div>'
   $('dexStats').innerHTML='<div><span>GnoSwap · '+esc(d.chain)+'</span><strong>'+t(d.partial?'dPartial':'dDay')+'</strong></div>'+
-    stat('dPairs',number(d.pairs.length))+stat('dCount',number(fills))+stat('dWVolume',w.length?compact(String(vol),6)+' WUGNOT':'—')
+    stat('dPairs',number(d.pairs.length))+stat('dCount',number(fills))+stat('dWVolume',w.length?compact(String(vol),6)+' WUGNOT':'—')+
+    (main(v)?'<div id="gnotValue"><span>GNOT · '+t('marketCap')+'</span><strong>—</strong><small></small></div>':'')
+  valueStatus(v)
   $('dexTime').innerHTML='<span class="'+(stale?'dLate':'')+'">'+(stale?t('delayed')+' · ':'')+(d.indexOnly?t('indexName')+' ':'')+'#'+number(d.height)+' · '+formatTime(d.start,true)+' – '+formatTime(d.time,true)+'</span>'+
     (d.omitted?'<span>'+t('dOmitted')+' '+number(d.omitted)+'</span>':'')
 }
@@ -49,6 +108,10 @@ function table(v){
   const starred=selected?.dataset.star
   rows.sort((a,b)=>{
     if(field==='base')return order*a.base.localeCompare(b.base)
+    if(field==='cap'){
+      const x=cap(v,a),y=cap(v,b)
+      return x&&y?order*(Number(x.usd)-Number(y.usd)):Number(!x)-Number(!y)
+    }
     if(field==='volume'){
       // Each quote unit is its own group. No cross-asset USD fiction.
       if(a.quote!==b.quote)return b.quote.localeCompare(a.quote)
@@ -67,7 +130,8 @@ function table(v){
   box.innerHTML=rows.map(p=>'<tr class="'+(p.id===v.id?'chosen':'')+'" data-market="'+p.id+'">'+
     '<td><button data-star="'+p.id+'" aria-label="'+esc(t('dWatch')+' '+important(p))+'" aria-pressed="'+String(v.watch.has(p.id))+'">'+star+'</button></td>'+
     '<th scope="row"><button data-pair="'+p.id+'" aria-pressed="'+String(p.id===v.id)+'"><span>'+pairName(p)+'</span><small>'+tier(p)+' · '+time(p.time)+'</small></button></th>'+
-    '<td title="'+esc(rate(p))+'">'+f(p.last,6)+'</td><td>'+delta(p.change)+'</td>'+
+    (main(v)?capCell(v,p):'')+'<td title="'+esc(rate(p))+'">'+f(p.last,6)+
+    (main(v)?'<small class="mobileDelta">'+delta(p.change)+'</small>':'')+'</td><td>'+delta(p.change)+'</td>'+
     '<td title="'+atomic(p.volume,p.quoteDecimals)+' '+p.quote+'">'+compact(p.volume,p.quoteDecimals)+'<small>'+p.quote+'</small></td>'+
     '<td>'+number(p.count)+'</td></tr>').join('')
   $('dexNoPairs').hidden=!!rows.length
@@ -201,6 +265,7 @@ function details(v,p){
   $('swapPool').hidden=!available
   $('poolLast').innerHTML='<strong>'+rate(p)+'</strong>'+delta(p.change)+'<small>'+t('dLast')+' · '+formatTime(p.time,true)+'</small>'
   $('poolScope').textContent=p.path
+  capDetails(v,p)
   $('dexMetrics').innerHTML=poolStats([['dVolume',compact(p.volume,p.quoteDecimals)+' '+p.quote],['dHigh',f(p.high)],['dLow',f(p.low)],
     ['dBuys','<span class="up">'+number(p.buys)+'</span>'],['dSells','<span class="down">'+number(p.count-p.buys)+'</span>']])
   for(const b of $('poolPeriod').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.window)===v.hours))
@@ -227,20 +292,27 @@ function capture(v){
   const snapshot={source:'GnoSwap',chain:v.data.chain,height:v.data.height,start:v.data.start,end:v.data.time,partial:v.data.partial,
     delayed:lateData(v.data)||!!v.failed,indexOnly:!!v.data.indexOnly,rpcHeight:v.data.rpcHeight,pair,lastFill:trades[0],
     balances:v.reserves?.id===p.id?{...v.reserves,delayed:lateData(v.reserves)}:null}
+  const item=cap(v,p)
+  if(item)snapshot.valuation={...item,retrieved:v.values.tokens.asOf,delayed:lateValue(v,v.values.tokens,180)}
   ui.recordDraft={kind:'snapshot',title:'GnoSwap · '+p.base+' · '+p.quote,text:'Portleaf · '+JSON.stringify(snapshot,null,2)}
   invoke('record')
 }
 function init(v){
-  const tableHead=headers.map(([field,label])=>'<th scope="col"><button data-sort="'+field+'">'+t(label)+'<span></span></button></th>').join('')
-  $('page').innerHTML='<div id="dexStats"></div><div id="dexTime"></div><div class="dexGrid">'+
+  const cols=main(v)?[headers[0],['cap','dValue'],...headers.slice(1)]:headers
+  const tableHead=cols.map(([field,label])=>'<th scope="col"><button data-sort="'+field+'">'+t(label)+'<span></span></button></th>').join('')
+  $('page').innerHTML='<div id="dexStats" class="'+(main(v)?'withValue':'')+'"></div><div id="dexTime"></div><div class="dexGrid">'+
     panel('dexList',title('dMarket','<button id="watchMarket" class="dFilter">'+star+t('dList')+'</button>')+
     '<div class="marketSearch"><label>'+icon('search')+'<input type="search" id="dexSearch" placeholder="'+t('dSearch')+'" aria-label="'+t('dSearch')+'"></label>'+
     '<select id="dexQuote" aria-label="'+t('dAny')+'"></select></div>'+
+    (main(v)?'<div class="dFilters" id="dexMode"><button data-summary="prices" aria-pressed="true">'+t('prices')+
+      '</button><button data-summary="volume" aria-pressed="false">'+t('dVolume')+' · '+t('dCount')+'</button></div>':'')+
     '<div class="dScroll" tabindex="0" role="region" aria-label="'+t('dMarket')+'"><table id="marketTable"><thead><tr><th scope="col" aria-label="'+t('dList')+'">☆</th>'+
     tableHead+'</tr></thead><tbody id="marketBody"></tbody></table></div>'+
-    '<p id="dexNoPairs" hidden></p>'+msg('dRead'))+
+    '<p id="dexNoPairs" hidden></p>'+
+    (main(v)?'<details id="valueHelp"><summary>'+t('dValue')+' · USD <span id="valueStatus"></span></summary>'+
+      msg('dValueHelp')+msg('dValueTime')+ext('https://gnoswap.io/','GnoSwap')+' · GNOT '+ext('https://www.coingecko.com/en/coins/gno-land','CoinGecko')+'</details>':'')+msg('dRead'))+
     panel('detailPool','<div class="p-title"><h2 id="pairName"></h2><a class="go" href="#swap" id="swapPool">'+t('swap')+icon('more')+'</a></div>'+
-    '<div id="poolLast"></div><div id="poolPeriod"><small>'+t('dChart')+'</small><div class="dFilters">'+
+    '<div id="poolLast"></div>'+(main(v)?'<div id="poolValue"></div>':'')+'<div id="poolPeriod"><small>'+t('dChart')+'</small><div class="dFilters">'+
     [1,6,24].map(n=>'<button data-window="'+n+'">'+n+'h</button>').join('')+'</div></div><div id="poolChart"></div>'+
     '<div class="poolStats" id="dexMetrics"></div><div id="balances"></div><div class="dBalance">'+btn('snapshotPool','saveSnapshot','record','text-button')+
     '<button class="text-button" id="toTrades">'+t('dTape')+icon('down')+'</button></div>')+
@@ -254,6 +326,12 @@ function init(v){
   on('watchMarket',()=>{v.starOnly=!v.starOnly;table(v)})
   on('dexSearch',()=>table(v),'input')
   on('dexQuote',()=>table(v),'change')
+  on('dexMode',e=>{
+    const kind=e.target.closest('button')?.dataset.summary
+    if(!kind)return
+    $('dexList').classList.toggle('byVolume',kind==='volume')
+    for(const tab of $('dexMode').querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab.dataset.summary===kind))
+  })
   on('snapshotPool',()=>capture(v))
   on('toTrades',()=>{ $('tape').scrollIntoView({block:'start'});$('tape').querySelector('button').focus({preventScroll:true}) })
   on('marketBody',e=>{
@@ -320,10 +398,16 @@ export async function mount(){
     const a=JSON.parse(localStorage.getItem(keyFor(v.chain))||'[]')
     if(Array.isArray(a))for(const id of a)if(/^[a-f0-9]{16}$/.test(id))v.watch.add(id)
   }catch{}
+  loadValues(v)
   await update(v)
 }
 window.addEventListener('dex-clock',()=>{
   if(!state?.data||!current(state))return
+  if(main(state)){
+    if(state.valuesDelayed!==lateValue(state,state.values?.tokens,180)||
+       state.gnotDelayed!==lateValue(state,state.values?.gnot,300))valueStatus(state)
+    loadValues(state)
+  }
   if(lateData(state.data)&&!$('dexTime')?.querySelector('.dLate'))heads(state)
   if(state.reserves&&lateData(state.reserves)&&!$('reserveTime')?.classList.contains('dLate'))reserveTime(state.reserves)
 })

@@ -334,5 +334,7 @@
   "nodeCheck": "노드 비교",
   "indexName": "인덱서",
   "indexUse": "체인 활동과 DEX 체결은 인덱서, 잔액은 RPC 기준입니다.",
-  "rpcMissing": "RPC 연결 대기"
+  "rpcMissing": "RPC 연결 대기",
+  "browserLanguage": "브라우저 언어",
+  "marketCap": "시가총액"
 }

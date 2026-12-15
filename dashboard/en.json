@@ -334,5 +334,7 @@
   "nodeCheck": "Compare nodes",
   "indexName": "Indexer",
   "indexUse": "Activity and DEX trades use the indexer. Balances use RPC.",
-  "rpcMissing": "RPC unavailable"
+  "rpcMissing": "RPC unavailable",
+  "browserLanguage": "Browser language",
+  "marketCap": "Market cap"
 }

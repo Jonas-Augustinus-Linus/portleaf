@@ -34,5 +34,15 @@
   "dPrice": "Preis",
   "dBlock": "Block · Beleg",
   "dHow": "So werden Trades erfasst",
-  "dExplain": "Erfolgreiche GnoSwap-Trades je Routenabschnitt. Ein Kauf entnimmt dem Pool das erste Token. Keine Kerze ohne Trade. Nur bekannte Token-Adressen und Gebührenstufen. Volumen nach zweitem Token sortiert. Bestände sind Token-Mengen. Poolpreis und Handelspreis können abweichen."
+  "dExplain": "Erfolgreiche GnoSwap-Trades je Routenabschnitt. Ein Kauf entnimmt dem Pool das erste Token. Keine Kerze ohne Trade. Nur bekannte Token-Adressen und Gebührenstufen. Volumen nach zweitem Token sortiert. Bestände sind Token-Mengen. Poolpreis und Handelspreis können abweichen.",
+  "dValue": "Wert",
+  "dCirculating": "Marktkap.",
+  "dIssued": "Ausgegeben",
+  "dWrapped": "Wrapped",
+  "dTotalValue": "Wert ausgegebener Token",
+  "dWrapValue": "Marktkapitalisierung der Wrapped-Token",
+  "dValueHelp": "Die Marktkapitalisierung beruht auf der Umlaufmenge. Der Ausgabewert kann auch Token außerhalb des Umlaufs enthalten. Für Wrapped-Token zählt nur die gewrappte Menge. Die Werte gelten für den ersten Token des Paars. Ein Strich steht für fehlende Daten.",
+  "dSourceTime": "Abgerufen",
+  "dValueTime": "GnoSwap liefert die Werte in USD. Die Zeit zeigt den Abruf durch Portleaf.",
+  "dUnavailableCap": "Umlaufmenge unbekannt"
 }

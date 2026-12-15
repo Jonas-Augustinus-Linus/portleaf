@@ -334,5 +334,7 @@
   "nodeCheck": "Comparar nodos",
   "indexName": "Indexador",
   "indexUse": "La actividad y las operaciones DEX proceden del indexador y los saldos del RPC.",
-  "rpcMissing": "RPC no disponible"
+  "rpcMissing": "RPC no disponible",
+  "browserLanguage": "Idioma del navegador",
+  "marketCap": "Capitalización"
 }

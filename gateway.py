@@ -1,5 +1,6 @@
 """Private Portleaf gateway. Public-chain reads and opt-in notifications are isolated from gnodev."""
 import gzip
+from functools import lru_cache
 import hashlib
 from http.client import HTTPConnection
 from http.cookies import SimpleCookie
@@ -34,7 +35,8 @@ for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
 for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','journal.js','compose.js','journal.css','forum.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
-for lang in ('en','de','fr','ko','es'):
+LANGUAGES=('en','de','fr','ko','es')
+for lang in LANGUAGES:
     for area in ('book','guide','exchange','bulletin','extras'):
         resource=area+'-'+lang+'.json'
         STATIC['/'+resource]=(APP/resource,'application/json')
@@ -48,6 +50,34 @@ NATIVE_ACTIONS=('/native/start','/native/document','/native/request','/native/pa
 READER="default-src 'none'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 POLICY=("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src blob:; "
         "connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'")
+
+
+def preferred_language(header):
+    """Match supported base languages by quality, then by the browser's order."""
+    best,weight='en',0
+    for item in header[:2048].split(',')[:40]:
+        match=re.fullmatch(r'([a-z]{2})(?:-[a-z0-9]{1,8})*(?:\s*;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?',
+                           item.strip().lower(),re.ASCII)
+        if match and match[1] in LANGUAGES:
+            quality=float(match[2] or '1')
+            if quality>weight:
+                best,weight=match[1],quality
+    return best
+
+
+@lru_cache(maxsize=160)
+def public_file(filename, modified, size, mime):
+    # Only the fixed STATIC allowlist reaches here. Never cache user content,
+    # per-visitor HTML, receipts, signed payloads or live prices.
+    data=filename.read_bytes()
+    if mime=='application/json':
+        data=json.dumps(json.loads(data),ensure_ascii=False,separators=(',',':')).encode()
+    return data
+
+
+@lru_cache(maxsize=160)
+def packed(data):
+    return gzip.compress(data,compresslevel=9,mtime=0)
 
 
 class Gateway(ThreadingHTTPServer):
@@ -80,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
         self.connection.settimeout(18)
         self.cookies_out=[]
 
-    def reply(self,value,status=200,mime='application/json',asset=False,retry_after=None):
+    def reply(self,value,status=200,mime='application/json',asset=False,retry_after=None,language=None):
         data=value if isinstance(value,bytes) else json.dumps(value,ensure_ascii=False,separators=(',',':')).encode()
         if asset:
             # Cache only static, public code and fonts. A weak validator works
@@ -92,10 +122,13 @@ class Handler(BaseHTTPRequestHandler):
         if status==429:self.send_header('Retry-After','4')
         elif retry_after is not None:self.send_header('Retry-After',str(retry_after))
         encodable=self.command=='GET' and len(data)>480 and not mime.startswith(('font/','application/octet-stream'))
-        if encodable:self.send_header('Vary','Accept-Encoding')
-        if (status!=304 and self.command=='GET' and len(data)>480 and not mime.startswith(('font/','application/octet-stream')) and
+        if language:
+            self.send_header('Content-Language',language)
+            self.send_header('Vary','Accept-Encoding, Accept-Language, Cookie')
+        elif encodable:self.send_header('Vary','Accept-Encoding')
+        if (status!=304 and encodable and
             re.search(r'(?:^|,)\s*gzip\s*(?:,|$)',self.headers.get('Accept-Encoding',''))):
-            data=gzip.compress(data,compresslevel=9 if asset else 5,mtime=0)
+            data=packed(data) if asset or language else gzip.compress(data,compresslevel=5,mtime=0)
             self.send_header('Content-Encoding','gzip')
         self.send_header('Content-Type',mime)
         if self.path.partition('?')[0]=='/Portleaf-offline.html':
@@ -187,6 +220,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def public(self,path,params):
         cache=self.server.snapshots
+        if path=='/live/valuations':
+            if params!={'chain':'main'}:raise Invalid('params')
+            return dex.valuations(cache)
         if path=='/live/nodes':
             if params:raise Invalid('params')
             return cache.get('node-compare',nodes.compare,fresh=10,stale=30)
@@ -271,13 +307,19 @@ class Handler(BaseHTTPRequestHandler):
         if not write and path in STATIC:
             filename,mime=STATIC[path]
             if not filename.is_file():return self.reply({'error':'missing'},404)
-            content=filename.read_bytes()
+            info=filename.stat()
+            content=public_file(filename,info.st_mtime_ns,info.st_size,mime)
             if path=='/':
                 # Give Chrome the matching translation file without waiting for the module tree.
-                lang=next((v for k,v in parse_qsl(qs,keep_blank_values=True) if k=='lang'),'en')
-                if lang not in ('en','ko','de','fr','es'):lang='en'
+                browser=preferred_language(self.headers.get('Accept-Language',''))
+                chosen=next((v for k,v in parse_qsl(qs,keep_blank_values=True) if k=='lang'),'')
+                saved=re.search(r'(?:^|;)\s*leaf_lang=([a-z]{2})(?:;|$)',self.headers.get('Cookie',''))
+                lang=chosen if chosen in LANGUAGES else saved[1] if saved and saved[1] in LANGUAGES else browser
                 content=content.replace(b'__LANG__',lang.encode('ascii'))
+                content=content.replace(b'__BROWSER__',browser.encode('ascii'))
+                content=content.replace(b'value="'+lang.encode('ascii')+b'"',b'value="'+lang.encode('ascii')+b'" selected',1)
                 content=content.replace(b'__MODE__',b'preview' if self.server.preview else b'private')
+                return self.reply(content,mime=mime,language=lang)
             return self.reply(content,mime=mime,asset=not mime.startswith('text/html'))
         if self.headers.get('Sec-Fetch-Site')=='cross-site' and (write or not journal.journal_reader.PAGE.fullmatch(path)):
             return self.reply({'error':'origin'},403)

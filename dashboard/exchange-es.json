@@ -34,5 +34,15 @@
   "dPrice": "Precio",
   "dBlock": "Bloque · Recibo",
   "dHow": "Cómo leer el mercado",
-  "dExplain": "Intercambios de GnoSwap realizados en la red elegida, uno por tramo. Una compra retira del pool el primer token. Sin vela si no hay operaciones. Solo direcciones y tarifas conocidas. Volumen por divisa. Los saldos están en tokens. El precio del pool y el ejecutado pueden diferir."
+  "dExplain": "Intercambios de GnoSwap realizados en la red elegida, uno por tramo. Una compra retira del pool el primer token. Sin vela si no hay operaciones. Solo direcciones y tarifas conocidas. Volumen por divisa. Los saldos están en tokens. El precio del pool y el ejecutado pueden diferir.",
+  "dValue": "Cap. / valor",
+  "dCirculating": "En circulación",
+  "dIssued": "Emitidos",
+  "dWrapped": "Envueltos",
+  "dTotalValue": "Valor de los tokens emitidos",
+  "dWrapValue": "Capitalización de tokens envueltos",
+  "dValueHelp": "La capitalización usa la oferta en circulación. El valor emitido puede incluir tokens que no circulan. El valor envuelto solo cuenta tokens envueltos. Cada fila indica el valor del primer token del par. Un guion indica que faltan datos.",
+  "dSourceTime": "Consulta",
+  "dValueTime": "GnoSwap proporciona valores en USD. La hora indica cuándo los consultó Portleaf.",
+  "dUnavailableCap": "Oferta en circulación desconocida"
 }

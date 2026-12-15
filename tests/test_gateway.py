@@ -151,6 +151,41 @@ class GatewayTests(unittest.TestCase):
                 self.assertIn(b'/r/demo/portleaf/v1:'+expected,page)
                 self.assertNotIn(b'__LANG__',page)
 
+    def test_browser_language_cookie_and_link(self):
+        for header,cookie,query,expected in [
+            ('fr-CA, fr;q=0.8,en;q=0.6','','','fr'),
+            ('es-MX;q=0.6,DE-AT;q=0.9,en;q=0.4','','','de'),
+            ('it-IT, ko-KR;q=0.5,es;q=0.5','','','ko'),
+            ('ja,zh-Hans-CN, *;q=0.2','','','en'),
+            ('fi;q=1,de;q=0,ko;q=oops,en;q=0.8','','','en'),
+            ('es-419','leaf_lang=fr','','fr'),
+            ('de','leaf_lang=ko','?lang=es&lite=1','es'),
+            ('ko-KR','xleaf_lang=de; leaf_lang=XX','?lang=%22%3E','ko'),
+            ('en-US','id=1; leaf_lang=de; other=a','','de'),
+        ]:
+            with self.subTest(header=header,cookie=cookie,query=query):
+                req=web.Request(self.base+'/'+query,headers={'Accept-Language':header,'Cookie':cookie})
+                with self.client.open(req,timeout=4) as r:
+                    self.assertEqual(r.headers['Content-Language'],expected)
+                    self.assertIn('Accept-Language',r.headers['Vary'])
+                    self.assertIn('Cookie',r.headers['Vary'])
+                    self.assertEqual(r.headers['Cache-Control'],'no-store')
+                    self.assertNotIn('Set-Cookie',r.headers)
+                    page=r.read().decode()
+                    self.assertIn('lang="'+expected+'"',page)
+                    self.assertIn('value="'+expected+'" selected',page)
+                    self.assertIn('/hub-'+expected+'.json',page)
+                    self.assertIn('/journal:'+expected+'/boards',page)
+                    self.assertNotIn('__BROWSER__',page)
+
+    def test_exchange_valuations_are_read_only_and_mainnet_only(self):
+        with patch('gateway.dex.valuations',return_value={'chain':'gnoland-1'}) as loader:
+            for qs in ('','?chain=onyx','?chain=main&token=X','?chain=main&chain=main'):
+                self.req('/live/valuations'+qs,status=400)
+            loader.assert_not_called()
+            self.assertEqual(self.req('/live/valuations?chain=main')['chain'],'gnoland-1')
+            loader.assert_called_once()
+
     def test_separate_read_budgets_and_recovery(self):
         caller=('network','budget-test')
         with patch('gateway.time.monotonic',return_value=0):

@@ -34,5 +34,15 @@
   "dPrice": "Prix",
   "dBlock": "Bloc · Reçu",
   "dHow": "Comment lire les données",
-  "dExplain": "Échanges GnoSwap réussis sur le réseau choisi, une ligne par étape. Un achat retire le premier jeton du pool. Pas de chandelier sans échange. Seuls les jetons et frais reconnus sont inclus. Volume trié par devise. Soldes en jetons. Le prix au comptant peut différer du prix exécuté."
+  "dExplain": "Échanges GnoSwap réussis sur le réseau choisi, une ligne par étape. Un achat retire le premier jeton du pool. Pas de chandelier sans échange. Seuls les jetons et frais reconnus sont inclus. Volume trié par devise. Soldes en jetons. Le prix au comptant peut différer du prix exécuté.",
+  "dValue": "Cap. / valeur",
+  "dCirculating": "Cap. en circ.",
+  "dIssued": "Émis",
+  "dWrapped": "Enveloppés",
+  "dTotalValue": "Valeur des jetons émis",
+  "dWrapValue": "Capitalisation des jetons enveloppés",
+  "dValueHelp": "La capitalisation utilise la quantité en circulation. La valeur émise peut inclure des jetons hors circulation. Seuls les jetons enveloppés comptent pour la valeur enveloppée. Chaque ligne concerne le premier jeton de la paire. Un tiret indique une donnée indisponible.",
+  "dSourceTime": "Consulté le",
+  "dValueTime": "GnoSwap fournit les valeurs en USD. L’heure indique la consultation par Portleaf.",
+  "dUnavailableCap": "Quantité en circulation inconnue"
 }

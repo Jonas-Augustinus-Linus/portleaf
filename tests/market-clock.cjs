@@ -62,8 +62,11 @@ const chain='gnoland-1',id='0123456789abcdef'
         if(ahead)return send({...head,indexOnly:true,indexHeight:ahead,indexTime:clock,lag:null,indexed:null,delayed:true})
         return send({...head,indexed:height,lag:0,blocks:[[height,block,0]]})
       }
+      const tokenPath='gno.land/r/gnoswap/gns.GNS'
+      if(url.pathname==='/live/valuations')return send({chain,gnot:{time:clock,usd:13550000},
+        tokens:{asOf:clock-150,tokens:{GNS:{path:tokenPath,basis:'issued',usd:'1540000.55',price:'0.01'}}}})
       if(url.pathname==='/live/dex'){
-        const pair={id,path:'pool',base:'GNS',quote:'WUGNOT',baseDecimals:6,quoteDecimals:6,
+        const pair={id,path:'pool:'+tokenPath+':3000',inverse:true,base:'GNS',quote:'WUGNOT',baseDecimals:6,quoteDecimals:6,
           fee:3000,last:'0.25',high:'0.25',low:'0.25',volume:'250000',time:baseTime-20,count:1,buys:1,
           trades:[{buy:true,base:'1000000',quote:'250000',price:'0.25',time:baseTime-20,height:2300799}]}
         const version='aaaaaaaaaaaaaaaaaaaaaaaa'
@@ -77,7 +80,7 @@ const chain='gnoland-1',id='0123456789abcdef'
       if(url.pathname==='/live/chart')return send({currency:'usd',days:'1',time:block,asset:'gno-land',
         points:[[block-86400,0.03],[block,0.04]]})
       assert.equal(url.pathname,'/live/prices')
-      return send({chain,fiat:{time:block,prices:{usd:{price:0.04,change:0}}},
+      return send({chain,fiat:{time:block,prices:{usd:{price:0.04,change:0,marketCap:13550000}}},
         pool:{...head,path:'pool',observed:block,observationHeight:height,window:300,
           history:['4.01','4.00'],mean:{},spot:'4.00'}})
     })
@@ -100,7 +103,17 @@ const chain='gnoland-1',id='0123456789abcdef'
     await p.waitForSelector('#reserveTime')
     await p.waitForSelector('#headStatus.synced')
     assert(!await p.locator('#balances .dLate').count())
+    await p.waitForSelector('#marketBody td.dValue')
+    assert.match(await p.innerText('#gnotValue'),/Market cap/)
+    assert.match(await p.innerText('#poolValue'),/issued tokens/)
+    assert.match(await p.innerText('#poolValue'),/1,540,000\.55/)
+    await p.click('[data-summary=volume]')
+    assert(await p.isVisible('[data-sort=volume]'))
+    assert(!await p.isVisible('[data-sort=cap]'))
+    await p.click('[data-summary=prices]')
+    assert(await p.isVisible('[data-sort=cap]'))
     await tick(38)
+    await p.waitForSelector('#valueStatus.dLate')
     await p.waitForSelector('#dexTime .dLate')
     await p.waitForSelector('#reserveTime.dLate')
     assert.equal(reserves,1)
@@ -112,6 +125,8 @@ const chain='gnoland-1',id='0123456789abcdef'
     await tick(46)
     const market=await snapshot('#snapshotPool')
     assert.equal(market.delayed,true)
+    assert.equal(market.valuation.delayed,true)
+    assert.equal(market.valuation.basis,'issued')
     assert.equal(market.balances.delayed,true)
     assert.equal(market.balances.height,height)
     ahead=height+500
@@ -157,6 +172,7 @@ const chain='gnoland-1',id='0123456789abcdef'
     assert.equal(price.rateDelayed,true)
     assert.equal(price.observationsDelayed,false)
     assert.equal(price.priceDelayed,false)
+    assert.equal(price.marketCap,13550000)
     await p.evaluate(()=>{location.hash='swap'})
     await p.waitForSelector('#tradeError .warning')
     assert.match(await p.innerText('#tradeError'),/fresh block/)

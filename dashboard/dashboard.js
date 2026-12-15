@@ -64,6 +64,7 @@ function frame(){
   $('tools').onclick=moreMenu
   $('nav').innerHTML=routes.map(k=>'<a href="#'+k+'" '+(ui.view===k?'class="active" aria-current="page"':'')+'>'+icon(k,16)+'<span>'+t(k)+'</span></a>').join('')
   $('lang').value=ui.lang
+  $('lang').lastElementChild.textContent=t('browserLanguage')+' · '+document.documentElement.dataset.browser.toUpperCase()
   $('lang').setAttribute('aria-label',t('language'))
   $('bell').hidden=ui.preview
   $('bell').innerHTML=icon('alerts',21)
@@ -331,16 +332,19 @@ async function localize(lang){
   await render()
 }
 on('lang',async e=>{
-  const lang=e.target.value
+  const auto=e.target.value==='auto'
+  const lang=auto?document.documentElement.dataset.browser:e.target.value
   if(!languages.includes(lang))return
   $('lang').disabled=true
   try{
     const url=new URL(location.href)
-    url.searchParams.set('lang',lang)
+    if(ui.lang!==lang)await localize(lang)
+    if(auto)url.searchParams.delete('lang')
+    else url.searchParams.set('lang',lang)
     history.replaceState(null,'',url)
-    await localize(lang)
+    try{document.cookie='leaf_lang='+lang+'; Max-Age='+(auto?0:31536000)+'; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch{}
   }catch{$('error').textContent=t('unavailable')}
-  finally{$('lang').disabled=false}
+  finally{$('lang').value=ui.lang;$('lang').disabled=false}
 },'change')
 on('skip',e=>{e.preventDefault();document.querySelector('main').focus()})
 window.addEventListener('address',render)

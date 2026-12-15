@@ -334,5 +334,7 @@
   "nodeCheck": "Knoten vergleichen",
   "indexName": "Indexer",
   "indexUse": "Aktivität und DEX-Trades stammen vom Indexer, Guthaben vom RPC.",
-  "rpcMissing": "RPC nicht erreichbar"
+  "rpcMissing": "RPC nicht erreichbar",
+  "browserLanguage": "Sprache des Browsers",
+  "marketCap": "Marktkapitalisierung"
 }

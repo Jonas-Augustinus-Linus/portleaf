@@ -8,7 +8,7 @@ import re
 import threading
 
 from . import chain, markets
-from .transport import Invalid, Unavailable
+from .transport import Invalid, Unavailable, fetch
 
 # Exact identities and decimal scales checked against onbloc/gno-token-resource.
 # Do not infer a ticker, decimals or safety from arbitrary event text.
@@ -28,6 +28,68 @@ POOLS = {markets.POOL, markets.POOL+'/v1'}
 LIMIT = 100
 WINDOW = 32000
 DAY = 86400
+TOKEN_PRICES = 'https://gnoswap.io/api/v1/tokens/prices'
+
+# GnoSwap calls this field marketCap even for total issuance. Only the
+# GNOMIC and wrapped BUBBLE realms describe their count as circulating.
+# Never substitute the wrapped balance or the full genesis value for GNOT.
+CAP_BASIS = {
+    'gno.land/r/nym-thegnomic001/gnomic.GNOMIC': 'circulating',
+    'gno.land/r/g1leu8d2vsplhehcfkjg50mwgdpxdkt8tztu95wr/wbubble.BUBBLE': 'wrapped',
+    chain.TOKENS['GNS']: 'issued',
+    'gno.land/r/demo/defi/grc20factory.PERUN': 'issued',
+}
+
+
+def _dollars(value):
+    if isinstance(value, str) and re.fullmatch(r'(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,36})?',value):
+        return Decimal(value)
+    return Decimal(0)
+
+
+def token_values():
+    """One public read across pools. Only show known assets with an unambiguous path."""
+    data=fetch(TOKEN_PRICES, timeout=5, limit=512000)
+    rows=data.get('data') if isinstance(data,dict) else None
+    if not isinstance(rows,list) or len(rows)>1000:
+        raise Unavailable('values')
+    values,seen={},set()
+    for row in rows:
+        path=row.get('path') if isinstance(row,dict) else None
+        if not isinstance(path,str) or path not in CAP_BASIS:
+            continue
+        token,decimals=TOKENS['main'][path]
+        if token in seen:
+            values.pop(token,None)
+            continue
+        seen.add(token)
+        price=_dollars(row.get('usd'))
+        total=_dollars(row.get('marketCap'))
+        if not price or not total or total/price*10**decimals >= 1<<63:
+            continue
+        values[token]=dict(path=path,usd=str(total),price=str(price),basis=CAP_BASIS[path])
+    if not values:
+        raise Unavailable('values')
+    return {'tokens':values}
+
+
+def valuations(cache):
+    """Do not block the live block/fills endpoint on either external service."""
+    with ThreadPoolExecutor(2) as pool:
+        tasks={'gnot':pool.submit(cache.get,'fiat',markets.fiat,180,900,provider='coingecko'),
+               'tokens':pool.submit(cache.get,'tokenvalues',token_values,90,450)}
+        result={'chain':chain.network('main')['id']}
+        for name,task in tasks.items():
+            try:
+                row=task.result()
+                if name=='gnot':
+                    result[name]=dict(usd=row['prices']['usd']['marketCap'],time=row['time'],cachedStale=row['cachedStale'])
+                else:
+                    # The token endpoint does not provide a quote timestamp.
+                    result[name]=row
+            except markets.ERRORS:
+                result[name]=None
+    return result
 
 
 def pair(key,path):

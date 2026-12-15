@@ -1,13 +1,15 @@
 # Portleaf
 
-A lightweight dashboard for Gno.land. Browse live blocks, market pairs and project news before connecting a wallet. Inspect an actual transaction, check a file against its receipt or use a separate development chain for practice. The interface defaults to English and also supports Korean, French, German and Spanish.
+A lightweight dashboard for Gno.land. Browse live blocks, market pairs and project news before connecting a wallet. Inspect an actual transaction, check a file against its receipt or use a separate development chain for practice. On your first visit, the site chooses the first supported browser language in preference order, falling back to English. It also supports Korean, French, German and Spanish. A language you choose in the menu takes priority on future visits. Choose **Browser language** to clear the preference. A supported link setting like `?lang=fr` overrides the language for that visit without changing the saved choice.
+
+The gateway preloads one matching dictionary. Where a browser reports Data Saver or a 3G or slower connection, the dashboard automatically starts in the lightweight view unless you choose otherwise. You can also open [the lightweight DEX](http://127.0.0.1:8188/?lite=1#dex) on any connection.
 
 ## Find a feature
 
 | Page | What to try |
 | --- | --- |
-| [Prices](http://127.0.0.1:8188/#prices) | Switch between USD, EUR and KRW, compare market history with up to one hour of five-minute WUGNOT/GNS pool averages, or save a dated observation. |
-| [DEX](http://127.0.0.1:8188/#dex) | Filter GnoSwap pools, sort by activity, watch a pair, read candles and follow a fill to its transaction. |
+| [Prices](http://127.0.0.1:8188/#prices) | Switch between USD, EUR and KRW, see GNOT market cap, compare market history with up to one hour of five-minute WUGNOT/GNS pool averages, or save a dated observation. |
+| [DEX](http://127.0.0.1:8188/#dex) | Filter GnoSwap pools, sort by activity or token value, watch a pair, read candles and follow a fill to its transaction. |
 | [Swap](http://127.0.0.1:8188/#swap) | Choose what to pay, reverse the direction, review the estimated and minimum return and practice with test credits. |
 | [Network](http://127.0.0.1:8188/#chain) | Check the block number, indexing delay, recent blocks and which apps received transactions. **Compare nodes** checks hashes from up to three mainnet nodes at the same height. |
 | [News](http://127.0.0.1:8188/#news) | See the status page, releases, commits, network upgrades, blog, GovDAO and channel uploads. Each has its own time and source. |
@@ -106,6 +108,7 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [Swap](dashboard/market.js) | One GnoSwap WUGNOT and GNS pool at 0.30%, with exact-amount approval. The default tolerance is 0.5%. Options are 0.1%, 0.5% and 1%. The minimum is rounded up in base units. Quotes expire after 45 seconds. Check the exact contract, sender, output and network before any independent use. |
 | [Prices](hub/markets.py) | GnoSwap pool reads and oracle observations plus a separate CoinGecko market reference for the gno-land asset. The hub shares provider cooldowns across chart currencies and spot prices. A visible chart shows the next retry time and resumes automatically. GnoSwap observations stay independent. Fiat references never enter the signing path. |
 | [Pool activity](hub/dex.py) | Successful Swap events with allowlisted package paths, token identities, decimals and fees. Each pool leg counts separately. Balances show token holdings. Partial intervals and skipped events are labelled. |
+| [Valuations](hub/dex.py) | On mainnet, GNOT uses CoinGecko’s circulating market cap. Supported pool tokens use [GnoSwap](https://gnoswap.io/api/v1/tokens/prices) values matched by exact token path. The table labels the supply basis. Issued value can include locked tokens. Wrapped value covers the wrapper only. Each row refers to one token, so several pools can repeat a value. Avoid adding the rows together. Missing data stays unavailable. The server reuses GnoSwap reads for 90 seconds and CoinGecko reads for 180 seconds. The GnoSwap timestamp is the fetch time. |
 | [Live blocks](hub/live.py) | A visible page polls the head roughly every 3.5 seconds. Cached data and late blocks are labelled. The activity window rechecks the join when it advances. |
 | [Compare nodes](hub/nodes.py) | On demand the hub reads only public block metadata from [Gno.land](https://docs.gno.land/resources/rpc-endpoints/), [Nodely](https://nodely.io/docs/gno) and [NodesHub](https://services.nodeshub.net/mainnet/gnoland). It compares hashes at the lowest eligible height and excludes nodes still syncing. The result is cached for ten seconds. While the report is visible it refreshes about every 14 seconds. Opening a hash or selecting text holds the comparison. A match can include an old block. The view shows the gap to the highest responsive, synchronized node and flags stale comparisons. This diagnostic never selects a wallet or trade endpoint. |
 | [News](hub/updates.py) | Fixed public feeds with independent caches and direct links. A software release can precede a network upgrade. |

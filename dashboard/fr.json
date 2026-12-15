@@ -334,5 +334,7 @@
   "nodeCheck": "Comparer les nœuds",
   "indexName": "Indexeur",
   "indexUse": "Activité et échanges DEX via l’indexeur, soldes via RPC.",
-  "rpcMissing": "RPC indisponible"
+  "rpcMissing": "RPC indisponible",
+  "browserLanguage": "Langue du navigateur",
+  "marketCap": "Capitalisation"
 }

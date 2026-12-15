@@ -117,3 +117,45 @@
  #poolPeriod{gap:4px}
  #marketBody [data-pair]{font-size:12px}
 }
+/* Capitalization is per base asset. Keep the block clock separate from quote retrieval. */
+#dexStats.withValue{grid-template-columns:1.05fr .9fr .68fr 1.25fr 1.07fr;align-items:start}
+#dexStats.withValue>div{padding-inline:clamp(10px,1.8vw,25px)}
+#gnotValue small{color:#c8e0f9;font-size:12px}
+#poolValue{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;color:#425c77;font-size:13px;margin:8px 0}
+#poolValue b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+#poolValue small{font-size:12px}
+#valueHelp{color:#415875;font-size:13px;margin-top:10px}
+#valueHelp summary{cursor:pointer;min-height:28px;padding-block:6px}
+#valueStatus{margin-inline-start:6px;color:var(--muted);font-size:12px}
+#poolValue.dLate,#valueStatus.dLate,.oldValues .dValue{color:#944600}
+#marketBody .dValue{font-weight:500;font-variant-numeric:tabular-nums}
+@media(min-width:1131px){
+ .view-dex .dexGrid:has(#valueHelp){grid-template-columns:minmax(0,1.42fr) minmax(0,1fr)}
+ #dexList:has(#valueHelp) .dScroll :is(th,td){padding-inline:4px}
+}
+@media(max-width:890px){
+ #dexStats.withValue{grid-template-columns:1fr 1fr;padding:14px 0;row-gap:14px}
+ #dexStats.withValue>div:nth-child(odd){border:0}
+ #dexStats.withValue #gnotValue{grid-column:1/-1;flex-flow:row wrap;align-items:baseline;gap:4px 10px;border-top:1px solid #395572;padding-top:11px}
+}
+#dexMode,#marketBody small.mobileDelta{display:none}
+@media(max-width:625px){
+ #dexMode{display:flex;gap:3px;margin:0 0 10px}
+ #dexMode button{min-height:32px;padding-inline:12px}
+ #marketBody small.mobileDelta{display:block;font-size:12px}
+ #dexList:has(#dexMode) #marketTable{white-space:normal;table-layout:fixed;font-size:12px}
+ #dexList:has(#dexMode) #marketTable :is(td,th){padding:8px 3px;overflow-wrap:anywhere}
+ #dexList:has(#dexMode) #marketTable tr>:first-child{width:29px;padding-inline:0}
+ #dexList:has(#dexMode) #marketTable [data-pair]{font-size:12px;align-items:flex-start;text-align:left}
+ #dexList:has(#dexMode) [data-pair]>span>span{display:block;font-size:11px}
+ #dexList:has(#dexMode):not(.byVolume) #marketTable tr>:nth-child(n+5),
+ #dexList.byVolume #marketTable tr>:is(:nth-child(3),:nth-child(4),:nth-child(5)){display:none}
+ #dexList:has(#dexMode) #marketTable th button{white-space:normal;text-align:right;gap:0;padding:0;overflow-wrap:anywhere}
+ #dexList:has(#dexMode) #marketTable th:nth-child(2) button{text-align:left}
+ #dexList:has(#dexMode) #marketTable [data-sort] span{flex-shrink:0}
+}
+@media(max-width:425px){
+ .marketSearch{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-block:10px}
+ .marketSearch label,.marketSearch input,.marketSearch select{font-size:16px}
+ .marketSearch select{width:100%;max-width:none}
+}
