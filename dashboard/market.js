@@ -167,7 +167,7 @@ export function switchPair(asset){
 let sell='WUGNOT',raw='1'
 export function swapPanel(){
   const full=ui.view==='swap'
-  return '<section id="trade" class="panel">'+title('swap',full?nav('lab','practice'):nav('swap','expand'),'swap')+
+  return '<section id="trade" class="panel">'+title('swap',full?nav('leaf','tryLeaf'):nav('swap','expand'),'swap')+
     '<div id="tradeBox"></div></section>'
 }
 

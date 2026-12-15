@@ -1,0 +1,131 @@
+/* Only loaded on the isolated dev pool page. */
+.view-leaf{--teal:#00786a;--blue2:#1467d9;--denim:#536b8b;font-variant-numeric:tabular-nums}
+.view-leaf .panel,.lfProof,.lfLayout>*{min-width:0;overflow-wrap:anywhere}
+.lfTop,.lfTop button,.lfMark,.lfMatch,.lfAsset>div,.lfAsset b,.lfKind,.lfPair,.lfPager,.lfPager button{display:flex;align-items:center;gap:8px}
+.lfTop{justify-content:space-between;margin:-9px 0 14px;color:var(--muted);font-size:14px;flex-wrap:wrap}
+.lfTop button,.lfPager button{color:var(--blue);font-size:13px;min-height:36px}
+.lfNotice:not(:empty){background:#fff2d7;color:#703a06;padding:12px 16px;margin:10px 0 15px;border-radius:9px}
+.lfLayout{display:grid;gap:var(--gutter);grid-template-columns:minmax(0,1.36fr) minmax(395px,1fr);grid-template-areas:"hero trade" "split trade";align-items:stretch}
+#lfHero{grid-area:hero;position:relative;overflow:hidden;border-radius:16px;color:white;background:linear-gradient(105deg,#102844 25%,#0b4154);padding:24px 27px 21px;display:flex;flex-direction:column;justify-content:space-between}
+.lfArt{position:absolute;width:40%;right:-3%;top:0;color:#79ead0;pointer-events:none}
+.lfHeroText,.lfStats{position:relative}
+.lfMark{font-size:18px;letter-spacing:.06em;font-weight:700;color:#8ff3d4}
+.lfMark span{border-left:1px solid #ffffff40;padding-left:13px;margin-left:4px;letter-spacing:0;font-size:13px;color:#e1ecfb;font-weight:400}
+.hub #lfHero h2{margin:22px 0 2px;font-size:15px;color:#dcebf9;letter-spacing:0;font-weight:400}
+.lfFigure{font-size:clamp(29px,3.1vw,44px);line-height:1.17;font-weight:500;letter-spacing:-.035em;overflow-wrap:anywhere}
+.lfFigure small{font-size:16px;letter-spacing:0;color:#98f5d5}
+.lfEquation{margin-top:9px;font-size:14px;color:#c3daef;line-height:1.5}
+.lfEquation span{margin-inline:5px}
+.lfEquation b{font-weight:500;color:#fff}
+.lfStats{border-top:1px solid #fff3;display:grid;grid-template-columns:.72fr 1.12fr 1.1fr;gap:12px;padding-top:17px;margin-top:26px;overflow-wrap:anywhere}
+.lfStats span{color:#c3daef;font-size:13px;display:block}
+.lfStats b{display:block;font-size:clamp(14px,1.28vw,18px);font-weight:500;margin-top:3px}
+#lfSplit{grid-area:split}
+.view-leaf .p-title{flex-wrap:wrap;gap:8px}
+.view-leaf .p-title h2{line-height:1.25}
+.lfMatch,#lfWho{color:#006557;background:#e5f7ef;padding:5px 9px;gap:4px;font-size:12px;border-radius:7px;font-weight:500}
+.lfBar{display:grid;grid-template-columns:2fr 3fr 5fr;gap:3px;height:10px;border-radius:4px;overflow:hidden;margin-block:21px 15px}
+.lfBar i:nth-child(1),.lfLegend div:nth-child(1) i{background:var(--teal)}
+.lfBar i:nth-child(2),.lfLegend div:nth-child(2) i{background:var(--blue2)}
+.lfBar i:nth-child(3),.lfLegend div:nth-child(3) i{background:#8096b6}
+.lfLegend>div{display:grid;grid-template-columns:minmax(0,1.5fr) 55px minmax(0,1fr);align-items:baseline;gap:7px;font-size:14px;padding:5px 0}
+.lfLegend span{display:flex;align-items:center;gap:10px}
+.lfLegend i{height:9px;width:9px;flex:none;border-radius:3px}
+.lfLegend b,.lfLegend strong{font-weight:500}
+.lfLegend strong{color:var(--muted);text-align:right}
+.lfLegend b{text-align:right}
+#leafAudit{margin-top:15px;border-top:1px solid var(--border);padding-top:12px}
+#leafAudit summary{font-size:14px;cursor:pointer;color:var(--blue);font-weight:500}
+.lfCode{color:var(--muted);font-size:13px;margin:15px 0}
+.lfCode code{display:block;color:var(--ink);background:#f2f6fb;border-radius:7px;overflow-wrap:anywhere;padding:9px 11px;margin-top:4px;font-size:12px;user-select:all}
+#lfTrade{grid-area:trade;display:flex;flex-direction:column;align-self:stretch;justify-content:space-between;gap:4px}
+#lfWho{color:#264d80;background:#eef5fd}
+.lfAsset{border:1px solid #e0e9f2;border-radius:13px;background:#f5f8fc;padding:14px 16px 16px}
+.lfAsset:first-child{margin-top:2px}
+.lfAsset:focus-within{outline:2px solid var(--blue);outline-offset:1px}
+.lfAsset>div{justify-content:space-between;font-size:14px;color:var(--muted);flex-wrap:wrap}
+.lfAsset>div+div{color:var(--ink);flex-wrap:nowrap;gap:8px;margin-top:5px}
+.lfAsset b{white-space:nowrap;font-size:14px;font-weight:500}
+.lfCoin,.lfKind i{border-radius:50%;background:#deebff;color:#1753b3;font-size:14px;font-weight:700;display:grid;place-items:center;width:26px;height:26px;flex-shrink:0}
+.lfCoin.lfGreen,.lfKind .lfBuy{background:#d6f6e9;color:#007364}
+#leafAmount,#leafOutput{height:36px;line-height:36px;min-width:0;flex:1;width:100%;padding:0;border:0;box-shadow:none;background:none;color:inherit;font-weight:500;font-size:clamp(20px,2vw,27px);letter-spacing:-.03em}
+#leafAmount:focus{outline:none}
+.lfTurn{position:relative;height:7px;display:flex;justify-content:center;align-items:center}
+#leafFlip{background:white;border:1px solid #d6e3ef;color:var(--blue);border-radius:12px;width:38px;height:38px;box-shadow:0 2px 6px #0b33590a}
+#leafFlip:hover{background:#eff6ff}
+#lfEstimate{margin:19px 0}
+#lfEstimate .kv,.lfProof .kv{margin:10px 0}
+#lfEstimate>.kv:nth-child(3) b{color:#007362}
+.lfCost{border-top:1px solid var(--border);margin-top:15px;padding-top:3px}
+#lfProblem:not(:empty){margin:12px 0;font-size:14px;color:#863d07}
+.lfBreak{padding:1px 14px;background:#f0f6fb;border-radius:9px}
+.lfPair,.hub .lfApprove{margin-top:18px;flex-wrap:wrap}
+.lfPair button{flex:1 0 120px}
+.lfProof .hint+.hint,#sheetBody>.hint+.hint{margin-top:10px}
+#lfHistory{margin-top:var(--gutter)}
+#lfHistory .p-title{margin-bottom:6px}
+.lfCode #leafHash{font-size:11.3px;letter-spacing:-.015em}
+.lfStats b small{font-weight:400;font-size:.82em;color:#dcebf9;white-space:nowrap}
+.lfTx{display:grid;width:100%;gap:12px;grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr)) 18px;padding:14px 2px;align-items:center;border-top:1px solid var(--border);font-size:14px}
+.lfTx small{color:var(--muted);font-weight:400;display:block;margin-top:2px}
+.lfTx:hover{background:#f7faff}
+.lfTx.lfHeader{color:var(--muted);font-size:13px;background:none;border:0;padding:16px 2px 10px}
+.lfKind{gap:12px}
+.lfKind i{height:36px;width:36px;border-radius:12px}
+.lfKind .lfMint{background:#f0edff;color:#6146b0}
+.lfDelta{color:var(--teal)}
+.lfTx>.lfSpent,.lfTx>span:nth-child(4){text-align:right}
+.lfTx svg{flex-shrink:0}
+.lfPager{justify-content:flex-end;gap:20px;flex-wrap:wrap}
+.lfPager button[hidden]{display:none}
+@media(max-width:1080px){
+ .lfLayout{grid-template-columns:minmax(0,1.18fr) minmax(355px,1fr)}
+ .lfArt{width:34%;right:-2%}
+ .lfStats{grid-template-columns:.72fr 1fr 1fr}
+ #lfHero{padding:22px}
+ .lfStats b{font-size:14px}
+}
+@media(max-width:860px){
+ .lfLayout{grid-template-columns:100%;grid-template-areas:"hero" "trade" "split"}
+ .lfTop{margin-top:0}
+ .lfFigure{font-size:clamp(25px,6vw,37px)}
+ .lfArt{width:min(39%,225px)}
+ .lfTx{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr) 14px;font-size:13px;gap:8px}
+ .lfTx .lfSpent,.lfKind i{display:none}
+ .lfStats{grid-template-columns:.75fr 1fr 1fr}
+}
+@media(max-width:550px){
+ .lfTop{font-size:13px;gap:1px;margin-bottom:8px}
+ .lfTop button{margin-left:auto}
+ #lfHero{padding:18px 16px}
+ .lfArt{width:32%;right:0;top:0}
+ .hub #lfHero h2{margin-top:14px}
+ .lfFigure small{font-size:13px}
+ .lfStats{margin-top:17px;padding-top:12px;gap:7px}
+ .lfStats b,.lfEquation,.lfStats span{font-size:12px}
+ .lfStats b small{display:block;font-size:11px}
+ .lfCode #leafHash{max-width:calc(32ch + 22px);font-size:12px;letter-spacing:0}
+ .lfTx{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 14px;gap:4px 10px}
+ .lfTx.lfHeader{display:none}
+ .lfTx>.lfKind{grid-row:span 2}
+ .lfTx>span:nth-child(2){text-align:right;font-weight:400}
+ .lfTx small{font-size:12px}
+ .lfTx>span:nth-child(2) small{display:none}
+ .lfTx>.lfDelta{grid-column:2}
+ .lfTx>svg{grid-column:3;grid-row:1/3}
+ .lfLegend>div{grid-template-columns:minmax(0,1.1fr) 36px minmax(0,1fr);font-size:13px}
+ .lfLegend span{gap:6px}
+ .lfAsset{padding:13px 11px}
+ .lfAsset b{font-size:12px;gap:4px}
+ .lfCoin{width:21px;height:21px}
+ #leafOutput{font-size:17px;line-height:1.1;display:flex;align-items:center}
+ #leafAmount{font-size:19px}
+}
+@media(max-width:365px){
+ .lfAsset b .lfCoin{display:none}
+ .lfStats{grid-template-columns:1fr 1fr}
+ .lfStats div:first-child{grid-column:1/-1;display:flex;gap:9px;align-items:center}
+ .lfStats b{margin:0}
+ .lfTx{font-size:12px}
+ .lfFigure{font-size:23px}
+}

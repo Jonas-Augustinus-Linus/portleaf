@@ -33,11 +33,11 @@ STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
 for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
-for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','journal.js','compose.js','journal.css','forum.js','post-cost.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
+for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','news.js','dex.js','dex.css','leaf.js','leaf.css','leaf-math.js','journal.js','compose.js','journal.css','forum.js','post-cost.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
 LANGUAGES=('en','de','fr','ko','es')
 for lang in LANGUAGES:
-    for area in ('book','guide','exchange','bulletin','extras'):
+    for area in ('book','guide','exchange','bulletin','extras','leaf'):
         resource=area+'-'+lang+'.json'
         STATIC['/'+resource]=(APP/resource,'application/json')
     STATIC['/'+lang+'.json']=(WEB/(lang+'.json'),'application/json')
@@ -179,7 +179,8 @@ class Handler(BaseHTTPRequestHandler):
         origin=local if native or book else (self.server.origin or local)
         headers={'Host':urlsplit(origin).netloc,'Origin':origin,
                  'X-Portleaf':'journal' if book else 'native' if native else 'dev','Content-Type':'application/json'}
-        name=journal.COOKIE if book else 'leafdemo' if native else 'portdev'
+        pool=book and path.startswith('/journal/leaf/')
+        name=journal.POOL_COOKIE if pool else journal.COOKIE if book else 'leafdemo' if native else 'portdev'
         session=self.cookie(name)
         if session and not path.startswith('/r/'):headers['Cookie']=name+'='+session
         conn=HTTPConnection('127.0.0.1',port,timeout=160)
@@ -190,8 +191,8 @@ class Handler(BaseHTTPRequestHandler):
             if len(blob)>1024*1024:raise Unavailable('limit')
             cookie=response.getheader('Set-Cookie','')
             sid=re.match(name+r'=([a-f0-9]{64});',cookie)
-            start=path==('/journal/start' if book else '/native/start' if native else '/api/start')
-            refresh=path in (('/journal/state/0','/journal/state/1') if book else ('/native/state/0','/native/state/1') if native else ('/api/state',))
+            start=path==('/journal/leaf/start' if pool else '/journal/start' if book else '/native/start' if native else '/api/start')
+            refresh=path in (('/journal/leaf/state',) if pool else ('/journal/state/0','/journal/state/1') if book else ('/native/state/0','/native/state/1') if native else ('/api/state',))
             if sid and response.status==200 and (start or (refresh and session==sid[1])):
                 lifetime=COOKIE_AGE if 'Max-Age='+str(COOKIE_AGE) in cookie.split('; ') else None
                 self.setcookie(name,sid[1],lifetime)

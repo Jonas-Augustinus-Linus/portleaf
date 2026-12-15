@@ -14,13 +14,15 @@ from forum_meter import REALM as FORUM_REALM
 import journal_reader
 
 COOKIE = 'leafjournal'
+POOL_COOKIE = 'leafpool'
+POOL = re.compile(r'/journal/leaf/(state|(?:history|receipt)/(?:0|[1-9][0-9]{0,11}))')
 STATE = re.compile(r'/journal/state/([01])')
 LIST = re.compile(r'/journal/history/([01])/([0-9]{1,6})')
 ENTRY = re.compile(r'/journal/entry/([1-9][0-9]{0,11})')
 FORUM = re.compile(r'/journal/(head|boards|topics/(?:general|help|builders|markets|governance)/[0-9]{1,12}|thread/[1-9][0-9]{0,11}/[0-9]{1,7})')
 ESTIMATE = re.compile(r'/journal/estimate/(general|help|builders|markets|governance)/(0|[1-9][0-9]{0,11})/(0|[1-9][0-9]{0,2})/([1-9][0-9]{0,3})')
-READ = (STATE, LIST, ENTRY, FORUM, ESTIMATE, journal_reader.PAGE)
-WRITE = ('/journal/start', '/journal/save', '/journal/send', '/journal/post')
+READ = (STATE, LIST, ENTRY, FORUM, ESTIMATE, POOL, journal_reader.PAGE)
+WRITE = ('/journal/start', '/journal/save', '/journal/send', '/journal/post', '/journal/leaf/start', '/journal/leaf/swap')
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -35,7 +37,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Length', str(len(raw)))
         if sid:
-            token = f'{COOKIE}={sid}; Path=/; SameSite=Strict; HttpOnly'
+            name = POOL_COOKIE if self.path.startswith('/journal/leaf/') else COOKIE
+            token = f'{name}={sid}; Path=/; SameSite=Strict; HttpOnly'
             if self.server.node.ledger:
                 token += '; Max-Age='+str(COOKIE_AGE)
             self.send_header('Set-Cookie', token)
@@ -53,10 +56,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(journal_reader.page(node, route),mime='text/html; charset=utf-8')
         jar = SimpleCookie()
         jar.load(self.headers.get('Cookie',''))
-        cookie = jar.get(COOKIE)
+        pool = path.startswith('/journal/leaf/')
+        cookie = jar.get(POOL_COOKIE if pool else COOKIE)
         sid = cookie.value if cookie else ''
-        users = s.sessions.get(sid)
+        users = (s.pool_sessions if pool else s.sessions).get(sid)
         if self.command == 'GET':
+            if route := POOL.fullmatch(path):
+                if route[1] == 'state':
+                    return self.reply(node.leaf.state(users), sid=sid if users and node.ledger else None)
+                action, ident = route[1].split('/')
+                if action == 'history':
+                    return self.reply({'entries': node.leaf.history(int(ident))})
+                return self.reply(node.leaf.proof(int(ident)))
             if route := ESTIMATE.fullmatch(path):
                 return self.reply(node.estimate(route[1], int(route[2]), int(route[3]), int(route[4])))
             if route := FORUM.fullmatch(path):
@@ -94,6 +105,22 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(length))
         if not isinstance(body,dict):
             raise Problem('format')
+        if path == '/journal/leaf/start':
+            if body:
+                raise Problem('format')
+            with node.lock:
+                if not users:
+                    if len(s.pool_sessions) >= 128:
+                        raise Problem('full')
+                    users = node.leaf.open_account()
+                    sid = secrets.token_hex(32)
+                    s.pool_sessions[sid] = users
+                state = node.leaf.state(users)
+            return self.reply(state, sid=sid)
+        if path == '/journal/leaf/swap':
+            if not users:
+                return self.reply({'error': 'wallet'}, 401)
+            return self.reply(node.leaf.swap(users, body))
         if path == '/journal/start':
             if body:
                 raise Problem('format')
@@ -144,10 +171,13 @@ def make_server(port=8193, *, ledger=None):
     server.slots = threading.BoundedSemaphore(8)
     server.origin = 'http://127.0.0.1:'+str(server.server_port)
     try:
-        server.node = JournalNode(ledger=ledger)
+        server.node = JournalNode(ledger=ledger, leaf=True)
         server.sessions = SessionBook(ledger)
+        server.pool_sessions = SessionBook(ledger, leaf=True)
         return server
     except BaseException:
+        if hasattr(server, "node"):
+            server.node.close()
         server.server_close()
         raise
 

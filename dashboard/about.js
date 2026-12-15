@@ -3,7 +3,7 @@ import {$,ui,t,icon,ext,nav,featureCSS,on} from './widgets.js'
 const guide={
   start:{routes:['prices','dex','news','forum'],parts:['explore','try','live'],links:[['Gno.land','https://gno.land/'],['Gno Docs','https://docs.gno.land/']]},
   wallet:{routes:['wallet','transfer','native'],parts:['watch','send','practice','bills'],links:[['Adena','https://www.adena.app/'],['Circle · USDC','https://developers.circle.com/stablecoins/usdc-contract-addresses'],['Tether','https://tether.to/en/supported-protocols/']]},
-  trade:{routes:['swap','lab','dex'],parts:['pair','minimum','review'],links:[['GnoSwap','https://gnoswap.io/']]},
+  trade:{routes:['swap','lab','leaf','dex'],parts:['pair','minimum','review','leaf'],links:[['GnoSwap','https://gnoswap.io/']]},
   prices:{routes:['prices','dex','chain','bridgeView','news'],parts:['price','dex','blocks','nodes','bridge','updates'],links:[['CoinGecko','https://www.coingecko.com/en/coins/gno-land'],['GnoSwap · TWAP','https://docs.gnoswap.io/references/twap'],['Gno RPC','https://docs.gno.land/resources/gnoland-networks/'],['Gno · Solana','https://github.com/gnolang/bridges']]},
   records:{routes:['record','drive'],parts:['bytes','links','save','cost','proof'],links:[['Gno · Storage','https://docs.gno.land/resources/storage-deposit/'],['YouTube','https://support.google.com/youtube/answer/55770']]},
   forum:{routes:['forum','forum/help','forum/following'],parts:['community','postCost','follow','permanent','hide']},

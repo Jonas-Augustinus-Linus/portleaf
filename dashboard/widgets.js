@@ -49,6 +49,7 @@ export function appName(path){
 const paths={
  forum:'M3 4h13v10H7l-4 4zM9 17h7l5 4V9h-2M6 8h7M6 11h4',transfer:'M4 7h16l-4-4M20 17H4l4 4',bridgeView:'M3 8v12m18-12v12M1 15h22M3 8q9 11 18 0M8 12v3m8-3v3',
  news:'M4 4h13v16H4zM17 8h4v10a2 2 0 0 1-2 2h-2M7 8h7M7 12h7M7 16h4',
+ leaf:'M5 19C-1 8 14 6 21 3c1 13-5 21-16 16ZM3 22 16 9M9 16l6-.5M12 13l.5-4',
  about:'M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zm10 1v15',
  prices:'M3 4v16h18M6 15l5-6 4 3 6-8',
  dex:'M6 3v4m-2 0h4v8H4zM6 15v5m6-16v7m-2 0h4v6h-4zm2 6v4m6-19v4m-2 0h4v7h-4zm2 7v6',

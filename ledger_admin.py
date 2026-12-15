@@ -140,7 +140,7 @@ def prepare(root, folder, key, source):
         # The first boot is the only one allowed to create the disk databases.
         for first in (True, False):
             ledger = Ledger(stage, folder, key, bootstrap=first)
-            node = JournalNode(ledger=ledger, install=first) if folder == 'journal' else node_class(folder)(ledger=ledger)
+            node = JournalNode(ledger=ledger, install=first, leaf=True) if folder == 'journal' else node_class(folder)(ledger=ledger)
             try:
                 actual = snapshot(node, folder, ledger.owners)
                 require(actual == record['evidence'], 'restored ledger differs from source')
@@ -229,13 +229,40 @@ def add_forum(root, key):
     return result
 
 
+def leaf_digest(pool, owners):
+    return hashlib.sha256(encode(pool.evidence(owners))).hexdigest()
+
+
+def add_leaf(root, key):
+    """Offline, idempotent upgrade. Recheck the old archive before and after a restart."""
+    from leaf_node import LeafPool
+    backup(root, 'journal', key)
+    ledger = Ledger(root/'live', 'journal', key)
+    node = JournalNode(ledger=ledger)
+    try:
+        before = snapshot(node, 'journal', ledger.owners)
+        pool = LeafPool(node, install=True)
+        expected = leaf_digest(pool, ledger.owners)
+        require(before == snapshot(node, 'journal', ledger.owners), 'original journal changed')
+    finally:
+        node.close()
+    result = verify_live(root/'live', 'journal', key)
+    require(result['digest'] == hashlib.sha256(encode(before)).hexdigest()
+            and result['leafDigest'] == expected, 'journal or LEAF changed across restart')
+    backup(root, 'journal', key)
+    return result
+
+
 def verify_live(root, folder, key):
     ledger = Ledger(root, folder, key)
-    node = node_class(folder)(ledger=ledger)
+    node = JournalNode(ledger=ledger, leaf=True) if ledger.has_leaf else node_class(folder)(ledger=ledger)
     try:
         data = snapshot(node, folder, ledger.owners)
-        return dict(ledger=folder, signers=len(ledger.owners), files=len(data['files']),
-                    proofs=len(data['proofs']), digest=hashlib.sha256(encode(data)).hexdigest())
+        result = dict(ledger=folder, signers=len(ledger.owners), files=len(data['files']),
+                      proofs=len(data['proofs']), digest=hashlib.sha256(encode(data)).hexdigest())
+        if ledger.has_leaf:
+            result.update(leafDigest=leaf_digest(node.leaf, ledger.owners), leafSwaps=node.leaf.state()['count'])
+        return result
     finally:
         node.close()
 
@@ -301,7 +328,7 @@ def backup(root, folder, key):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('init', 'import', 'verify', 'backup', 'restore', 'add-forum'))
+    parser.add_argument('action', choices=('init', 'import', 'verify', 'backup', 'restore', 'add-forum', 'add-leaf'))
     parser.add_argument('folder', choices=ROLE)
     parser.add_argument('--snapshot')
     args = parser.parse_args()
@@ -309,10 +336,10 @@ def main():
         parser.error('Only restore requires --snapshot')
     root = service_directory()
     key = password_from_service()
-    if args.action == 'add-forum':
+    if args.action in ('add-forum', 'add-leaf'):
         if args.folder != 'journal':
-            parser.error('add-forum is only for a private journal')
-        result = add_forum(root, key)
+            parser.error('this upgrade is only for a private journal')
+        result = add_forum(root, key) if args.action == 'add-forum' else add_leaf(root, key)
     elif args.action == 'backup':
         result = backup(root, args.folder, key)
     elif args.action == 'init':

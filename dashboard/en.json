@@ -1,4 +1,6 @@
 {
+  "leaf": "Transparency",
+  "tryLeaf": "Test a LEAF buyback and burn",
   "home": "Home",
   "dash": "Overview",
   "wallet": "Wallet",

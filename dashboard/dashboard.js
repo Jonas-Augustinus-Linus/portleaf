@@ -1,7 +1,7 @@
 import {$,ui,t,query,languages,api,formatTime,number,strings,featureCSS,icon,btn,sheet,closeSheet,warn,msg,panel,title,nav,ext,on,waiting,failure,networkName,chainId,invoke,bootAddress,setAddress} from './widgets.js'
 import {identity,walletPanel,historyPanel,loadWallet,openIdentity,lookup,showReceipt,send} from './wallet.js'
 let activity,pricing
-const routes=['home','wallet','swap','drive','prices','dex','chain','news','forum','about']
+const routes=['home','wallet','swap','drive','prices','dex','chain','news','forum','leaf','about']
 const views=[...routes,'alerts','lab','activity','native','record','transfer','bridgeView']
 let first=true,observer
 function view(){
@@ -9,7 +9,7 @@ function view(){
   if(/^tx\/[a-f0-9]{64}$/.test(h))return 'wallet'
   if(h==='signals')return 'prices'
   if(h==='bridge')return 'bridgeView'
-  if(['forum','about','record','dex'].includes(h.split('/')[0]))return h.split('/')[0]
+  if(['forum','about','record','dex','leaf'].includes(h.split('/')[0]))return h.split('/')[0]
   if(views.includes(h))return h
   if(query.has('file')||h==='files')return 'drive'
   return 'home'
@@ -73,10 +73,10 @@ function frame(){
   $('bell').classList.toggle('current',ui.view==='alerts')
   identity()
   alignTabs()
-  const demo=['drive','lab','native','record','forum','transfer'].includes(ui.view)
+  const demo=['drive','lab','native','record','forum','transfer','leaf'].includes(ui.view)
   const general=['news','about'].includes(ui.view)
-  const links={lab:'swap',native:'drive',drive:'record',record:'drive',transfer:'wallet',forum:'news'}
-  $('identity').hidden=['native','forum','record','transfer'].includes(ui.view)
+  const links={lab:'swap',native:'drive',drive:'record',record:'drive',transfer:'wallet',forum:'news',leaf:'swap'}
+  $('identity').hidden=['native','forum','record','transfer','leaf'].includes(ui.view)
   if(ui.view==='native')$('identity').disabled=true
   $('context').innerHTML='<div class="heading"><h1>'+t(ui.view==='home'?'dash':ui.view)+'</h1>'+
     (general?'':demo?'<a class="labLabel" href="#about/safety">Gno · dev</a>':'<select id="chainSelect" aria-label="'+t('networkLabel')+'"><option value="main">'+t('mainnet')+'</option><option value="onyx">'+t('testnet')+'</option></select>')+'</div>'+
@@ -262,6 +262,7 @@ async function render(){
       break
     case 'dex':
     case 'about':
+    case 'leaf':
     case 'forum':
     case 'record':
     case 'transfer':{
@@ -269,6 +270,7 @@ async function render(){
       try{
         const [component]=await Promise.all(ui.view==='dex'?[import('./dex.js'),strings('exchange')]:
           ui.view==='about'?[import('./about.js'),strings('guide')]:
+          ui.view==='leaf'?[import('./leaf.js'),strings('leaf')]:
           ui.view==='forum'?[import('./forum.js'),strings('book')]:[import('./journal.js'),strings('book')])
         if(version!==ui.version)return
         if(['forum','record','transfer'].includes(ui.view))$('foot').textContent=t('jNetwork')
@@ -299,7 +301,7 @@ async function render(){
     }
     case 'drive':
     case 'lab':{
-      page.innerHTML=(ui.view==='drive'?bookIntro():'')+'<div id="workspace">'+waiting()+'</div>'
+      page.innerHTML=(ui.view==='drive'?bookIntro():'<div class="bookIntro">'+nav('leaf','tryLeaf')+'</div>')+'<div id="workspace">'+waiting()+'</div>'
       if(!$('fileStyles')){
         const link=document.createElement('link')
         link.id='fileStyles'

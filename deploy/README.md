@@ -11,7 +11,7 @@ For the dashboard to follow browser preferences, pass through `Accept-Language` 
 | `/srv/portleaf/current-dashboard` | Read-only source including the root Python files, `hub`, `dashboard` and `web` |
 | `/srv/portleaf/current-lab` | Read-only source including `*.py` at the repository root, `realm`, `examples` and `web` |
 | `/srv/portleaf/current-native` | Read-only source including `*.py` at the repository root and `native` |
-| `/srv/portleaf/current-journal` | Read-only source including the root Python files, `hub`, `dashboard`, `web`, `journal` and `forum`. See [in-place upgrade](JOURNAL.md#upgrade-an-existing-journal). |
+| `/srv/portleaf/current-journal` | Read-only source including the root Python files, `hub`, `dashboard`, `web`, `journal`, `forum` and `leaf`. See [in-place upgrade](JOURNAL.md#upgrade-an-existing-journal). |
 | `__GNO__/bin` and `__GNO__/gno` | Matching `gnokey`, `gnodev`, `portleaf-node`, `gnoweb` executables and Gno v1.8.1 source |
 | `/var/lib/portleaf-ROLE` for `lab`, `native` and `journal` | Per-service `live/` data, plus up to three recent cold copies under `snapshots/` |
 | `/etc/portleaf/ROLE.cred` for each ledger | Host-encrypted keyring credentials required at every boot |
@@ -78,6 +78,8 @@ The standalone recovery panel can open an exported Portleaf .jwe file and its ma
 The build includes the MIT notice and embeds both script and style hashes in the content security policy. The browser test opens a local file with its network disabled. This page never confirms a payment or the identity of a payer.
 
 ## Private dashboard update checklist
+
+Use the [journal upgrade](JOURNAL.md#upgrade-an-existing-journal) for an existing ledger that needs the [LEAF pool](LEAF.md). That change also requires a stopped journal worker and a verified cold backup. The steps below cover subsequent dashboard-only releases.
 
 - Compare the candidate commit with the deployed version. Check local test results and any review or CI status separately. Run `python3 -B tools/check_preview.py --full` on a separate development machine with free loopback ports.
 - Record the current dashboard link, the three ledger process IDs and the exact JSON for a known test receipt. Confirm the gateway still serves only private HTTPS. There is no database or ledger migration for Drive backups.

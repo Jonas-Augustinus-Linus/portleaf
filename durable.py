@@ -107,12 +107,13 @@ class WorkerHTTP(ThreadingHTTPServer):
 
 class SessionBook:
     """Keep browser bearer tokens out of storage. Only the digests reach SQLite."""
-    def __init__(self, ledger=None):
+    def __init__(self, ledger=None, *, leaf=False):
+        self.table = 'leaf_sessions' if leaf else 'sessions'
         self.ledger = ledger
         self.lock = threading.RLock()
         self.items = {}
         if ledger:
-            for key, data, expires in ledger.db.execute('SELECT token_hash,value,expires FROM sessions'):
+            for key, data, expires in ledger.db.execute('SELECT token_hash,value,expires FROM '+self.table):
                 self.items[key] = (json.loads(data), expires)
 
     def __len__(self):
@@ -139,7 +140,7 @@ class SessionBook:
             expires = int(time.time()) + COOKIE_AGE
             if self.ledger:
                 with self.ledger.transaction() as db:
-                    db.execute('INSERT OR REPLACE INTO sessions VALUES(?,?,?)',
+                    db.execute('INSERT OR REPLACE INTO '+self.table+' VALUES(?,?,?)',
                                (key, json.dumps(value, separators=(',', ':')), expires))
             self.items[key] = (value, expires)
 
@@ -175,6 +176,15 @@ class Ledger:
                 owners = session_owners(folder, json.loads(data))
                 require(TOKEN.fullmatch(hashed) and not owners.intersection(known), 'ambiguous session')
                 known.update(owners)
+            self.has_leaf = bool(self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='leaf_sessions'").fetchone())
+            if self.has_leaf:
+                require(folder == 'journal', 'unexpected LEAF ledger')
+                for hashed, data in self.db.execute('SELECT token_hash,value FROM leaf_sessions'):
+                    owner = json.loads(data)
+                    require(isinstance(owner, str) and ADDRESS.fullmatch(owner) and
+                            TOKEN.fullmatch(hashed) and owner not in known, 'ambiguous LEAF session')
+                    known.add(owner)
             require(known <= self.owners, 'missing signer')
             if not bootstrap:
                 for name in ('blockstore', 'state', 'gnolang'):

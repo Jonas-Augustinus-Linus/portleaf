@@ -1,4 +1,6 @@
 {
+  "leaf": "Transparence",
+  "tryLeaf": "Tester le rachat et la destruction de LEAF",
   "home": "Accueil",
   "dash": "Vue d’ensemble",
   "wallet": "Portefeuille",

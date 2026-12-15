@@ -1,9 +1,10 @@
 # Journal, forum and demo isolation
 
-The journal is an independent Gno **development** ledger. It runs both
-`gno.land/r/demo/portleaf/journal` for records, transfers and historical posts
-and `gno.land/r/demo/portleaf/forum` for new topics and replies. The chain ID must be `dev`. Its direct
-wallet calls refuse attached coins. Changing the dashboard network affects
+The journal is an independent Gno **development** ledger. It runs
+`gno.land/r/demo/portleaf/journal` for records, transfers and historical posts,
+`gno.land/r/demo/portleaf/forum` for new topics and replies, and
+`gno.land/r/demo/portleaf/leaf` for the [LEAF experiment](LEAF.md).
+The chain ID must be `dev`. Only the dedicated LEAF pool accepts attached coins. Changing the dashboard network affects
 public reads only. It never moves journal writes to Onyx or mainnet.
 
 ## Add the journal to an existing private installation
@@ -19,7 +20,7 @@ Leave the runtime used by the other two workers intact.
    and file digest. Check that loopback port 8193 is free. Check for a
    pre-existing journal unit, state, snapshots, symlinks or credential. If
    any exist, identify the original journal before proceeding.
-2. Install the root Python modules, `journal/`, `forum/`, `hub/`, `web/` and
+2. Install the root Python modules, `journal/`, `forum/`, `leaf/`, `hub/`, `web/` and
    `dashboard/` together. Point `/srv/portleaf/current-journal` to this
    release. Include the journal modules with every hub release. Render
    [the unit](portleaf-journal.service.in) with the actual Gno runtime path
@@ -52,28 +53,30 @@ host key. Same-host snapshots do not protect against losing the host.
 
 ## Upgrade an existing journal
 
-For a journal created before the compact forum, keep the existing chain,
+For an existing journal, keep the existing chain,
 validator, keyring, sessions, genesis, runtime and URLs. Do not run init or
 replace a live volume. Use the matching private or isolated demo paths in
 every step. Rehearse with disposable data before making changes.
 
 1. Check the configured installation and the previous dashboard and
    journal release links. Save the current service state and verified proofs.
-   Stage new, root-owned releases with matching Python modules and both
+   Stage new, root-owned releases with matching Python modules and all
    sets of Gno sources. Keep the old releases. Update the matching
    `ledgerctl` wrapper with the correct private or demo root.
 2. Pause journal writes and stop only the appropriate journal worker.
    Verify a cold backup. Preserve a recovery copy independently of the
    rotating snapshots. Point that worker’s release link at the new code.
-3. Run `/usr/local/lib/portleaf/ledgerctl journal add-forum` for the
-   **private** installation. This offline action creates a local dev
+3. If the compact forum is missing, run
+   `/usr/local/lib/portleaf/ledgerctl journal add-forum` on the **private** installation. This offline action creates a local dev
    package using the existing development treasury. Existing topic numbers
    and board codes form a fixed list of allowed legacy reply targets.
    No prior messages are reposted. The installer checks the package
    source and creator, closes and reopens the databases, compares the
    original records and saves a snapshot. Repeating it verifies the same
    code. An ordinary startup cannot install a missing package.
-4. Start the journal. Verify `/journal/head` reports `dev`, persistence,
+   With the forum installed, run `/usr/local/lib/portleaf/ledgerctl journal add-leaf`
+   while stopped. The [LEAF runbook](LEAF.md) gives scope and recovery details.
+4. Start the journal. Check `/journal/leaf/state` and the issuance receipt. Verify `/journal/head` reports `dev`, persistence,
    the expected main journal and `forum.realm`. Check the five boards,
    old links and proofs. Confirm that
    `/journal/estimate/general/0/10/300` returns positive gas and deposit
@@ -209,8 +212,9 @@ the private application would expose its shared ledger.
   the host and origin with the fixed internal trial origin only after
   validation. Never trust client-supplied identity or proxy headers.
   Keep the gateway method, content type, request size and same-origin
-  checks. Limit account creation and uploads at the edge. The journal
-  enrollment limit is 128 browser sessions. Monitor disk and error rates.
+  checks. Limit account creation and uploads at the edge. Include
+  `/journal/leaf/start` alongside `/journal/start`. Each service caps enrollment
+  at 128 active browser sessions for each wallet type. Monitor disk and error rates.
 - Serve the public origin through the trial edge only. Keep private traffic
   within the authenticated tailnet. Check anonymous reads on each origin,
   verify that private example receipts and files are absent in the trial,

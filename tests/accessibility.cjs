@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const origin=new URL(process.env.DASHBOARD||'http://127.0.0.1:8188')
 assert.ok(origin.origin==='http://127.0.0.1:8188'||(origin.protocol==='https:'&&origin.hostname.endsWith('.ts.net')))
-const routes={home:'.rank',wallet:'#history',swap:'#getQuote',chain:'.hits button',prices:'.priceRow',news:'.story',dex:'#marketTable',forum:'.boardRows',record:'#jSource',transfer:'#enrolBook',about:'.guideBody',bridgeView:'#track',drive:'#upload',lab:'#amount',alerts:'#botView',native:'#nStart'}
+const routes={home:'.rank',wallet:'#history',swap:'#getQuote',chain:'.hits button',prices:'.priceRow',news:'.story',dex:'#marketTable',leaf:'#leafAmount',forum:'.boardRows',record:'#jSource',transfer:'#enrolBook',about:'.guideBody',bridgeView:'#track',drive:'#upload',lab:'#amount',alerts:'#botView',native:'#nStart'}
 const urls=['en','de','fr','ko','es']
 const sizes=[320,360,640,1280]
 ;(async()=>{

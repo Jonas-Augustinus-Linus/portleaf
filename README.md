@@ -11,6 +11,7 @@ The gateway includes one matching dictionary in the first HTML response. Changin
 | [Prices](http://127.0.0.1:8188/#prices) | Switch between USD, EUR and KRW, see GNOT market cap, compare market history with up to one hour of five-minute WUGNOT/GNS pool averages, or save a dated observation. |
 | [DEX](http://127.0.0.1:8188/#dex) | Filter GnoSwap pools, sort by activity or token value, watch a pair, read candles and follow a fill to its transaction. |
 | [Swap](http://127.0.0.1:8188/#swap) | Choose what to pay, reverse the direction, review the estimated and minimum return and practice with test credits. |
+| [Transparency](http://127.0.0.1:8188/#leaf) | Start with 1,000 TEST GNOT in a separate wallet. Trade native LEAF on the dev pool, inspect the fee vault and export a receipt for each buyback and burn. |
 | [Network](http://127.0.0.1:8188/#chain) | Check the block number, indexing delay, recent blocks and which apps received transactions. **Compare nodes** checks hashes from up to three mainnet nodes at the same height. |
 | [News](http://127.0.0.1:8188/#news) | See the status page, releases, commits, network upgrades, blog, GovDAO and channel uploads. Each has its own time and source. |
 | [Record](http://127.0.0.1:8188/#record) | Save a small file, compressed photo, note, link, SHA-256 fingerprint or snapshot. Compare an exported proof with the journal. |
@@ -19,6 +20,12 @@ The gateway includes one matching dictionary in the first HTML response. Changin
 | [About](http://127.0.0.1:8188/#about) | Search the guide or read the [disclaimer](http://127.0.0.1:8188/#about/disclaimer). |
 
 The public demo and the private installation have independent test wallets and storage. The demo disables extension signing, pairing and Telegram. Everyone who can open a given site can read its shared test history. Keep keys, personal information and real money out of it.
+
+### Try the LEAF experiment
+
+Open **Transparency** and inspect [issuance #0](http://127.0.0.1:8188/#leaf/0) without a wallet. A fresh local pool starts with 10,000 TEST GNOT and 1,000,000 LEAF. Click **Create test wallet**, review the default 10 TEST GNOT purchase, then reverse direction to sell 100 LEAF. The [mechanics and checks](deploy/LEAF.md) explain how to reprice both trades and reconcile the remaining supply.
+
+This pool is local to each dev installation. It has no redemption or connection to public DEX liquidity. Its test signer is held by the service. It never uses your browser extension. No fee is collected from the public market view, journal posts or the PORT/TIDE practice pool.
 
 ## Keep private test data across restarts
 

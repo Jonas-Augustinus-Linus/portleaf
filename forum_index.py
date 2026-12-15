@@ -8,14 +8,12 @@ import base64
 from collections import Counter, defaultdict
 from functools import lru_cache
 import hashlib
-import tomllib
-from pathlib import Path
 import re
-import tempfile
 
 from forum_meter import REALM, Meter, arguments
 from hub.chain import address
 from port import ROOT, Problem
+from realm_source import provision_source
 
 BOARDS = ('general', 'help', 'builders', 'markets', 'governance')
 CODES = dict(zip("ghbmv", BOARDS))
@@ -38,42 +36,8 @@ def _source(roots):
     return files
 
 
-def _file(node, suffix):
-    data = (REALM+suffix).encode().hex()
-    result = node._rpc('/abci_query?path=%22vm%2Fqfile%22&data=0x'+data)['response']['ResponseBase']
-    if not suffix and (result.get('Error') or {}).get('@type') == '/vm.InvalidPackageError':
-        return None
-    _check(result['Error'] is None and result.get('Data'))
-    return base64.b64decode(result['Data'], validate=True).decode()
-
-
 def provision(node, roots, install):
-    files = _source(roots)
-    names = _file(node, '')
-    if names is None:
-        # Called only for a disposable node, initial provisioning or explicit
-        # offline maintenance. An ordinary service restart cannot install code.
-        if not install:
-            raise Problem('forum_upgrade')
-        _check(node.folder == 'journal' and node.realm == 'gno.land/r/demo/portleaf/journal')
-        _check(re.fullmatch(r'127\.0\.0\.1:[0-9]{1,5}', node.rpc))
-        _check(node._rpc('/status')['node_info']['network'] == 'dev')
-        with tempfile.TemporaryDirectory(prefix='portleaf-forum-') as tmp:
-            for name, content in files.items():
-                (Path(tmp)/name).write_text(content, encoding='utf-8')
-            node._tx(node.treasury, 'addpkg', ['-pkgpath', REALM, '-pkgdir', tmp,
-                                               '-max-deposit', '100000000ugnot'])
-        names = _file(node, '')
-    _check(names and set(names.splitlines()) == set(files))
-    for name, content in files.items():
-        installed = _file(node, '/'+name)
-        if name == 'gnomod.toml':
-            manifest = tomllib.loads(installed)
-            added = manifest.pop('addpkg', {})
-            _check(added.get('creator') == node.treasury and int(added.get('height', 0)) > 0)
-            _check(manifest == tomllib.loads(content))
-        else:
-            _check(installed == content)
+    provision_source(node, 'forum', _source(roots), install)
 
 
 def decode_record(encoded, number):

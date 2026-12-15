@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from forum_index import BOARDS, ForumIndex
 from forum_meter import REALM, arguments, proof_cost
 from hub.chain import address, storage_events
+from leaf_node import LeafPool
 from port import DevNode, Problem, check_file
 
 LIMIT = 32768
@@ -76,15 +77,18 @@ class JournalNode(DevNode):
     realm = 'gno.land/r/demo/portleaf/journal'
 
     book = None
+    leaf = None
 
-    def __init__(self, *, ledger=None, compact=True, install=False, **kwargs):
+    def __init__(self, *, ledger=None, compact=True, install=False, leaf=False, **kwargs):
         super().__init__(ledger=ledger, **kwargs)
-        if compact:
-            try:
+        try:
+            if compact:
                 self.book = ForumIndex(self, install=install or ledger is None)
-            except BaseException:
-                self.close()
-                raise
+            if leaf:
+                self.leaf = LeafPool(self, install=install or ledger is None)
+        except BaseException:
+            self.close()
+            raise
 
     def gas_limit(self, action, args):
         if action == 'addpkg':
