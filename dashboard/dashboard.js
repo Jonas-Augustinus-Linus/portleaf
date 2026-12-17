@@ -58,6 +58,11 @@ function frame(){
   $('visit').hidden=!ui.preview
   $('visitLabel').textContent=t('visitLabel')
   $('visitInfo').textContent=t('visitInfo')
+  if(ui.preview){
+    const watch={en:'Watch demo',ko:'시연 영상',fr:'Voir la démo',de:'Demo ansehen',es:'Ver demo'}
+    $('visitInfo').insertAdjacentHTML('beforeend',' · '+ext('https://portleaf.pages.dev/demo',watch[ui.lang]||watch.en)+' · '+
+      ext('https://github.com/Jonas-Augustinus-Linus/portleaf','GitHub'))
+  }
   $('terms').textContent=t('disclaimer')
   $('tools').innerHTML=icon('home',19)
   $('tools').setAttribute('aria-label',t('allTools'))
