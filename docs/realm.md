@@ -68,3 +68,17 @@ python3 -B tools/local_dev.py --smoke
 ## Limits
 
 Transactions are public, including cancelled uploads. A digest can be compared by someone who already has the file. A receipt confirms what the chain recorded. It cannot prove delivery, rights to the work, or agreement on its quality. The contract is experimental and has not had an independent audit. Use test funds for the demonstration.
+
+## Match a public package to this checkout
+
+The local module uses `gno.land/r/demo/portleaf/v1`. The [release tool](../tools/native_release.py) takes a public Gno address and derives `gno.land/r/ADDRESS/portleaf/v1`. It never accesses a keyring, signs a message or broadcasts a transaction. Set `CREATOR` to the public address you want to verify. Use an empty parent directory for exports.
+
+~~~sh
+python3 -B tools/native_release.py "$CREATOR" --export ./portleaf-v1
+python3 -B tools/native_release.py "$CREATOR" --check onyx
+python3 -B tools/native_release.py "$CREATOR" --check main
+~~~
+
+The offline export creates a new directory and prints SHA-256 checksums of its five files. Only the module path changes. To test that exact namespace, copy the two native test files into a temporary copy of the exported directory and run `gno test .` inside the copy. Keep tests outside the upload.
+
+A network check reads the creator, activation state, file inventory, manifest, all four Gno source files and two rendered views at the same block height. It verifies the module path and the creator metadata the chain adds to the manifest. Exit code 0 reports a source match and a working render over RPC, 1 means absent or pending, and 2 means the result could not be verified. A submitted package can remain pending until a network approver enables it. The check does not assess the availability of a particular web gateway or the trustworthiness of its RPC provider.

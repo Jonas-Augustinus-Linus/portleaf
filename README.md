@@ -19,6 +19,8 @@ The [native realm](docs/realm.md) owns the file history, request state and payme
 
 The [dashboard](https://portleaf.pages.dev/) reads public blocks, GnoSwap pools and transaction receipts. Practice wallets, transfers, forum posts, uploads, swaps and LEAF experiments use isolated development ledgers. The public demo cannot sign for your real wallet. The [standalone market reader](deploy/MARKETS.md) can query public Gno nodes directly.
 
+To compare the code in a public realm with this checkout, follow the [read-only verification instructions](docs/realm.md#match-a-public-package-to-this-checkout).
+
 ## Language and data use
 
 On your first visit, the site chooses the first supported browser language in preference order, falling back to English. It also supports Korean, French, German and Spanish. A language you choose in the menu takes priority on future visits. Choose **Browser language** to clear the preference. A supported link setting like `?lang=fr` overrides the language for that visit without changing the saved choice.

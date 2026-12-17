@@ -41,7 +41,7 @@ func TestPinnedReceipt(cur realm, t *testing.T) {
 	b := banker.NewReadonlyBanker()
 	a := b.GetCoin(storeAlice, "ugnot")
 	payFrom(storeBob, 1250030)
-	testing.IssueCoins(chain.PackageAddress("gno.land/r/demo/portleaf/v1"), chain.Coins{chain.NewCoin("ugnot", 1250030)})
+	testing.IssueCoins(realmAddressForTest(cross(cur)), chain.Coins{chain.NewCoin("ugnot", 1250030)})
 	Pay(cross(cur), id, storeAlice, p.amount, p.fingerprint)
 	if p.state() != "paid" || p.payer != storeBob || p.block != 78 || p.paid != 1777777800 || b.GetCoin(storeAlice, "ugnot") != a+1250030 {
 		t.Fatal("payment not settled")
@@ -174,3 +174,6 @@ func TestLiteralText(cur realm, t *testing.T) {
 		t.Fatal("untrusted markdown")
 	}
 }
+
+// Cross into the package under test so the simulated transfer uses the actual module path.
+func realmAddressForTest(cur realm) address { return cur.Address() }
