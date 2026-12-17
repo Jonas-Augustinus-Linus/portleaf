@@ -49,6 +49,9 @@ const root='http://127.0.0.1:8188/'
       await p.fill('#guideSearch',label)
       await p.press('#guideSearch','Enter')
       await p.waitForURL(root+'?lite=1#about/prices')
+      // The opening chapter also links to DEX. Wait for the selected chapter
+      // to render before looking for its translated copy.
+      await p.waitForSelector('a[href="#about/prices"][aria-current="page"]')
       await p.waitForSelector('.guideBody a[href="#dex"]')
       assert.ok((await p.innerText('.guideBody')).toLocaleLowerCase(initial).includes(label.toLocaleLowerCase(initial)))
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)

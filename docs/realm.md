@@ -2,7 +2,7 @@
 
 A designer can send a payment request for a particular cut of a video. The buyer checks a local copy, pays the request and saves the receipt. The same request still points to that cut if the designer publishes a new revision tomorrow.
 
-[Open the practice app](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read the code](../native/) · [Run the walkthrough](../README.md#try-it-in-a-minute)
+[Watch the demo](https://portleaf.pages.dev/demo) · [Open the practice app](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read the code](../native/) · [Run the walkthrough](../README.md#try-it-in-a-minute)
 
 ## How to inspect a receipt
 

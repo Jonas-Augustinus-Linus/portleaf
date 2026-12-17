@@ -2,11 +2,11 @@
 
 **Which version of a file did someone pay for?** A payment hash tells you that money moved. Portleaf connects that payment to a particular document, even after the document changes. A client can check the file before paying and use the same receipt to check it again later.
 
-[Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Explore the Gno realm](native/) · [Run locally](#try-it-locally)
+[Watch the 75-second demo](https://portleaf.pages.dev/demo) · [Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Explore the Gno realm](native/) · [Run locally](#try-it-locally)
 
 ## Try it in a minute
 
-1. Download the [sample video](examples/Orbit.mp4). In **Payment requests**, choose **Create two test wallets**. The demo runs on a separate Gno development chain and needs no extension.
+1. Download the [sample video](https://portleaf.pages.dev/Orbit.mp4) or use [the copy in this repository](examples/Orbit.mp4). In **Payment requests**, choose **Create two test wallets**. The demo runs on a separate Gno development chain and needs no extension.
 2. With wallet A, choose **Record a file fingerprint** and select the video. **Save fingerprint only** records a 134-byte description of this sample. The video and its original filename stay on your device. Keep your copy.
 3. Enter **2.50** test GNOT, review the request and create it. Use **Check document** to compare the video. A change to a single byte produces a mismatch, even when the filename stays the same.
 4. Switch to wallet B and choose **Pay with test GNOT**. Open **Gnoweb** on the receipt and compare the amount, document revision and block. Download **JSON** to check it again under **Wallet → Find receipt**.
