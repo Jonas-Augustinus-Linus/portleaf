@@ -12,7 +12,7 @@ import signal
 import time
 
 from durable import COOKIE_AGE, Ledger, SessionBook, WorkerHTTP, notify_ready
-from port import DevNode, Problem, ROOT
+from port import DEV_FEE, DevNode, Problem, ROOT, upload_terms
 
 WEB = ROOT / 'web'
 STATIC = {'/':('index.html','text/html; charset=utf-8'), '/app.js':('app.js','text/javascript'),
@@ -65,6 +65,18 @@ class Handler(BaseHTTPRequestHandler):
         self.sid=cookie.value if cookie else None
         return self.server.sessions.get(self.sid)
 
+    def drive_state(self, state, session):
+        # Enrich only the HTTP view, keeping migration snapshots unchanged.
+        view = dict(state, activity=session['activity'] if session else [])
+        if session:
+            terms = upload_terms()
+            try:
+                terms['balance'] = self.server.node._upload_balance(session['address'])
+            except (KeyError, OSError, Problem, ValueError):
+                pass
+            view['uploadTerms'] = terms
+        return view
+
     def handle_one(self, write):
         self.connection.settimeout(18)
         node=self.server.node
@@ -81,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
         who=session['address'] if session else None
         if not write:
             if path=='/api/state':
-                return self.reply(dict(node.state(who), activity=session['activity'] if session else []),
+                return self.reply(self.drive_state(node.state(who), session),
                                   sid=self.sid if session and node.ledger else None)
             page=re.fullmatch(r'/api/mine/([0-9]{1,8})',path)
             if page:
@@ -118,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
                     sid=secrets.token_hex(32)
                     session={'address':who,'activity':[]}
                     self.server.sessions[sid]=session
-            return self.reply(dict(node.state(who), activity=session['activity']),sid=sid)
+            return self.reply(self.drive_state(node.state(who), session),sid=sid)
         if not who:
             return self.reply({'error':'wallet'},status=401)
         if path=='/api/swap':
@@ -130,6 +142,9 @@ class Handler(BaseHTTPRequestHandler):
             result=node.store(who,body['name'],body['mime'],raw,body.get('id',''),body.get('expected',0))
             meta=result['file']
             event={'kind':'file','id':meta['id'],'name':meta['name'],'revision':meta['revision'],'digest':meta['digest']}
+            fee = len(result['receipts']) * DEV_FEE
+            if result.get('debit', -1) >= fee:
+                event['cost'] = dict(fee=fee, deposit=result['debit']-fee, debit=result['debit'])
         else:
             return self.reply({'error':'missing'},status=404)
         # The session index is bounded. All content reads still query Gno.
@@ -138,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
             session['activity'].insert(0,event)
             del session['activity'][20:]
             self.server.sessions[self.sid]=session
-            result['state']['activity']=list(session['activity'])
+            result['state']=self.drive_state(result['state'],session)
         return self.reply(result)
 
     def respond(self, write):

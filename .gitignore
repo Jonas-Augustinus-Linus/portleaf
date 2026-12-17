@@ -33,3 +33,6 @@ ledger-key
 **/priv_validator_key.json
 **/node_key.json
 **/portleaf-move/
+
+# Reproducible, optional HTTP content encodings
+/build/public-br/

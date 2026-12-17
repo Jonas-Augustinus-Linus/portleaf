@@ -5,6 +5,7 @@ import concurrent.futures
 import contextlib
 import hashlib
 import http.cookiejar
+import json
 import os
 from pathlib import Path
 import secrets
@@ -89,7 +90,16 @@ def execute(root):
             return None
 
     with boot(root) as (url, proc):
-        check(not call('state/0')['active'], 'read created wallet')
+        for route, expected in [('leaf/state', 'missing'), ('rewards/state/0', 'rewards_off')]:
+            try:
+                call(route)
+            except urllib.error.HTTPError as err:
+                with err:
+                    check(err.code == 409 and json.load(err)['error'] == expected, 'unexpected pool response')
+            else:
+                raise AssertionError('ordinary journal init must not choose a LEAF pool')
+        check(not jar and not call('state/0')['active'], 'read created wallet')
+        print('PASS ordinary journal init and reads leave both pools absent', flush=True)
         a,b = call('start',{})['users']
         check(call('start',{})['users']==[a,b],'wallet changed')
         check(len(jar)==1 and next(iter(jar)).expires > time.time()+COOKIE_AGE-120,'wallet cookie')

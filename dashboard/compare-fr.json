@@ -1,7 +1,7 @@
 {
   "cpBack": "Pool LEAF",
   "cpTitle": "Comparer les rachats",
-  "cpIntro": "Mesures sur des chaînes de développement isolées. Le pool actuel rachète et brûle des LEAF à chaque échange.",
+  "cpIntro": "Expérience historique en v1. La v2 groupe les rachats à 0,01 TEST GNOT ou 10 échanges.",
   "cpOrders": "Série d’ordres",
   "cpThreshold": "Seuil de rachat · TEST GNOT",
   "cpMixed": "130 échanges · 69 achats, 61 ventes",

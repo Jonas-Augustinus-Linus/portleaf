@@ -168,7 +168,7 @@ let sell='WUGNOT',raw='1'
 export function swapPanel(){
   const full=ui.view==='swap'
   return '<section id="trade" class="panel">'+title('swap',full?nav('leaf','tryLeaf'):nav('swap','expand'),'swap')+
-    '<div id="tradeBox"></div></section>'
+    '<div id="tradeBox"></div>'+(full?'<div class="origin marketLink">'+nav('dex','allPools')+'</div>':'')+'</section>'
 }
 
 export function loadSwap(auto=true){
@@ -214,7 +214,7 @@ export function loadSwap(auto=true){
   on('reverse',reverse)
   function choose(current){
     const pane=sheet(t('chooseToken'),[asset,buy].map(k=>'<button class="pairPick" data-pick="'+k+'">'+label(k)+'<span>'+k+'<small>'+t(k==='GNS'?'gnsToken':'wrappedToken')+'</small></span>'+(current===k?icon('check'):'')+'</button>').join('')+
-      msg('pairScope')+(ui.view==='swap'&&!ui.preview?btn('showWrap','wrap','flip','secondary wide'):''))
+      msg('pairScope')+nav('dex','allPools')+(ui.view==='swap'&&!ui.preview?btn('showWrap','wrap','flip','secondary wide'):''))
     for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{
       if(pane!==ui.sheet)return
       closeSheet()

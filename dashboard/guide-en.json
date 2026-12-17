@@ -38,7 +38,7 @@
   "gBody_bills": "Open Requests. Wallet A can issue a request in test GNOT with an optional document. Switch to B to pay it. Keep the receipt and original document together.",
   "gLead_trade": "Read both sides of a swap and decide the least you are willing to receive.",
   "gPart_pair": "Choose what you pay",
-  "gBody_pair": "Enter an amount or reverse the pair. The quote uses the GnoSwap WUGNOT and GNS pool at the 0.30% fee tier. WUGNOT is wrapped GNOT. Keep GNOT for fees.",
+  "gBody_pair": "Enter an amount or reverse the pair. This shortcut uses the 0.30% WUGNOT/GNS pool. To trade another pair, open DEX and choose Buy or Sell. Compare the net amounts and check both token paths. Keep GNOT for network fees.",
   "gPart_minimum": "What can change?",
   "gBody_minimum": "The estimate comes from a simulation at a specific block. Slippage is the price movement you allow. If output falls below the displayed minimum, the swap should fail. A network fee can still apply.",
   "gPart_review": "Review before signing",
@@ -99,6 +99,6 @@
   "gFollowing": "Following",
   "gPart_postCost": "Check the cost before posting",
   "gBody_postCost": "Pause while typing to see the gas fee and storage deposit. The development chain simulates a post with the same title and body lengths in bytes. The first 128 posts and replies use reserved pages. After that, opening a new page every 16 entries requires an extra deposit. Only test wallets are charged. The text is sent after confirmation. The topic lists can be rebuilt from the chain.",
-  "gPart_leaf": "Follow a LEAF buyback",
-  "gBody_leaf": "Open Transparency and create a separate test wallet. Try swapping 10 TEST GNOT for LEAF. The app collects 0.005 TEST GNOT and spends 0.001 to buy LEAF from the same pool. The purchased coins are burned in that transaction. Open the receipt to see the supply change. These rates only apply to this isolated experiment."
+  "gPart_leaf": "Earn and use LEAF",
+  "gBody_leaf": "Open Transparency and switch between the two forum wallets. With the initial settings, a 10 TEST GNOT swap has a 0.005 app fee and earns 0.00125 LEAF in addition to the exchange. Send 0.001 LEAF to a post author. Only 1% of the cap starts in the pool. The rate halves as eligible fees accumulate. The test chain can reset."
 }

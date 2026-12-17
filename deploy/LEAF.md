@@ -1,6 +1,8 @@
-# LEAF on the isolated development ledger
+# Original LEAF v1 pool
 
-The [Transparency page](http://127.0.0.1:8188/#leaf) reads a third realm on the journal worker's own Gno chain. Each installation has a different signed history, treasury, users and balances, even though the package path and the chain ID `dev` are identical. A disposable local preview loses state on shutdown. Disk-backed installations preserve it until the ledger is replaced or reset.
+This page documents existing v1 installations and disposable v1 fixtures. See the [isolated comparison lab](REWARDS.md) for progressive issuance.
+
+The [Transparency page](http://127.0.0.1:8188/#leaf/v1) reads a third realm on the journal worker's own Gno chain. Each installation has a different signed history, treasury, users and balances, even though the package path and the chain ID `dev` are identical. A disposable local preview loses state on shutdown. Disk-backed installations preserve it until the ledger is replaced or reset.
 
 There is no public token, redemption, financial return or external swap routing. These values exercise the accounting. The page has no mainnet or Onyx signing path.
 
@@ -26,7 +28,7 @@ The pool accepts up to 100 TEST GNOT or 10,000 LEAF per swap. The TEST GNOT side
 
 ## Reproduce the reference run
 
-Start a new disposable local preview. A running shared pool may give different results.
+Use the disposable v1 fixture in `python3 -B tools/check_leaf.py --browser`. A running shared pool may give different results.
 
 | Trade | User receives | App fee in TEST GNOT | Spent in TEST GNOT | LEAF burned | LEAF remaining |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -45,10 +47,10 @@ The [reader](../leaf_node.py) retrieves the exact block and successful execution
 
 ## Installation and verification
 
-For a fresh disk-backed journal, `journal init` includes both the forum and LEAF. For an existing journal, follow the [upgrade and backup steps](JOURNAL.md#upgrade-an-existing-journal). Use one installation at a time. Keep its matching systemd unit, runtime, keys and data. Include `leaf/`, `leaf_node.py`, `leaf_audit.py` and `realm_source.py` in both worker and dashboard releases.
+Fresh disk-backed journals now include the forum and leave LEAF unprovisioned. Keep v1 recovery limited to installations that already used v1. For an existing journal, follow the [upgrade and backup steps](JOURNAL.md#upgrade-an-existing-journal). Use one installation at a time. Keep its matching systemd unit, runtime, keys and data. Include `leaf/`, `leaf_node.py`, `leaf_audit.py` and `realm_source.py` in both worker and dashboard releases.
 
 With the journal stopped and a verified cold backup, use that installation's `ledgerctl journal add-leaf`. This checks the old records, installs the source and seeds only if needed. It compares the old journal across a restart, replays LEAF receipts against the bank, then saves another cold backup. A repeat verifies the existing pool. An ordinary service start verifies the installed package and cannot issue a replacement. A snapshot from before LEAF needs the same explicit upgrade.
 
 After restart, confirm that an anonymous read of `/journal/leaf/state` returns `dev`, persistence, no address and no new cookie. Compare receipt `/journal/leaf/receipt/0` with the seed. The two write routes are `/journal/leaf/start` and `/journal/leaf/swap` and require same-origin JSON with the journal header. A timeout has an unknown outcome. Check the latest receipts and signer balance before retrying. Never replay a submitted trade automatically.
 
-With the matching binaries available, run `python3 -B tools/check_leaf.py --boundary` to test invalid calls, simultaneous orders, 34 signed swaps across a storage boundary, hard-stop recovery, repeat provisioning and cold restore. This harness only creates throwaway local chains. The full preview suite also exercises the browser, saved JSON, changed quotes and a tampered receipt.
+With the matching binaries available, run `python3 -B tools/check_leaf.py --boundary` to test invalid calls, simultaneous orders, 34 signed swaps across a storage boundary, hard-stop recovery, repeat provisioning and cold restore. This harness only creates throwaway local chains. Run `python3 -B tools/check_leaf.py --browser` for legacy saved JSON, changed quotes and receipt checks.

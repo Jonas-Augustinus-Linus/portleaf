@@ -1,6 +1,6 @@
 {
   "leaf": "Transparence",
-  "tryLeaf": "Tester le rachat et la destruction de LEAF",
+  "tryLeaf": "Échanger et cumuler des LEAF en test",
   "home": "Accueil",
   "dash": "Vue d’ensemble",
   "wallet": "Portefeuille",
@@ -148,7 +148,7 @@
   "poolNote": "Palier du pool GnoSwap 0,30 %. Des frais de routage peuvent s’ajouter.",
   "reviewSwap": "Vérifier l’échange",
   "aboutTrade": "Avant l’échange",
-  "exactPool": "Cette estimation utilise un seul pool WUGNOT et GNS. Le prix peut évoluer. WUGNOT est du GNOT enveloppé. Gardez des GNOT pour les frais. Des frais de routeur peuvent s’ajouter.",
+  "exactPool": "Ce raccourci utilise le pool WUGNOT et GNS. DEX propose les autres pools. WUGNOT est la version enveloppée de GNOT. Gardez des GNOT pour les frais.",
   "approval": "Deux appels en une transaction. Autorisez le montant exact puis échangez via le routeur GnoSwap.",
   "deadline": "Expiration",
   "prices": "Cours",
@@ -299,7 +299,7 @@
   "chooseToken": "Choisir un jeton",
   "gnsToken": "Jeton GnoSwap",
   "wrappedToken": "GNOT adapté aux échanges",
-  "pairScope": "Seule cette paire vérifiée est proposée ici.",
+  "pairScope": "Pour d’autres jetons ou frais, choisissez un pool sur DEX.",
   "swapSettings": "Conditions",
   "poolDiff": "Écart au pool, frais inclus",
   "minHelp": "Sous le minimum, l’échange échoue. Des frais réseau restent possibles.",
@@ -338,5 +338,6 @@
   "indexUse": "Activité et échanges DEX via l’indexeur, soldes via RPC.",
   "rpcMissing": "RPC indisponible",
   "browserLanguage": "Langue du navigateur",
-  "marketCap": "Capitalisation"
+  "marketCap": "Capitalisation",
+  "allPools": "Voir tous les pools sur DEX"
 }

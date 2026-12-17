@@ -38,7 +38,7 @@
   "gBody_bills": "Le portefeuille A demande des GNOT de test avec ou sans document. Passez à B pour régler. Conservez le reçu avec l’original.",
   "gLead_trade": "Vérifiez chaque côté de l’échange et le minimum acceptable.",
   "gPart_pair": "Choisir le jeton à échanger",
-  "gBody_pair": "Saisissez un montant ou inversez la paire. Devis du pool WUGNOT et GNS à 0,30 % de GnoSwap. WUGNOT est la version enveloppée de GNOT. Gardez des GNOT pour les frais.",
+  "gBody_pair": "Saisissez un montant ou inversez la paire. Ce raccourci utilise le pool WUGNOT/GNS à 0,30 %. Pour une autre paire, ouvrez DEX puis choisissez Acheter ou Vendre. Comparez les montants nets et vérifiez les deux chemins. Gardez des GNOT pour le réseau.",
   "gPart_minimum": "Que peut-il changer ?",
   "gBody_minimum": "Simulation à un bloc précis. La tolérance limite le mouvement de prix accepté. En dessous du minimum, l’échange devrait échouer. Des frais restent possibles.",
   "gPart_review": "Vérifier avant de signer",
@@ -99,6 +99,6 @@
   "gFollowing": "Suivis",
   "gPart_postCost": "Voir le coût avant de publier",
   "gBody_postCost": "Faites une pause en écrivant pour voir les frais et le dépôt de stockage. La chaîne de développement simule un message de même taille en octets, titre compris. Les 128 premiers messages et réponses utilisent des pages réservées. Ensuite, l’ouverture d’une page tous les 16 messages nécessite un dépôt plus élevé. Seul le portefeuille de test est débité. Le texte est envoyé après confirmation. Les listes peuvent être reconstituées depuis la chaîne.",
-  "gPart_leaf": "Suivre un rachat de LEAF",
-  "gBody_leaf": "Ouvrez Transparence et créez un portefeuille de test. Échangez 10 TEST GNOT contre des LEAF. Sur les 0,005 TEST GNOT de frais, 0,001 sert à racheter des LEAF dans le même pool. Ces jetons sont détruits dans la même transaction. Le reçu indique la variation de l’offre. Ces taux sont propres au test isolé."
+  "gPart_leaf": "Cumuler et utiliser des LEAF",
+  "gBody_leaf": "Dans Transparence, changez de portefeuille du forum. Au départ, échanger 10 TEST GNOT coûte 0,005 de frais d’application et rapporte 0,00125 LEAF en plus. Envoyez 0,001 LEAF à un auteur. Le pool démarre avec 1 % du plafond. Le taux diminue de moitié selon les frais admissibles cumulés. La chaîne peut être réinitialisée."
 }

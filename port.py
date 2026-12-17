@@ -21,9 +21,37 @@ MAX_BYTES = 256 * 1024
 CHUNK = 12 * 1024
 ID = re.compile("[0-9a-f]{32}")
 
+# Per-call upper bounds on the local dev ledgers, in micro TEST GNOT.
+# Keep a separate Cancel allowance even if the final call uses up its fee.
+DEV_GAS = 300_000_000
+DEV_FEE = (DEV_GAS + 999) // 1000
+STORAGE_PER_BYTE = 100
+HEADER_CAP = 4096 * STORAGE_PER_BYTE
+PART_CAP = 1024 * STORAGE_PER_BYTE
+CANCEL_CAP = 1000
+LEGACY_CANCEL_GAS = 25_000_000
+
 
 class Problem(Exception):
     """Safe error code. Never pass node logs or arguments to clients."""
+
+
+class UnfundedDraft(Problem):
+    """Only raised before signing cleanup of an unfunded legacy draft."""
+
+
+def upload_terms():
+    return dict(part=CHUNK, fee=DEV_FEE, perByte=STORAGE_PER_BYTE, fixedCap=2*HEADER_CAP,
+                partCap=PART_CAP, cancelReserve=DEV_FEE+CANCEL_CAP)
+
+
+def upload_budget(size):
+    """Return the admission balance, not a prediction of the final debit."""
+    if type(size) is not int or not 0 < size <= MAX_BYTES:
+        raise Problem("size")
+    parts = (size + CHUNK - 1) // CHUNK
+    return ((parts + 2) * DEV_FEE + 2 * HEADER_CAP + parts * PART_CAP +
+            size * STORAGE_PER_BYTE + DEV_FEE + CANCEL_CAP)
 
 
 def check_file(name, mime, raw):
@@ -109,8 +137,9 @@ class DevNode:
             raise
 
     def _spawn(self, args):
+        # Leave the lint workspace out of gnodev genesis. Optional realms need a checked deployer.
         return subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, cwd=self.ledger.root if self.ledger else ROOT)
+                                stderr=subprocess.DEVNULL, cwd=self.ledger.root if self.ledger else self.key_home)
 
     def _start_web(self, port):
         url = '127.0.0.1:' + str(port)
@@ -186,7 +215,26 @@ class DevNode:
         return data
 
     def gas_limit(self, action, args):
-        return 300000000
+        return DEV_GAS
+
+    def _upload_balance(self, who):
+        # Both versioned file ledgers use a dedicated signer with only ugnot.
+        if not isinstance(who, str) or not re.fullmatch(r'g1[a-z0-9]{38}', who):
+            raise Problem('wallet')
+        path = '/abci_query?path=%22bank%2Fbalances%2F' + who + '%22'
+        base = self._rpc(path)['response']['ResponseBase']
+        if base.get('Error') is not None or not isinstance(base.get('Data'), str):
+            raise Problem('read')
+        try:
+            raw = base64.b64decode(base['Data'], validate=True).decode('ascii').strip()
+            value = json.loads(raw) if raw.startswith('"') else raw
+        except ValueError:
+            raise Problem('read') from None
+        if value == '':
+            return 0
+        if not isinstance(value, str) or not re.fullmatch('[0-9]{1,19}ugnot', value):
+            raise Problem('read')
+        return int(value[:-5])
 
     def _tx(self, who, action, args, *, gas=None):
         if self._rpc('/status')['node_info']['network'] != 'dev':
@@ -208,12 +256,26 @@ class DevNode:
         return result
 
     def deposit_limit(self, name, values):
+        if name in ('Begin', 'Publish'):
+            return HEADER_CAP
+        if name == 'Append':
+            return PART_CAP + STORAGE_PER_BYTE * len(base64.b64decode(values[3], validate=True))
+        if name == 'Cancel':
+            return CANCEL_CAP
         return 100000000
 
     def _call(self, who, name, *values):
         args = ['-max-deposit', str(self.deposit_limit(name, values))+'ugnot', '-pkgpath', self.realm, '-func', name]
         for value in values:
             args += ['-args', str(value)]
+        if name == 'Cancel' and self.ledger:
+            # A marker from a previous release can predate the reserve. Allow
+            # a smaller simulated cleanup on that signer. Never auto-fund it.
+            remaining = self._upload_balance(who)
+            if remaining < DEV_FEE:
+                if remaining < LEGACY_CANCEL_GAS // 1000:
+                    raise UnfundedDraft('balance')
+                return dict(self._tx(who, "call", args, gas=LEGACY_CANCEL_GAS), action=name)
         return dict(self._tx(who, "call", args), action=name)
 
     def open_account(self):
@@ -271,6 +333,13 @@ class DevNode:
             sha = hashlib.sha256(raw).hexdigest()
             if self.ledger:
                 self.ledger.recover_upload(self)
+                self.ledger.retry_cleanup(self, who)
+            # One writer holds the lock through the last call. Reject before
+            # creating a marker or paying for a partial version.
+            before = self._upload_balance(who)
+            if before < upload_budget(len(raw)):
+                raise Problem('balance')
+            if self.ledger:
                 self.ledger.begin_upload(who, ident, rev, sha)
             try:
                 receipts = [self._call(who, 'Begin', ident, expected, name, mime, len(raw), sha)]
@@ -290,4 +359,13 @@ class DevNode:
             info, read_back = self.read_file(ident, rev)
             if read_back != raw:
                 raise Problem('digest')
-            return {'file':info, 'receipts':receipts, 'state':self.state(who)}
+            result = {'file':info, 'receipts':receipts, 'state':self.state(who)}
+            if self.realm == REALM:
+                # No other upload or swap can spend this dev account while
+                # we hold the writer lock. Optional receipt enrichment must
+                # never make an acknowledged Publish look like a failed write.
+                try:
+                    result['debit'] = before - self._upload_balance(who)
+                except (KeyError, OSError, Problem, ValueError):
+                    pass
+            return result

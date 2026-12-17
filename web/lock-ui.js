@@ -86,7 +86,7 @@ export function unlockPanel(box,encrypted,language){
   }
 }
 
-export async function preparePanel(box,original,language,submit){
+export async function preparePanel(box,original,language,submit,review){
   const word=key=>t(language,key)
   box.replaceChildren(el('p',word('prepare')))
   try{
@@ -94,6 +94,7 @@ export async function preparePanel(box,original,language,submit){
     if(!box.isConnected)return
     box.replaceChildren(el('p',word('keep'),'warning'),el('p',word('visibility'),'hint'))
     box.append(el('code',pack.encrypted.name+' · '+pack.encrypted.size.toLocaleString(language)+' B'))
+    if(review)box.append(review(pack.encrypted))
     const download=el('button',word('download'),'secondary wide')
     download.id='saveRecovery'
     box.append(download)

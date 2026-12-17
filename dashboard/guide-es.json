@@ -38,7 +38,7 @@
   "gBody_bills": "La cartera A puede solicitar GNOT de prueba con un documento opcional. Cambia a B para pagar. Guarda recibo y original juntos.",
   "gLead_trade": "Revisa ambos tokens y el mínimo que aceptarías recibir.",
   "gPart_pair": "Elegir qué entregar",
-  "gBody_pair": "Escribe un importe o invierte el par. Se usa el pool WUGNOT y GNS de GnoSwap al 0,30 %. WUGNOT representa GNOT envuelto. Reserva GNOT para comisiones.",
+  "gBody_pair": "Introduce un importe o invierte el par. Este acceso usa el pool WUGNOT/GNS del 0,30 %. Para otro par, abre DEX y elige Comprar o Vender. Compara importes netos y comprueba las rutas. Reserva GNOT para la red.",
   "gPart_minimum": "¿Qué puede cambiar?",
   "gBody_minimum": "Simulación en un bloque concreto. El deslizamiento limita el cambio de precio admitido. Si no se alcanza el mínimo, el intercambio debería fallar. Puede haber comisión.",
   "gPart_review": "Revisar antes de firmar",
@@ -99,6 +99,6 @@
   "gFollowing": "Siguiendo",
   "gPart_postCost": "Consultar el coste antes de publicar",
   "gBody_postCost": "Haz una pausa al escribir para ver la comisión y el depósito. La red de desarrollo simula un mensaje con el mismo número de bytes en el título y el texto. Hay espacio reservado para los primeros 128 mensajes y respuestas. Después, cada 16 entradas se abre una nueva página con un depósito mayor. Solo se cobra a la cartera de prueba. El texto se envía tras la confirmación. Las listas se pueden reconstruir a partir de la cadena.",
-  "gPart_leaf": "Seguir una recompra de LEAF",
-  "gBody_leaf": "Abre Transparencia y crea una cartera de prueba. Cambia 10 TEST GNOT por LEAF. De los 0,005 TEST GNOT de comisión, se destinan 0,001 a recomprar LEAF en el mismo pool. Los tokens se queman en la misma transacción. El recibo muestra el cambio de suministro. Estas tasas solo se aplican en esta prueba aislada."
+  "gPart_leaf": "Acumular y usar LEAF",
+  "gBody_leaf": "En Transparencia, alterna las dos carteras del foro. Al inicio, cambiar 10 TEST GNOT cuesta 0,005 de comisión y da 0,00125 LEAF extra. Envía 0,001 LEAF a un autor. El fondo comienza con el 1 % del límite. La tasa se reduce a la mitad al acumular comisiones válidas. La cadena puede reiniciarse."
 }

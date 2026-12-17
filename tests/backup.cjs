@@ -11,6 +11,7 @@ const draft=local('Voyage.txt',Buffer.from('Portleaf / Sample travel log\nVersio
 const photo=local('Horizon.webp',fs.readFileSync('examples/Horizon.webp'),'image/webp')
 const secret=local('Sample-trip-notes.txt',Buffer.from('Private test · Reunion at the lighthouse.'),'text/plain')
 const dir=process.env.PREVIEW_DIR
+const required=n=>n*100+Math.ceil(n/12288)*402400+1720200
 const errors=[]
 let scans=0
 
@@ -69,7 +70,14 @@ async function beforeReset({p,open,wait,click,get,inspect,shot,posts,requests}){
   for(const file of [draft,photo]){
     if(file===photo)await click('#update')
     await p.setInputFiles('#picker',file)
+    const needed=required(file.buffer.byteLength)
+    assert.equal(await p.getAttribute('.file-cost','data-required'),String(needed))
+    await click('.file-cost summary')
+    await inspect('upload budget')
     await click('#save')
+    await wait('.file-cost[data-paid]')
+    const debit=Number(await p.getAttribute('.file-cost','data-paid'))
+    assert.ok(debit>0&&debit<needed)
     await click('#openFile')
     await wait('#driveBackup')
   }
@@ -94,11 +102,13 @@ async function beforeReset({p,open,wait,click,get,inspect,shot,posts,requests}){
   await p.setInputFiles('#picker',secret)
   await click('#encryptDoc')
   const key=await get('#saveRecovery')
+  const sealedBudget=Number(await p.getAttribute('.file-cost','data-required'))
   await p.setInputFiles('#testRecovery',key)
   await click('#storeEncrypted')
   await click('#openFile')
   await wait('#decryptBox')
   const cipher=await get('#download')
+  assert.equal(sealedBudget,required(cipher.buffer.byteLength))
   await click('#driveBackup')
   await click('#zipMake')
   const encrypted=await get('#zipSave')

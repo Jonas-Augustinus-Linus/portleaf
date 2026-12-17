@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import secrets
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -69,7 +70,7 @@ def exercise(root, boundary):
     secret = (secrets.token_hex(32)+'\n').encode()
     (root/'credential').mkdir(mode=0o700)
     (root/'credential/ledger-key').write_bytes(secret)
-    fresh(root, 'journal', secret)
+    fresh(root, 'journal', secret, pool_fixture='v1')
     jar, a = client()
     _, b = client()
 
@@ -152,11 +153,22 @@ def exercise(root, boundary):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--browser', action='store_true', help='Also run the original v1 UI regression suite')
     parser.add_argument('--boundary', action='store_true', help='Cross the 32-receipt storage boundary')
     args = parser.parse_args()
     os.umask(0o077)
     for key in ('STATE_DIRECTORY', 'CREDENTIALS_DIRECTORY', 'PORT_ORIGIN'):
         os.environ.pop(key, None)
     invalid_calls()
+    if args.browser:
+        with tempfile.TemporaryDirectory(prefix='portleaf-legacy-') as folder:
+            root = Path(folder)
+            secret = (secrets.token_hex(32)+'\n').encode()
+            (root/'credential').mkdir(mode=0o700)
+            (root/'credential/ledger-key').write_bytes(secret)
+            fresh(root, 'journal', secret, pool_fixture='v1')
+            with boot(root) as (url, _):
+                subprocess.run(['node', 'tests/legacy-leaf.cjs'], check=True,
+                               env=dict(os.environ, LEGACY_PREVIEW=url))
     with tempfile.TemporaryDirectory(prefix='portleaf-leaf-') as folder:
         exercise(Path(folder), args.boundary)

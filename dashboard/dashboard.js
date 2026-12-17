@@ -273,7 +273,8 @@ async function render(){
         const [component]=await Promise.all(ui.view==='dex'?[import('./dex.js'),strings('exchange')]:
           ui.view==='about'?[import('./about.js'),strings('guide')]:
           ui.view==='leaf'&&location.hash==='#leaf/compare'?[import('./compare.js'),strings('compare')]:
-          ui.view==='leaf'?[import('./leaf.js'),strings('leaf')]:
+          ui.view==='leaf'&&/^#leaf\/(?:v1|[0-9]+)$/.test(location.hash)?[import('./leaf.js'),strings('leaf')]:
+          ui.view==='leaf'?[import('./rewards.js'),strings('rewards'),strings('leaf')]:
           ui.view==='forum'?[import('./forum.js'),strings('book')]:[import('./journal.js'),strings('book')])
         if(version!==ui.version)return
         if(['forum','record','transfer'].includes(ui.view))$('foot').textContent=t('jNetwork')

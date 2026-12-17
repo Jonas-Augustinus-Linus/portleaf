@@ -18,6 +18,11 @@ const explain={
   full:'jFull',busy:'jBusy',rate:'rate',format:'jFormat',unknown:'jUncertain',secret:'jSecret',estimate:'fNoEstimate',reprice:'fReprice'
 }
 let actor=0
+export const currentActor=()=>actor
+export function selectActor(index){
+  if(index!==0&&index!==1)throw Error('wallet')
+  actor=index
+}
 export const problem=e=>t(explain[e?.message]||'unavailable')
 export async function journal(path,body){
   const write=body!==undefined
@@ -25,12 +30,23 @@ export async function journal(path,body){
     const options={cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(write?95000:25000)}
     if(!write&&path.startsWith('estimate/'))Object.assign(options,{credentials:'omit',signal:AbortSignal.timeout(10000)})
     if(write)Object.assign(options,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'application/json','X-Portleaf':'journal'}})
-    const response=await fetch('/journal/'+path,options)
+    const version=ui.version
+    let response=await fetch('/journal/'+path,options)
+    // A completed write can leave a busy site just below its read quota.
+    // Retry only the view, at most once, if the user is still on that view.
+    const retry=Number(response.headers.get('Retry-After'))
+    if(!write&&response.status===429&&retry>0&&retry<=8&&
+      /^(?:thread|topics|boards|state|entry|rewards\/(?:state|posts|receipt))(?:\/|$)/.test(path)){
+      await response.body?.cancel()
+      await new Promise(resolve=>setTimeout(resolve,Math.ceil(retry*1000)))
+      if(version!==ui.version||document.hidden)throw Error('rate')
+      response=await fetch('/journal/'+path,options)
+    }
     const result=await response.json().catch(()=>null)
     if(response.status===429)throw Error('rate')
     if(!response.ok||!result)throw Error(result?.error||'unknown')
     return result
-  }catch(e){if(write&&!explain[e?.message])throw Error('unknown');throw e}
+  }catch(e){if(write&&!explain[e?.message]&&!(path.startsWith('rewards/')&&['stale','quote','condition','duplicate','rewards_upgrade','rewards_off'].includes(e?.message)))throw Error('unknown');throw e}
 }
 export async function readState(index=actor){
   const s=await journal('state/'+index)

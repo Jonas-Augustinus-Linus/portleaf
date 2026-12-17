@@ -1,7 +1,7 @@
 {
   "cpBack": "LEAF 풀",
   "cpTitle": "바이백 방식 비교",
-  "cpIntro": "별도 개발 체인에서 실행한 기록입니다. 현재 풀은 스왑할 때마다 매입하고 소각합니다.",
+  "cpIntro": "v1 개발 풀의 비교 실험입니다. v2는 0.01 TEST GNOT이 쌓이거나 10건 체결 시 모아서 바이백합니다.",
   "cpOrders": "주문 구성",
   "cpThreshold": "바이백 기준액 · TEST GNOT",
   "cpMixed": "혼합 130건 · 매수 69, 매도 61",

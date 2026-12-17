@@ -40,10 +40,12 @@ export const ui={
 export const t=k=>ui.dictionary[k]??k
 export const number=(v,opts={})=>v==null?'—':new Intl.NumberFormat(ui.lang,opts).format(v)
 export const formatTime=(s,full=false)=>new Date(s*1000).toLocaleString(ui.lang,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',...(full?{month:'short',day:'numeric'}:{})})
-export function value(raw,digits=6){
-  if(raw==null||!/^[0-9]+$/.test(String(raw)))return '—'
-  const d=String(raw).padStart(7,'0'),int=BigInt(d.slice(0,-6))
-  const part=d.slice(-6).slice(0,digits).replace(/0+$/,'')
+export const value=(raw,digits=6)=>scaled(raw,6,digits)
+export function scaled(raw,scale,digits=scale){
+  if(raw==null||!/^[0-9]+$/.test(String(raw))||!Number.isInteger(scale)||scale<0||scale>18)return '—'
+  if(!scale)return number(BigInt(raw))
+  const d=String(raw).padStart(scale+1,'0'),int=BigInt(d.slice(0,-scale))
+  const part=d.slice(-scale).slice(0,digits).replace(/0+$/,'')
   const sep=Intl.NumberFormat(ui.lang).formatToParts(1.5).find(p=>p.type==='decimal').value
   return number(int)+(part?sep+part:'')
 }

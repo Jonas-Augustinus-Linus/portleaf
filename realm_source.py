@@ -1,4 +1,4 @@
-"""Verify the source and deployer of the two optional dev journal packages."""
+"""Verify the source and deployer of the optional dev journal packages."""
 import base64
 from pathlib import Path
 import re
@@ -23,7 +23,7 @@ def _file(node, realm, suffix):
 
 
 def provision_source(node, section, files, install):
-    _check(section in ('forum', 'leaf'))
+    _check(section in ('forum', 'leaf', 'rewards'))
     realm = 'gno.land/r/demo/portleaf/'+section
     _check(tomllib.loads(files['gnomod.toml'])['module'] == realm)
     names = _file(node, realm, '')

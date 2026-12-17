@@ -1,5 +1,5 @@
-import {$,ui,t,esc,icon,on,cut,btn,msg,copy,number,invoke,featureCSS,nav,sheet,saveBlob,line} from './widgets.js'
-import {encode,decode,unpack,sha,journal,readState,devIdentity,bindIdentity,review,failPage,when,shareURL,badge,resultID} from './journal.js'
+import {$,ui,t,esc,icon,on,cut,btn,msg,copy,number,invoke,featureCSS,nav,sheet,saveBlob,line,strings} from './widgets.js'
+import {encode,decode,unpack,sha,journal,readState,selectActor,devIdentity,bindIdentity,review,failPage,when,shareURL,badge,resultID} from './journal.js'
 import {address} from './connect.js'
 import * as lists from './forum-list.js'
 
@@ -113,7 +113,7 @@ async function thread(data,state,r){
       '<p dir="auto">'+(hidden?t('fHidden'):message(decode(bytes),r,position))+'</p>'+
       '<div class="post-end"><a href="#record/'+e.id+'">'+icon('check',15)+t('fProof')+' · #'+number(e.height)+'</a>'+
       '<code>SHA-256 '+esc(cut(e.digest,8))+'</code>'+
-      (hidden?'':'<button data-reply-to="'+position+'" class="text-button">'+icon('forum',15)+replyLabel(position)+'</button>')+
+      (hidden?'':'<span data-thanks="'+e.id+'"></span><button data-reply-to="'+position+'" class="text-button">'+icon('forum',15)+replyLabel(position)+'</button>')+
       '</div></div></article>'
   }))
   const pages=Math.ceil(data.count/8)
@@ -214,6 +214,47 @@ function composer(s,r,old,position=0){
   }
   $(reply?'fText':'fTitle').focus()
 }
+// Optional enrichment. Reading a thread never creates a wallet or depends on the pool.
+async function thanksButtons(s,data){
+  const slots=[...$('forumContent').querySelectorAll('[data-thanks]')]
+  if(!slots.length)return
+  const ids=slots.map(el=>Number(el.dataset.thanks))
+  let response
+  try{
+    response=await journal('rewards/posts/'+s.actor+'/'+ids.join(','))
+    if(response.address!==s.address||response.thanks!==1000)throw Error('mismatch')
+  }catch(e){
+    if(!slots[0].isConnected||['missing','rewards_off','rewards_upgrade'].includes(e.message))return
+    slots[0].innerHTML='<button class="text-button" id="rwRetryTips">'+icon('refresh',15)+t('fThanks')+' · '+t('retry')+'</button>'
+    $('rwRetryTips').onclick=()=>{
+      slots[0].replaceChildren()
+      if(slots[0].isConnected)thanksButtons(s,data)
+    }
+    return
+  }
+  for(const slot of slots){
+    const id=Number(slot.dataset.thanks),item=response.posts[id]
+    const entry=data.rows.find(row=>row.entry.id===id)?.entry
+    if(!slot.isConnected||!item||!entry||!Number.isSafeInteger(item.count)||item.count<0)continue
+    const self=s.address===entry.owner
+    const count=' · '+number(item.count)
+    if(self||item.mine){
+      slot.innerHTML='<span class="rwGiven">'+icon('leaf',15)+t(item.mine?'fThanked':'fTips')+count+'</span>'
+      continue
+    }
+    slot.innerHTML='<button class="text-button" data-tip="'+id+'">'+icon('leaf',15)+t('fThanks')+count+'</button>'
+    const b=slot.querySelector('button')
+    b.onclick=async()=>{
+      if(ui.busy||$('sheet').open)return
+      b.disabled=true
+      try{
+        const [module]=await Promise.all([import('./rewards-actions.js'),strings('leaf'),strings('rewards')])
+        if(b.isConnected&&!$('sheet').open)await module.tipDialog(s,entry,item)
+      }catch{if(b.isConnected&&!$('sheet').open)sheet(t('fThanks'),msg('unavailable'))}
+      finally{b.disabled=false}
+    }
+  }
+}
 function bindRows(s,r,data){
   const boardRows=$('forumContent')
   function filter(){
@@ -227,7 +268,10 @@ function bindRows(s,r,data){
   }
   on('subjectFilter',filter,'input')
   filter()
-  if(r.id)lists.bindThread(r)
+  if(r.id){
+    lists.bindThread(r)
+    thanksButtons(s,data)
+  }
   if(r.mode==='following')lists.bindList(data,r)
   on('replyEnd',()=>composer(s,r))
   for(const el of boardRows.querySelectorAll('[data-reply-to]')){
@@ -271,8 +315,9 @@ async function paint(s,r,data,version){
     '<div id="forumRefresh" hidden>'+btn('loadPosts','fUpdate','refresh','secondary')+'</div>'+
     '<section id="forumContent" aria-labelledby="forumTitle">'+html+'</section>'+
     '<div class="forumFoot">'+(s.active?'<span>'+t('fYou')+' · '+author(s.address,s)+'</span>':'')+
-    nav('record','jHistory')+'<span>'+t(s.persistent?'jRetain':'jReset')+'</span></div></div>'
+    nav('leaf','fEarn')+(r.id&&s.active?btn('rwForumSwitch','jSwitch','flip','text-button'):'')+nav('record','jHistory')+'<span>'+t(s.persistent?'jRetain':'jReset')+'</span></div></div>'
   success=null
+  on('rwForumSwitch',()=>{selectActor(1-s.actor);invoke(location.hash.slice(1))})
   if(r.id)copy('copyTopic',shareURL(r.target?permalink(r.id,r.target):topic(r.id)+(r.page?'/'+r.page:'')))
   on('newTopic',()=>composer(s,r))
   on('retryTopics',()=>invoke('forum/recent'))

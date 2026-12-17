@@ -1,3 +1,5 @@
+import {field} from './leaf-codec.js'
+export {micros} from './leaf-codec.js'
 // All amounts are integer micro-units. Only the products need wider than 53 bits.
 const realm='gno.land/r/demo/portleaf/leaf',denom='/'+realm+':uleaf'
 const initial=1_000_000_000_000,deposit=10_000_000_000
@@ -7,11 +9,6 @@ const check=v=>{if(!v)throw Error('mismatch')}
 const out=(a,x,y)=>{
   const n=997n*BigInt(a)
   return Number(n*BigInt(y)/(1000n*BigInt(x)+n))
-}
-export function micros(v){
-  if(!/^(?:0|[1-9][0-9]{0,4})(?:[.,][0-9]{0,6})?$/.test(v))return 0
-  const [units,fraction='']=v.split(/[.,]/)
-  return 1e6*Number(units)+Number(fraction.padEnd(6,'0'))
 }
 export function quote(s,asset,amount){
   if(!whole(amount)||!amount||!['GNOT','LEAF'].includes(asset)||amount>(asset==='GNOT'?100e6:10000e6))return
@@ -53,16 +50,6 @@ export function validate(s){
 
 // Rebuild the exact Amino message and fee prefix from the displayed values.
 // The remainder is the signature field. Only the dev node authenticates it.
-function field(index,value){
-  const bytes=[]
-  const put=n=>{while(n>=128){bytes.push(n%128+128);n=Math.floor(n/128)}bytes.push(n)}
-  if(typeof value==='number'){put(index*8);put(value*2)}
-  else{
-    const raw=typeof value==='string'?new TextEncoder().encode(value):value
-    put(index*8+2);put(raw.length);bytes.push(...raw)
-  }
-  return bytes
-}
 export async function verify(p,s,id){
   network(p)
   check(p.pool===s.pool&&p.vault===s.vault&&p.issuer===s.issuer)

@@ -450,13 +450,12 @@ def canonical(key, tx, stamp):
     return {'format':'portleaf.gno.v1','chain':network(key)['id'],'blockTime':stamp,**summary(tx)}
 
 
-def swap_fill(entry, events):
-    """Decode known GnoSwap router events only. Never infer a fill from a quote."""
+def router_fill(entry, events):
+    """A single actual router fill, with the original full token paths."""
     if not entry['ok'] or entry['app']!=ROUTER or entry['action'] not in SWAPS:
         return None
     fills=[]
     expected='ExactInSwap' if entry['action'].startswith('ExactIn') else 'ExactOutSwap'
-    known={v:k for k,v in TOKENS.items()}
     for event in events:
         if event.get('pkg_path') not in (ROUTER,ROUTER+'/v1',ROUTER+'/v2') or event.get('type')!=expected:
             continue
@@ -464,14 +463,24 @@ def swap_fill(entry, events):
         e={a['key']:a['value'] for a in fields}
         if len(e)!=len(fields) or e.get('prevAddr')!=entry['signer']:
             return None
-        src,dst=known.get(e.get('input')),known.get(e.get('output'))
-        if not src or not dst or src==dst:return None
+        src,dst=e.get('input'),e.get('output')
+        if not isinstance(src,str) or not isinstance(dst,str) or src==dst:return None
         given,received=e.get('resultInputAmount'),e.get('resultOutputAmount')
         if any(not isinstance(v,str) or not re.fullmatch('[1-9][0-9]{0,18}',v) or int(v)>2**63-1 for v in (given,received)):
             return None
         if e.get('exactAmount')!=(given if expected=='ExactInSwap' else received):return None
         fills.append({'from':src,'to':dst,'in':given,'out':received,'event':expected,'source':event['pkg_path']})
     return fills[0] if len(fills)==1 else None
+
+
+def swap_fill(entry, events):
+    """Keep the original v2/v3 receipt format and its exact asset set."""
+    fill=router_fill(entry,events)
+    known={v:k for k,v in TOKENS.items()}
+    if fill and fill['from'] in known and fill['to'] in known:
+        fill['from']=known[fill['from']]
+        fill['to']=known[fill['to']]
+        return fill
 
 
 def storage_events(base):
@@ -526,7 +535,7 @@ def check_execution(entry,result):
     return checks
 
 
-def receipt(key, value):
+def receipt(key, value, *, execution_view=None):
     h=txhash(value)
     results=graph(key,'{getTransactions(where:{hash:{eq:"'+h+'"}},limit:2){'+FIELDS+'}}')['getTransactions']
     if len(results)!=1 or results[0]['hash']!=h:
@@ -540,7 +549,11 @@ def receipt(key, value):
             raise Unavailable('mismatch')
         row=canonical(key,tx,block['header']['time'])
         row['format']='portleaf.gno.v3'
-        row['checks']=check_execution(row,final.result())
+        result=final.result()
+        row['checks']=check_execution(row,result)
+        if execution_view:
+            events=result['results']['deliver_tx'][row['index']]['ResponseBase'].get('Events') or []
+            return dict(record=row,route=execution_view(key,row,events))
         return row
 
 

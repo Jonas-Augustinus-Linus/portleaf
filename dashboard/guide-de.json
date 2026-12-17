@@ -38,7 +38,7 @@
   "gBody_bills": "Wallet A fordert Test-GNOT optional mit Dokument an. Wechsle zum Zahlen zu B. Bewahre Beleg und Original zusammen auf.",
   "gLead_trade": "Prüfe beide Seiten des Tauschs und die minimale Ausgabemenge.",
   "gPart_pair": "Eingabe wählen",
-  "gBody_pair": "Betrag eingeben oder Paar umkehren. Der Kurs stammt aus dem GnoSwap-Pool WUGNOT und GNS mit 0,30 % Gebühr. WUGNOT ist verpacktes GNOT. Behalte GNOT für Gebühren.",
+  "gBody_pair": "Betrag eingeben oder Paar umkehren. Diese Ansicht nutzt den WUGNOT/GNS-Pool mit 0,30 %. Für andere Paare im DEX Kaufen oder Verkaufen wählen. Nettobeträge vergleichen und beide Pfade prüfen. GNOT für Gebühren übrig lassen.",
   "gPart_minimum": "Was kann sich ändern?",
   "gBody_minimum": "Die Simulation gilt für einen bestimmten Block. Slippage legt die erlaubte Preisänderung fest. Unter dem Minimum soll der Tausch scheitern. Netzwerkgebühren sind trotzdem möglich.",
   "gPart_review": "Vor der Unterschrift prüfen",
@@ -99,6 +99,6 @@
   "gFollowing": "Gemerkt",
   "gPart_postCost": "Kosten vor dem Veröffentlichen prüfen",
   "gBody_postCost": "Bei einer Schreibpause siehst du Gasgebühr und Speicherpfand. Die Entwicklungskette simuliert einen Beitrag mit gleicher Länge von Titel und Text in Bytes. Für die ersten 128 Beiträge und Antworten ist Platz reserviert. Danach steigt das Pfand beim Anlegen einer neuen Speicherseite, jeweils nach 16 Einträgen. Nur das Testkonto wird belastet. Der Text wird erst nach Bestätigung gesendet. Die Themenlisten lassen sich aus der Blockchain wiederherstellen.",
-  "gPart_leaf": "Einen LEAF-Rückkauf verfolgen",
-  "gBody_leaf": "Öffne Transparenz und erstelle eine eigene Test-Wallet. Tausche 10 TEST GNOT gegen LEAF. Von 0,005 TEST GNOT App-Gebühr fließen 0,001 in den Rückkauf von LEAF aus demselben Pool. Die gekauften Token werden in derselben Transaktion verbrannt. Der Beleg zeigt die Änderung des Bestands. Diese Sätze gelten nur im isolierten Test."
+  "gPart_leaf": "LEAF sammeln und nutzen",
+  "gBody_leaf": "Unter Transparenz kannst du die beiden Forum-Wallets wechseln. Zu Beginn kostet ein Tausch von 10 TEST GNOT 0,005 App-Gebühr und bringt zusätzlich 0,00125 LEAF. Sende 0,001 LEAF als Dank. Anfangs liegt 1 % der Obergrenze im Pool. Mit steigenden anrechenbaren Gebühren halbiert sich die Rate. Ein Reset ist möglich."
 }

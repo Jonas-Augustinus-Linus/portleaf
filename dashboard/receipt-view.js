@@ -1,4 +1,4 @@
-import {featureCSS,$,ui,t,esc,on,icon,btn,sheet,closeSheet,line,nav,warn,msg,waiting,chainId,api,err,number,formatTime,value,appName,copy,saveBlob,invoke,printButton,storageLines} from './widgets.js'
+import {featureCSS,strings,scaled,$,ui,t,esc,on,icon,btn,sheet,closeSheet,line,nav,warn,msg,waiting,chainId,api,err,number,formatTime,value,appName,copy,saveBlob,invoke,printButton,storageLines} from './widgets.js'
 import {unpackHash,chains,receiptVersion} from './connect.js'
 
 export function lookup(){
@@ -25,17 +25,35 @@ export function lookup(){
   on('hashBox',e=>{if(e.key==='Enter')$('findTx').click()},'keydown')
 }
 
+// Optional DEX presentation. Saved proofs always keep their original bytes.
+function routeSummary(route){
+  const {paid,received,fee,legs}=route
+  const amount=(a,n=a.amount)=>a.decimals==null?
+    scaled(n,0)+' '+esc(a.label)+' · '+t('oAtomic'):scaled(n,a.decimals)+' '+esc(a.label)
+  return '<div class="filledSwap" id="settledRoute"><small>'+t('fill')+'</small>'+
+    line('payOut',amount(paid))+line('paidIn',amount(received))+
+    (fee?line('oFeePaid',amount(received,fee)):'')+line('oLegs',number(legs))+
+    '<details class="notes"'+(paid.decimals==null||received.decimals==null?' open':'')+'><summary>'+t('oPaths')+
+    '</summary><pre>'+esc(paid.path)+'\n→ '+esc(received.path)+'</pre></details>'+msg('oTxScope')+'</div>'
+}
+
 export async function showReceipt(hash,key=ui.key,back=null){
   featureCSS('details')
   const v=sheet(t('receipt'),waiting('verifying'))
   try{
-    const row=await api('record',{chain:key,hash})
+    const dex=ui.view==='dex'
+    const result=await api('record',dex?{chain:key,hash,view:'pool'}:{chain:key,hash})
+    const row=dex&&result.record?result.record:result
+    let extra=''
+    if(dex&&row.ok&&result.record&&result.route&&v===ui.sheet){
+      try{await strings('orders');extra=routeSummary(result.route)}catch{}
+    }
     if(v!==ui.sheet)return
     if(row.hash!==hash||row.chain!==chains[key])throw Error('mismatch')
     receiptVersion(row,'portleaf.gno.v3')
     const swap=row.checks.swap
-    const fill=swap?'<div class="filledSwap"><small>'+t('fill')+'</small>'+line('payOut',value(swap.in)+' '+esc(swap.from))+
-      line('paidIn',value(swap.out)+' '+esc(swap.to))+'</div>':''
+    const fill=extra||(swap?'<div class="filledSwap"><small>'+t('fill')+'</small>'+line('payOut',value(swap.in)+' '+esc(swap.from))+
+      line('paidIn',value(swap.out)+' '+esc(swap.to))+'</div>':'')
     const data=JSON.stringify(row,null,2),name='Gno-'+row.chain+'-'+row.height+'-'+row.index+'.txt'
     sheet(t('receipt'),(back?btn('toDetail','aBack','','text-button'):'')+'<div class="verified">'+icon('check')+t('included')+'</div>'+
       '<div class="receiptID"><code>'+esc(hash)+'</code><button id="copyHash" aria-label="'+t('copy')+'">'+icon('copy')+'</button></div>'+

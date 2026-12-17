@@ -2,9 +2,9 @@
 export const chains=Object.freeze({main:'gnoland-1',onyx:'onyx-1'})
 const origins={main:'https://rpc.gno.land',onyx:'https://rpc.onyx.testnets.gno.land'}
 const tokens={WUGNOT:'gno.land/r/gnoland/wugnot.wugnot',GNS:'gno.land/r/gnoswap/gns.GNS'}
-const router='gno.land/r/gnoswap/router'
+export const router='gno.land/r/gnoswap/router'
 // Derived by chain.PackageAddress(router), independently of the quote server.
-const spender='g1vc883gshu5z7ytk5cdynhc8c2dh67pdp4cszkp'
+export const spender='g1vc883gshu5z7ytk5cdynhc8c2dh67pdp4cszkp'
 const charset='qpzry9x8gf2tvdw0s3jn54khce6mua7l'
 const generators=[0x3b6a57b2,0x26508e6d,0x1ea119fa,0x3d4233dd,0x2a1462b3]
 const demand=(value,why='wrongData')=>{if(!value)throw Error(why)}
@@ -49,7 +49,7 @@ export function checkQuote(q,key,asset,amount,when=now()){
   return true
 }
 
-function networkInfo(key){
+export function networkInfo(key){
   demand(Object.hasOwn(chains,key),'wrongChain')
   return {chainId:chains[key],rpcUrl:origins[key]}
 }

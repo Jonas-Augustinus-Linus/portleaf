@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="<!--POLICY-->">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f6fa">
+<title>Portleaf · GnoSwap</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><path d="M2 25 19 2v23Z" fill="#0664e3"/><path d="M22 8 34 25H22Z" fill="#009c89"/><path d="M2 28h32l-5 5H7Z" fill="#102743"/></svg>Portleaf <span>DEX</span></div>
+  <div class="ctrl">
+    <select id="net" aria-label="Network"><option value="main" data-t="mainnet"></option><option value="onyx" data-t="testnet"></option></select>
+    <select id="language" aria-label="Language"><option value="en">EN</option><option value="ko">한국어</option><option value="fr">FR</option><option value="de">DE</option><option value="es">ES</option></select>
+  </div>
+</div></header>
+<main class="wrap">
+ <div class="heading"><h1 data-t="liteMarket"></h1><span id="readOnly" data-t="liteSource"></span></div>
+ <div class="status">
+   <div><b>GnoSwap <small id="chain"></small></b><div id="observed" role="status"></div></div>
+   <div class="ctrl"><label><input type="checkbox" id="auto"> <span data-t="liteAuto"></span> · 15s</label>
+    <button type="button" id="reload"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M17 4v5h-5M17 9a7 7 0 1 0-2 6"/></svg><span data-t="refresh"></span></button></div>
+ </div>
+ <div id="grid">
+   <section id="board">
+    <div class="heading"><h2><span data-t="dMarket"></span> <span id="count"></span></h2><button type="button" id="stars" aria-pressed="false"><span aria-hidden="true">★</span> <span data-t="dList"></span></button></div>
+    <div class="actions"><input type="search" id="search" spellcheck="false" aria-label="Token"><select id="filter" aria-label="Quote"></select></div>
+    <div class="tablewrap"><table><thead><tr><th><span aria-hidden="true">☆</span></th>
+     <th scope="col"><button data-sort="pair" data-t="dPair"></button></th>
+     <th scope="col"><button data-sort="price" data-t="poolSpot"></button></th>
+     <th scope="col"><button data-sort="held" data-t="dHeld"></button></th>
+    </tr></thead><tbody id="pools"></tbody></table></div>
+    <p id="empty" role="status"></p>
+    <p id="limit" hidden data-t="liteBounded"></p><p data-t="liteAbout"></p>
+   </section>
+   <section id="details">
+    <h2 id="poolName"></h2>
+    <div id="summary"></div>
+    <button id="return" data-t="dMarket"></button>
+    <div id="terms" hidden>
+     <div id="direction"><button id="buy" data-t="dBuy"></button><button id="sell" data-t="dSell"></button></div>
+     <div class="field"><label for="amount" data-t="pay"></label><div><input id="amount" inputmode="decimal" placeholder="0" maxlength="38" spellcheck="false" autocomplete="off"><b id="src"></b></div></div>
+     <div class="field"><label for="out" data-t="estimatedOut"></label><div><output id="out" aria-live="polite">—</output><b id="dst"></b></div></div>
+     <label class="slip"><span data-t="poolSlippage"></span><select id="bps"><option value="10">0.1%</option><option value="50" selected>0.5%</option><option value="100">1%</option></select></label>
+     <div id="quoteInfo"></div><div id="alternatives"></div>
+     <div id="notice" role="status"></div><button type="button" id="quote" data-t="quoteNow" disabled></button>
+     <p data-t="oSimulated"></p>
+    </div>
+    <div id="identity" hidden><p id="risk" hidden data-t="oRisk"></p>
+     <details id="contracts"><summary data-t="dSource"></summary><code id="path"></code><code id="poolId"></code></details>
+    </div>
+   </section>
+ </div>
+ <footer><strong data-t="sources"></strong><span id="node"></span><p data-t="liteFirst"></p><p data-t="liteNoHistory"></p></footer>
+</main>
+<script type="module">/*MODULE*/</script>
+</body>
+</html>

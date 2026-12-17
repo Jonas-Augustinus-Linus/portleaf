@@ -1,7 +1,7 @@
 {
   "cpBack": "LEAF pool",
   "cpTitle": "Compare buybacks",
-  "cpIntro": "Recorded swaps on isolated dev chains. The current pool still buys and burns with each swap.",
+  "cpIntro": "Historical v1 dev experiment. The v2 pool batches buybacks at 0.01 TEST GNOT or 10 fills.",
   "cpOrders": "Order sequence",
   "cpThreshold": "Buyback threshold · TEST GNOT",
   "cpMixed": "130 swaps · 69 buys, 61 sells",

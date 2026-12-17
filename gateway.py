@@ -16,9 +16,11 @@ import time
 from urllib.parse import parse_qsl, urlsplit
 
 from durable import COOKIE_AGE, notify_ready
-from hub import chain, signals, alerts, activity, bridge, markets, updates, dex, live, nodes
+from hub import market_file, chain, signals, alerts, activity, bridge, markets, updates, dex, pool_orders, live, nodes
 import journal_server as journal
 from hub.transport import Invalid, Unavailable, RetryLater, Snapshots
+
+market_download=lru_cache(maxsize=1)(market_file.build)
 
 ROOT=Path(__file__).resolve().parent
 APP=ROOT/'dashboard'
@@ -33,12 +35,12 @@ STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
 for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
-for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','price-details.js','news.js','dex.js','dex.css','leaf.js','leaf.css','compare.js','compare.css','leaf-math.js','journal.js','compose.js','journal.css','forum.js','post-cost.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
+for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','price-details.js','news.js','dex.js','dex.css','pool-order.js','pool-order.css','pool-math.js','pool-amounts.js','leaf.js','leaf.css','leaf-codec.js','rewards.js','rewards-math.js','rewards-actions.js','rewards.css','compare.js','compare.css','leaf-math.js','journal.js','compose.js','journal.css','forum.js','post-cost.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
 STATIC['/leaf-study.json']=(APP/'leaf-study.json','application/json')
 LANGUAGES=('en','de','fr','ko','es')
 for lang in LANGUAGES:
-    for area in ('book','guide','exchange','bulletin','extras','leaf','compare'):
+    for area in ('book','guide','exchange','orders','bulletin','extras','leaf','compare','rewards'):
         resource=area+'-'+lang+'.json'
         STATIC['/'+resource]=(APP/resource,'application/json')
     STATIC['/'+lang+'.json']=(WEB/(lang+'.json'),'application/json')
@@ -88,6 +90,23 @@ def dictionary_json(content):
     return content.replace(b'<',b'\\u003c')
 
 
+COMPRESSED=ROOT/'build'/'public-br'
+
+
+@lru_cache(maxsize=160)
+def compressed_asset(digest):
+    """Only the content hash of a public asset can address an optional Brotli file."""
+    try:
+        data=(COMPRESSED/digest).read_bytes()
+    except OSError:
+        return None
+    # Check the compressed bytes too. A partial copy must fall back to gzip.
+    payload=data[32:]
+    if payload and hashlib.sha256(payload).digest()==data[:32]:
+        return payload
+    return None
+
+
 @lru_cache(maxsize=160)
 def packed(data):
     return gzip.compress(data,compresslevel=9,mtime=0)
@@ -128,7 +147,8 @@ class Handler(BaseHTTPRequestHandler):
         if asset:
             # Cache only static, public code and fonts. A weak validator works
             # across compressed and uncompressed representations.
-            tag='W/"'+hashlib.sha256(data).hexdigest()+'"'
+            digest=hashlib.sha256(data).hexdigest()
+            tag='W/"'+digest+'"'
             if self.headers.get('If-None-Match')==tag:
                 status=304
         self.send_response(status)
@@ -139,13 +159,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Language',language)
             self.send_header('Vary','Accept-Encoding, Accept-Language, Cookie')
         elif encodable:self.send_header('Vary','Accept-Encoding')
-        if (status!=304 and encodable and
-            re.search(r'(?:^|,)\s*gzip\s*(?:,|$)',self.headers.get('Accept-Encoding',''))):
-            data=packed(data) if asset or language else gzip.compress(data,compresslevel=5,mtime=0)
-            self.send_header('Content-Encoding','gzip')
+        if status!=304 and encodable:
+            encodings={v.strip().lower() for v in self.headers.get('Accept-Encoding','').split(',')}
+            br=compressed_asset(digest) if asset and 'br' in encodings else None
+            if br and len(br)<len(data):
+                data=br
+                self.send_header('Content-Encoding','br')
+            elif 'gzip' in encodings:
+                data=packed(data) if asset or language else gzip.compress(data,compresslevel=5,mtime=0)
+                self.send_header('Content-Encoding','gzip')
         self.send_header('Content-Type',mime)
-        if self.path.partition('?')[0]=='/Portleaf-offline.html':
-            self.send_header('Content-Disposition','attachment; filename="Portleaf-offline.html"')
+        download=self.path.partition('?')[0]
+        if download in ('/Portleaf-offline.html','/Portleaf-Markets.html'):
+            self.send_header('Content-Disposition','attachment; filename="'+download[1:]+'"')
         if status!=304:self.send_header('Content-Length',str(len(data)))
         self.send_header('Content-Security-Policy',READER if mime.startswith('text/html') and self.path.startswith('/r/') else POLICY)
         if asset:
@@ -193,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
             cookie=response.getheader('Set-Cookie','')
             sid=re.match(name+r'=([a-f0-9]{64});',cookie)
             start=path==('/journal/leaf/start' if pool else '/journal/start' if book else '/native/start' if native else '/api/start')
-            refresh=path in (('/journal/leaf/state',) if pool else ('/journal/state/0','/journal/state/1') if book else ('/native/state/0','/native/state/1') if native else ('/api/state',))
+            refresh=path in (('/journal/leaf/state',) if pool else ('/journal/state/0','/journal/state/1','/journal/rewards/state/0','/journal/rewards/state/1') if book else ('/native/state/0','/native/state/1') if native else ('/api/state',))
             if sid and response.status==200 and (start or (refresh and session==sid[1])):
                 lifetime=COOKIE_AGE if 'Max-Age='+str(COOKIE_AGE) in cookie.split('; ') else None
                 self.setcookie(name,sid[1],lifetime)
@@ -252,17 +278,33 @@ class Handler(BaseHTTPRequestHandler):
                 result=self.server.rolling.get(key,int(count),live.analytics(live.latest(cache,key)))
                 return self.server.activity.retain(key,int(count),result)
             return cache.get(('pulse',key,count),pulse,fresh=1.8,stale=180)
-        if path in ('/live/head','/live/dex','/live/pair'):
+        if path in ('/live/head','/live/dex','/live/pair','/live/tape'):
             key=params.get('chain','main')
             chain.network(key)
-            if path=='/live/pair':
+            if path in ('/live/pair','/live/tape'):
                 if set(params)-{'chain','pool'}:raise Invalid('params')
+                if path=='/live/tape':
+                    return self.server.dex.tape(key,params.get('pool'))
                 row=self.server.dex.selected(key,params.get('pool'))
-                return live.timed(cache.get(('pair',key,row['id']),lambda:dex.reserves(key,row),fresh=3,stale=120))
+                def balances():
+                    head=live.latest(cache,key)
+                    if head.get('cachedStale') or not head.get('height'):raise Unavailable('stale')
+                    return dex.reserves(key,row,head)
+                per_pool=self.server.pool_cache(key,row['id'])
+                return live.timed(per_pool.get('state',balances,fresh=3,stale=120))
             if path=='/live/head':
                 if set(params)-{'chain'}:raise Invalid('params')
                 return live.latest(cache,key)
-            if set(params)-{'chain','version'}:raise Invalid('params')
+            if set(params)-{'chain','version','layout','focus'}:raise Invalid('params')
+            layout=params.get('layout','full')
+            focus=params.get('focus')
+            if layout not in ('full','open','board') or (focus is not None and not re.fullmatch('[0-9a-f]{16}',focus)):
+                raise Invalid('params')
+            if layout=='open':
+                head=live.latest(cache,key)
+                opening=self.server.dex.opening(key,head)
+                if opening:
+                    return live.timed(dict(opening,rpcHeight=head['height']))
             def trades():
                 top=live.analytics(live.latest(cache,key))
                 result=self.server.dex.read(key,top)
@@ -270,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
             current=live.timed(cache.get(('dex',key),trades,fresh=1.8,stale=240))
             if params.get('version')==current['version']:
                 return {k:v for k,v in current.items() if k!='pairs'}
-            return current
+            return current if layout=='full' else dex.board(current,focus)
         if path=='/live/chart':
             if set(params)-{'currency','days'}:raise Invalid('params')
             iso,days=params.get('currency','usd'),params.get('days','1')
@@ -303,8 +345,12 @@ class Handler(BaseHTTPRequestHandler):
             return chain.activity(key,body.get('address'),before=body['before'],times=body.get('times') is True)
         if path=='/live/record':
             chain.network(key)
+            if body.get('view')=='pool':
+                return chain.receipt(key,body.get('hash'),execution_view=pool_orders.settlement)
             return chain.receipt(key,body.get('hash'))
         if path=='/live/wrapper':return chain.wrapper(key)
+        if path=='/live/pool-quote':return pool_orders.quote(self.server.dex,body)
+        if path=='/live/pool-funds' and not self.server.preview:return pool_orders.funds(self.server.dex,body)
         if path=='/live/quote':return markets.quote(key,body.get('asset'),body.get('amount'))
         if path=='/live/message':return signals.message(body.get('id'))
         if path.startswith('/live/alerts/'):return self.telegram(path[13:],body)
@@ -321,6 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             if not write and path=='/live/alerts/status':
                 return self.reply({'ready':False,'linked':False,'bills':[]})
             return self.reply({'error':'missing'},404)
+        if not write and path=='/Portleaf-Markets.html':
+            return self.reply(market_download(),mime='text/html; charset=utf-8',asset=True)
         if not write and path in STATIC:
             filename,mime=STATIC[path]
             if not filename.is_file():return self.reply({'error':'missing'},404)
@@ -368,7 +416,7 @@ class Handler(BaseHTTPRequestHandler):
             params=dict(items)
             if len(items)!=len(params):raise Invalid('params')
         caller=(self.headers.get('Tailscale-User-Login') if origin else None) or self.client_address[0]
-        expensive=((native or book) and write) or path in ('/live/account','/live/history','/live/record','/live/quote','/live/wrapper','/live/message','/live/alerts/send','/live/alerts/bill','/live/alerts/pair')
+        expensive=((native or book) and write) or path in ('/live/account','/live/history','/live/record','/live/quote','/live/pool-quote','/live/pool-funds','/live/wrapper','/live/message','/live/alerts/send','/live/alerts/bill','/live/alerts/pair')
         # Account/market reads must not exhaust the budget for fetching a paid bill.
         bucket='ledger' if demo or native or book else 'network'
         if not self.server.allow((bucket,caller),4 if expensive else 1):
@@ -459,7 +507,8 @@ def make_gateway(port=8188,lab_port=8186,storage=None,origin='',credential=None,
     http.snapshots=Snapshots()
     http.activity=activity.Activity()
     http.rolling=live.Rolling()
-    http.dex=dex.Markets()
+    http.dex=dex.Markets(discover=True)
+    http.pool_cache=lru_cache(maxsize=64)(lambda network,pool:Snapshots())
     http.alerts=alerts.Alerts(storage)
     http.alerts.bridge_source=lambda:http.snapshots.get('gno-solana',bridge.snapshot,fresh=60,stale=180)
     http.alerts.dev_receipt=lambda ident,ref:native_receipt(native_port,ident,ref)

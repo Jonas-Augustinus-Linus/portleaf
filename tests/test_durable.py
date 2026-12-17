@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 from durable import COOKIE_AGE, Ledger, SCHEMA, SessionBook, private, seal, token_hash
 from ledger_admin import file_digests, restore
+from port import Problem, UnfundedDraft
 
 
 class StateTests(TestCase):
@@ -100,6 +101,35 @@ class StateTests(TestCase):
         self.store.recover_upload(peer)
         peer._call.assert_not_called()
         self.assertEqual(self.store.db.execute('SELECT count(*) FROM upload').fetchone(), (0,))
+
+    def test_only_a_verified_underfunded_marker_can_be_deferred(self):
+        peer = Mock()
+        ident, digest = 'a'*32, 'b'*64
+        info = {'owner': self.address, 'revision': 1, 'digest': digest}
+        self.store.begin_upload(self.address, ident, 1, digest)
+        peer.draft.return_value = info
+        peer._call.side_effect = Problem('transaction')
+        with self.assertRaisesRegex(Problem, 'transaction'):
+            self.store.recover_upload(peer)
+        self.assertEqual(self.store.db.execute('SELECT count(*) FROM upload').fetchone(), (1,))
+        peer._call.side_effect = UnfundedDraft('balance')
+        self.store.recover_upload(peer)
+        self.assertEqual(self.store.db.execute('SELECT count(*) FROM upload').fetchone(), (0,))
+        self.assertEqual(self.store.db.execute('SELECT * FROM pending_cleanup').fetchall(),
+                         [(self.address, ident, 1, digest)])
+        peer.reset_mock()
+        self.store.retry_cleanup(peer, 'g1'+'b'*38)
+        peer.draft.assert_not_called()
+        peer.draft.return_value = dict(info, digest='e'*64)
+        with self.assertRaisesRegex(RuntimeError, 'draft conflict'):
+            self.store.retry_cleanup(peer)
+        peer._call.assert_not_called()
+        peer._call.side_effect = None
+        peer.draft.side_effect = [info, None]
+        self.store.retry_cleanup(peer, self.address)
+        self.store.retry_cleanup(peer)
+        peer._call.assert_called_once_with(self.address, 'Cancel', ident, 1, digest)
+        self.assertEqual(self.store.db.execute('SELECT count(*) FROM pending_cleanup').fetchone(), (0,))
 
     def test_wrong_ledger_or_changed_history_does_not_match(self):
         for name in ('genesis.json', 'history.json'):

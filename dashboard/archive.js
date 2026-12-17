@@ -4,7 +4,7 @@ import {isRecoveryKey} from './lock.js'
 import {zip} from './zip.js'
 
 // Updated by tools/build_offline.py. Do not embed a different program in a download.
-const checkerDigest='84b4f51b20a2c3be29ae2103410072e2156d3a42baa1d9d70586494034d57b05'
+const checkerDigest='0f18e3228c488478220f30425c86e78bb56600ff3342fd56c67ae6f8c4bc9cb0'
 const encode=text=>new TextEncoder().encode(text)
 const sha=async bytes=>toHex(await crypto.subtle.digest('SHA-256',bytes))
 const ensure=flag=>{if(!flag)throw Error('mismatch')}

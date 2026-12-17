@@ -74,5 +74,8 @@
   "lfSession": "Le portefeuille de test a changé ou expiré. Actualisez la page.",
   "lfFull": "Tous les portefeuilles de test sont utilisés. Les reçus restent accessibles.",
   "lfUnknown": "Résultat incertain. Consultez votre portefeuille et les derniers reçus avant de réessayer.",
-  "lfCompare": "Comparer les rachats"
+  "lfCompare": "Comparer les rachats",
+  "lfArchive": "Archive LEAF v1",
+  "lfV1": "Ancien solde",
+  "lfArchived": "Ce pool est en lecture seule. Ses jetons et reçus restent distincts de LEAF v2."
 }

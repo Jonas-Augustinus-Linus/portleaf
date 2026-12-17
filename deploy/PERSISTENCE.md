@@ -96,7 +96,9 @@ Keep the source alive and pause writes for the final copy. A disposable process 
 
 Read `/api/state`, `/native/state/0` and `/journal/head` from the private origin. All must show `persistent: true`. Compare a known paid request at `/native/proof/ID` and a known document at `/native/content/FILE/REVISION` before and after a controlled service restart. For Drive, use `/api/manifest/FILE/REVISION` and `/api/content/FILE/REVISION`. Compare the file bytes and invoice reference. For the journal verify `/journal/boards`, an existing `/journal/entry/ID` when available, and the plain reader at `/r/demo/portleaf/journal:en/boards`. See [journal upgrades](JOURNAL.md).
 
-The worker validates the ledger identity and key inventory, guards against a second writer, and refuses missing stores or a rolled-back tip. An interrupted multipart upload has a journal entry. Recovery only cancels a matching unpublished draft. If Publish already committed, that version remains available. Inspect file history or the payment request before retrying an interrupted operation.
+The worker validates the ledger identity and key inventory, guards against a second writer, and refuses missing stores or a rolled-back tip. An interrupted multipart upload has a journal entry. Recovery only cancels a matching unpublished draft. If Publish already committed, that version remains available.
+
+New uploads check the test balance before opening a draft. A matching draft created before this check may lack the normal cancellation fee. The worker then tries a smaller 25 million gas allowance on the same dev signer. If less than 0.025 TEST GNOT remains, the exact marker moves into `pending_cleanup` in the same database transaction that releases the active slot. The draft still exists. The worker retries on restart and before the same owner uploads. No automatic funding occurs. A mismatched owner, revision or digest still stops recovery. Cancellation may free state but the transaction history retains submitted bytes. Inspect file history or the payment request before retrying an interrupted operation.
 
 ## Cold backup and recovery
 

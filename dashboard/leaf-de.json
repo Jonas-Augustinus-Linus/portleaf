@@ -74,5 +74,8 @@
   "lfSession": "Die Test-Wallet ist abgelaufen oder hat sich geändert. Lade die Seite neu.",
   "lfFull": "Alle Test-Wallets sind belegt. Belege bleiben einsehbar.",
   "lfUnknown": "Ergebnis unklar. Prüfe vor einem weiteren Versuch deine Wallet und die letzten Belege.",
-  "lfCompare": "Rückkäufe vergleichen"
+  "lfCompare": "Rückkäufe vergleichen",
+  "lfArchive": "LEAF v1 Archiv",
+  "lfV1": "Alter Bestand",
+  "lfArchived": "Nur Lesezugriff. Diese Token und Belege bleiben von LEAF v2 getrennt."
 }

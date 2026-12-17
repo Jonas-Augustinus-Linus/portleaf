@@ -1,12 +1,15 @@
-import {$,ui,t,esc,api,chainId,number,formatTime,featureCSS,title,panel,icon,on,nav,btn,ext,waiting,msg,invoke,failure,value,currencySelect,displayCurrency,chooseCurrency} from './widgets.js'
+import {$,ui,t,esc,api,chainId,number,formatTime,featureCSS,strings,title,panel,icon,on,nav,btn,ext,waiting,msg,invoke,failure,scaled as atomic,currencySelect,displayCurrency,chooseCurrency} from './widgets.js'
 import {showReceipt} from './wallet.js'
 
-const f=(n,d=7)=>number(Number(n),{maximumSignificantDigits:d})
-const pct=n=>n==null?'—':(n>0?'+':'')+number(Number(n),{maximumFractionDigits:2})+'%'
-const atomic=(s,d)=>d===6?value(s):number(BigInt(s))
-const compact=(s,d)=>number(Number(s)/10**d,{maximumSignificantDigits:5,notation:'compact'})
-const rate=p=>f(p.last)+' '+p.quote
-const time=stamp=>new Date(stamp*1000).toLocaleTimeString(ui.lang,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+const f=(n,d=7)=>n==null?'—':number(Number(n),{maximumSignificantDigits:d})
+const pct=n=>n==null?'—':(n>0?'+':n<0?'−':'')+(n!=0&&Math.abs(n)<.005?'&lt;'+number(.01):number(Math.abs(n),{maximumFractionDigits:2}))+'%'
+const compact=(s,d)=>s==null||d==null?'—':number(Number(s)/10**d,{maximumSignificantDigits:5,notation:Number(s)/10**d<10000?'standard':'compact'})
+const rate=p=>p.last==null?'—':f(p.last)+' '+p.quote
+const hasUnits=p=>[p.baseDecimals,p.quoteDecimals].every(d=>Number.isInteger(d)&&d>=0&&d<=18)
+const usable=(v,p)=>!v.data.noTape&&hasUnits(p)
+const blank=(v,p)=>v.data.loadingTape?'dCollecting':v.data.noTape?'dNoHistory':!hasUnits(p)?'dPrecision':p.tapeError?'unavailable':'dQuiet'
+const isNew=(v,p)=>p.created?.time>=v.data.start&&p.created.time<=v.data.time
+const time=stamp=>stamp==null?'—':new Date(stamp*1000).toLocaleTimeString(ui.lang,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 const delta=n=>'<span class="'+(n==null||Number(n)===0?'neutral':Number(n)>0?'up':'down')+'">'+pct(n)+'</span>'
 const pairName=p=>'<b>'+esc(p.base)+'</b><span> / '+esc(p.quote)+'</span>'
 const tier=p=>number(p.fee/10000,{maximumFractionDigits:3})+'%'
@@ -105,14 +108,16 @@ function heads(v){
   const d=v.data
   const stale=lateData(d)||v.failed
   const fills=d.pairs.reduce((n,p)=>n+p.count,0)
-  const w=d.pairs.filter(p=>p.quote==='WUGNOT')
+  const w=d.pairs.filter(p=>usable(v,p)&&p.path.split(':')[p.inverse?0:1]==='gno.land/r/gnoland/wugnot.wugnot')
   const vol=w.reduce((n,p)=>n+BigInt(p.volume),0n)
   const stat=(key,body)=>'<div><span>'+t(key)+'</span><strong>'+body+'</strong></div>'
-  $('dexStats').innerHTML='<div><span>GnoSwap · '+esc(d.chain)+'</span><strong>'+t(d.partial?'dPartial':'dDay')+'</strong></div>'+
-    stat('dPairs',number(d.pairs.length))+stat('dCount',number(fills))+stat('dWVolume',w.length?compact(String(vol),6)+' WUGNOT':'—')+
+  $('dexStats').innerHTML='<div><span>GnoSwap · '+esc(d.chain)+'</span><strong>'+t(d.noTape?'dDirectory':d.partial?'dPartial':'dDay')+'</strong></div>'+
+    stat('dTotal',number(d.pairs.length)+(d.bounded?'+':''))+stat('dCount',d.noTape?'—':number(fills))+stat('dWVolume',w.length?compact(String(vol),6)+' WUGNOT':'—')+
     (main(v)?'<div id="gnotValue"><span>GNOT · '+t('marketCap')+'</span><strong>—</strong><small></small></div>':'')
   valueStatus(v)
-  $('dexTime').innerHTML='<span class="'+(stale?'dLate':'')+'">'+(stale?t('delayed')+' · ':'')+(d.indexOnly?t('indexName')+' ':'')+'#'+number(d.height)+' · '+formatTime(d.start,true)+' – '+formatTime(d.time,true)+'</span>'+
+  $('dexTime').innerHTML='<span class="'+(stale?'dLate':'')+'">'+(stale?t('delayed')+' · ':'')+(d.indexOnly?t('indexName')+' ':'')+'#'+number(d.height)+' · '+(d.noTape?'':formatTime(d.start,true)+' – ')+formatTime(d.time,true)+'</span>'+
+    (d.noTape?'<span>'+t(d.loadingTape?'dCollecting':'dNoHistory')+'</span>':'')+
+    (d.directory===false?'<span>'+t('dNoDirectory')+'</span>':d.bounded?'<span>'+t('dBounded')+'</span>':'')+
     (d.omitted?'<span>'+t('dOmitted')+' '+number(d.omitted)+'</span>':'')
 }
 function toggleWatch(v,id){
@@ -128,40 +133,74 @@ const headers=[['base','dPair'],['last','dLast'],['change','dChange'],['volume',
 function table(v){
   const {data,watch,field,order}=v,box=$('marketBody')
   const q=$('dexSearch').value.toUpperCase().trim(),token=$('dexQuote').value
-  const rows=data.pairs.filter(p=>(!v.starOnly||watch.has(p.id))&&(!token||token===p.quote)&&important(p).toUpperCase().includes(q))
+  const rows=data.pairs.filter(p=>(!v.starOnly||watch.has(p.id))&&(!token||token===p.quote)&&
+    (important(p)+' '+p.path+' '+p.id).toUpperCase().includes(q)&&
+    (v.scan!=='new'||isNew(v,p))&&(v.scan!=='gainers'||Number(p.change)>0))
+  for(const b of $('marketScan').querySelectorAll('button')){
+    b.setAttribute('aria-pressed',String(b.dataset.scan===v.scan))
+    b.disabled=b.dataset.scan==='depth'?!data.pairs.some(p=>p.inventory):!!data.noTape&&b.dataset.scan!=='active'
+  }
+  $('scanCount').textContent=number(data.pairs.filter(p=>isNew(v,p)).length)
+  const depth=v.scan==='depth'
+  const label=$('marketTable').querySelector('[data-sort=volume]')
+  label.dataset.measure=depth?'depth':'volume'
+  label.firstChild.textContent=t(depth?'dHeld':'dVolume')
+  $('marketTable').querySelector('[data-sort=last]').firstChild.textContent=t(depth?'poolSpot':'dLast')
+  $('depthNote').hidden=!depth
+  $('depthNote').textContent=t('dHeldHelp')+' · '+t('oHead')+' #'+number(data.directoryHeight)+' · '+(data.directoryTime?formatTime(data.directoryTime,true):'—')
   const selected=box.querySelector('button:focus')
   const focusing=selected?.dataset.pair
   const starred=selected?.dataset.star
   rows.sort((a,b)=>{
+    if(data.noTape&&v.scan==='active')return Number(b.id===v.id)-Number(a.id===v.id)||a.base.localeCompare(b.base)
     if(field==='base')return order*a.base.localeCompare(b.base)
+    if(field==='created')return (b.created?.time||0)-(a.created?.time||0)
     if(field==='cap'){
       const x=cap(v,a),y=cap(v,b)
       return x&&y?order*(Number(x.usd)-Number(y.usd)):Number(!x)-Number(!y)
     }
     if(field==='volume'){
       // Each quote unit is its own group. No cross-asset USD fiction.
+      if(!hasUnits(a)||!hasUnits(b))return Number(!hasUnits(a))-Number(!hasUnits(b))
       if(a.quote!==b.quote)return b.quote.localeCompare(a.quote)
-      const x=BigInt(a.volume)*10n**BigInt(b.quoteDecimals),y=BigInt(b.volume)*10n**BigInt(a.quoteDecimals)
+      const left=depth?a.inventory?.quote:a.volume,right=depth?b.inventory?.quote:b.volume
+      if(left==null||right==null)return (left==null)-(right==null)
+      const x=BigInt(left)*10n**BigInt(b.quoteDecimals),y=BigInt(right)*10n**BigInt(a.quoteDecimals)
       return x===y?0:x>y?order:-order
     }
-    if(a[field]==null||b[field]==null)return (a[field]==null)-(b[field]==null)
-    return order*(Number(a[field])-Number(b[field]))
+    const read=p=>field==='last'?depth?p.inventory?.spot:p.last??p.inventory?.spot:p[field]
+    if(read(a)==null||read(b)==null)return (read(a)==null)-(read(b)==null)
+    return order*(Number(read(a))-Number(read(b)))
   })
   for(const b of $('marketTable').querySelectorAll('[data-sort]')){
     const active=b.dataset.sort===field
     b.closest('th').setAttribute('aria-sort',active?(v.order===1?'ascending':'descending'):'none')
     b.querySelector('span').textContent=active?(order===1?' ↑':' ↓'):''
   }
+  $('listCount').textContent=number(rows.length)
   $('watchMarket').setAttribute('aria-pressed',String(v.starOnly))
+  function marketPrice(p){
+    const fromPool=depth||p.last==null
+    const price=fromPool?p.inventory?.spot:p.last
+    const stamp=fromPool&&data.directoryTime?' · #'+number(data.directoryHeight)+' · '+formatTime(data.directoryTime,true):''
+    return '<td title="'+esc(f(price)+' '+p.quote+stamp)+'">'+f(price,6)+
+      (price&&fromPool&&!depth?'<small>'+t('poolSpot')+'</small>':'')+
+      (main(v)&&!depth?'<small class="mobileDelta">'+delta(p.change)+'</small>':'')+'</td>'
+  }
+  function amountCell(p){
+    const value=depth?p.inventory?.quote:usable(v,p)?p.volume:null
+    return value==null?'<td>—</td>':'<td title="'+atomic(value,p.quoteDecimals)+' '+esc(p.quote)+'">'+
+      compact(value,p.quoteDecimals)+'<small>'+esc(p.quote)+'</small></td>'
+  }
   box.innerHTML=rows.map(p=>'<tr class="'+(p.id===v.id?'chosen':'')+'" data-market="'+p.id+'">'+
     '<td><button data-star="'+p.id+'" aria-label="'+esc(t('dWatch')+' '+important(p))+'" aria-pressed="'+String(v.watch.has(p.id))+'">'+star+'</button></td>'+
-    '<th scope="row"><button data-pair="'+p.id+'" aria-pressed="'+String(p.id===v.id)+'"><span>'+pairName(p)+'</span><small>'+tier(p)+' · '+time(p.time)+'</small></button></th>'+
-    (main(v)?capCell(v,p):'')+'<td title="'+esc(rate(p))+'">'+f(p.last,6)+
-    (main(v)?'<small class="mobileDelta">'+delta(p.change)+'</small>':'')+'</td><td>'+delta(p.change)+'</td>'+
-    '<td title="'+atomic(p.volume,p.quoteDecimals)+' '+p.quote+'">'+compact(p.volume,p.quoteDecimals)+'<small>'+p.quote+'</small></td>'+
-    '<td>'+number(p.count)+'</td></tr>').join('')
+    '<th scope="row"><button data-pair="'+p.id+'" aria-pressed="'+String(p.id===v.id)+'" title="'+esc(p.path)+'"><span>'+pairName(p)+'</span><small>'+
+    (isNew(v,p)?'<b class="newPool">'+t('dNew')+'</b> ':'')+tier(p)+(p.time?' · '+time(p.time):'')+(p.unlisted?' · '+t('dUnknown'):'')+'</small></button></th>'+
+    (main(v)?capCell(v,p):'')+marketPrice(p)+'<td>'+delta(p.change)+'</td>'+amountCell(p)+
+    (usable(v,p)?'<td>'+number(p.count)+(p.count?'<svg class="tradeRatio" viewBox="0 0 40 3" aria-hidden="true"><rect width="40" height="3" fill="#cb4959"/><rect width="'+
+      (p.buys*40/p.count)+'" height="3" fill="#008166"/></svg>':'')+'</td>':'<td>—</td>')+'</tr>').join('')
   $('dexNoPairs').hidden=!!rows.length
-  $('dexNoPairs').textContent=t(data.pairs.length?'dNoPairs':'dQuiet')
+  $('dexNoPairs').textContent=t(data.noTape&&v.scan!=='active'?blank(v,{}):v.scan==='new'&&!data.pairs.some(p=>isNew(v,p))?'dNoNew':data.pairs.length?'dNoPairs':'dQuiet')
   if(focusing||starred)box.querySelector(focusing?'[data-pair="'+focusing+'"]':'[data-star="'+starred+'"]')?.focus({preventScroll:true})
 }
 function setupTable(v){
@@ -177,7 +216,7 @@ export function buckets(p,d,hours){
   const step=hours===24?3600:hours===6?900:300
   const n=Math.ceil((end-start)/step)||1
   const rows=Array.from({length:n},(_,i)=>({time:start+i*step,closeTime:Math.min(end,start+(i+1)*step),count:0,volume:0n}))
-  for(const tx of [...p.trades].reverse()){
+  for(const tx of [...(p.trades||[])].reverse()){
     if(tx.time<start||tx.time>end)continue
     const row=rows[Math.min(n-1,Math.floor((tx.time-start)/step))],price=Number(tx.price)
     if(!row.count)row.open=row.low=row.high=price
@@ -192,7 +231,7 @@ export function buckets(p,d,hours){
 function chart(v,p){
   const bars=buckets(p,v.data,v.hours),actual=bars.filter(b=>b.count)
   const box=$('poolChart')
-  if(!actual.length){box.innerHTML='<p class="dexQuiet">'+t('dQuiet')+'</p>';return}
+  if(!actual.length){box.innerHTML=p.trades?'<p class="dexQuiet">'+t(blank(v,p))+'</p>':waiting();return}
   const high=Math.max(...actual.map(b=>b.high)),low=Math.min(...actual.map(b=>b.low))
   const max=Math.max(...actual.map(b=>Number(b.volume)))
   const gap=(high-low)||low*.02
@@ -240,9 +279,10 @@ function chart(v,p){
   picker.onpointerleave=()=>{if(document.activeElement!==picker)draw(lastIndex)}
 }
 function tape(v,p){
-  const filtered=p.trades.filter(r=>v.side==='all'||r.buy===(v.side==='buy'))
+  const filtered=(p.trades||[]).filter(r=>v.side==='all'||r.buy===(v.side==='buy'))
   const rows=filtered.slice(0,v.visible)
-  $('tradeCount').textContent=number(filtered.length)
+  $('tradeCount').textContent=p.trades&&usable(v,p)&&!p.tapeError?number(filtered.length):'—'
+  $('tapeBlank').textContent=t(p.trades?blank(v,p):'loading')
   $('dQuote').textContent=p.quote
   $('dBase').textContent=p.base
   $('dMarketName').textContent=important(p)
@@ -265,12 +305,18 @@ function reserveTime(r){
   if(!stamp)return
   const late=lateData(r)
   stamp.classList.toggle('dLate',late)
-  stamp.textContent=(late?t('delayed')+' · ':'')+'#'+number(r.height)+' · '+formatTime(r.time)
+  stamp.textContent=(late?t('delayed')+' · ':'')+t('oHead')+' #'+number(r.height)+' · '+formatTime(r.time)
 }
 async function reserves(v,p){
+  if(v.requested===p.id)return
+  v.requested=p.id
   const id=++v.liquidity
   try{
-    const r=await api('pair?chain='+v.chain+'&pool='+p.id)
+    const d=v.data
+    const cached=p.inventory&&d.directoryTime&&d.directoryHeight&&!d.cachedStale&&!d.indexOnly&&
+      Math.abs(Date.now()/1000-d.directoryTime)<20&&(!p.time||p.time<=d.directoryTime)
+    const r=cached?{...p.inventory,id:p.id,chain:d.chain,height:d.directoryHeight,time:d.directoryTime}:
+      await api('pair?chain='+v.chain+'&pool='+p.id)
     if(!current(v)||id!==v.liquidity||p.id!==v.id)return
     if(r.chain!==chainId()||r.id!==v.id)throw Error('wrongData')
     v.reserves=r
@@ -283,27 +329,109 @@ async function reserves(v,p){
       v.reserves.cachedStale=true
       reserveTime(v.reserves)
     }else $('balances').innerHTML=msg('unavailable')
+  }finally{if(id===v.liquidity)v.requested=null}
+}
+function orderButtons(side){
+  for(const b of $('poolActions').querySelectorAll('button')){
+    b.setAttribute('aria-expanded',String(b.dataset.order===side))
   }
 }
-function details(v,p){
-  const available=p.base==='GNS'&&p.quote==='WUGNOT'&&p.fee===3000
-  $('pairName').innerHTML=pairName(p)+'<small>'+tier(p)+'</small>'
-  $('swapPool').hidden=!available
-  $('poolLast').innerHTML='<strong>'+rate(p)+'</strong>'+delta(p.change)+'<small>'+t('dLast')+' · '+formatTime(p.time,true)+'</small>'
-  $('poolScope').textContent=p.path
-  capDetails(v,p)
-  $('dexMetrics').innerHTML=poolStats([['dVolume',compact(p.volume,p.quoteDecimals)+' '+p.quote],['dHigh',f(p.high)],['dLow',f(p.low)],
-    ['dBuys','<span class="up">'+number(p.buys)+'</span>'],['dSells','<span class="down">'+number(p.count-p.buys)+'</span>']])
-  for(const b of $('poolPeriod').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.window)===v.hours))
+function clearOrder(v){
+  v.order=null
+  $('orderPane').replaceChildren()
+  $('orderPane').hidden=true
+  orderButtons('')
+}
+async function order(v,p,side,amount){
+  if(!current(v)||p?.id!==v.id||!hasUnits(p))return
+  if(v.order?.side===side&&amount===undefined)return clearOrder(v)
+  const pane=$('orderPane'),token=v.order={id:p.id,side}
+  const mounted=()=>current(v)&&v.id===p.id&&v.order===token&&pane.isConnected
+  pane.hidden=false
+  pane.innerHTML=waiting()
+  orderButtons(side)
+  try{
+    featureCSS('pool-order')
+    const [{openOrder}]=await Promise.all([import('./pool-order.js'),strings('orders')])
+    if(!mounted())return
+    await openOrder({p,side,key:v.chain,pane,mounted,amount,
+      close:()=>{if(mounted()){clearOrder(v);$(side+'Pool').focus()}},
+      pairs:()=>v.data.pairs,spot:()=>v.reserves,
+      costs:()=>v.failed||v.data.noTape||lateData(v.data)?null:v.data.directCosts,
+      switchTo:(id,raw)=>{
+        if(!mounted()||!v.data.pairs.some(row=>row.id===id))return
+        choose(v,id)
+        order(v,v.data.pairs.find(row=>row.id===id),side,raw)
+      }})
+  }catch(e){
+    if(mounted()){v.order=null;orderButtons('');failure(pane,e,()=>order(v,p,side,amount))}
+  }
+}
+async function loadTape(v,p){
+  if(p.trades||p.fetching)return
+  if(!p.count){p.trades=[];return}
+  p.fetching=true
+  try{
+    const d=await api('tape?chain='+v.chain+'&pool='+p.id)
+    if(d.id!==p.id||d.chain!==chainId()||d.path!==p.path||d.tapeKey!==p.tapeKey||
+       !Array.isArray(d.trades)||d.trades.length!==p.count)throw Error('wrongData')
+    p.trades=d.trades
+    delete p.tapeError
+  }catch{
+    p.trades=[]
+    p.tapeError=true
+  }finally{delete p.fetching}
+  if(!current(v)||v.id!==p.id||!v.data.pairs.includes(p))return
   chart(v,p)
   tape(v,p)
-  if(v.reserves?.id!==p.id){$('balances').innerHTML=waiting();v.reserves=null}
-  reserves(v,p)
+  $('snapshotPool').disabled=!!p.tapeError
+}
+function details(v,p){
+  const switched=v.displayed!==p.id
+  const staleScale=v.unitKey!==p.path+' '+p.baseDecimals+' '+p.quoteDecimals
+  if(switched||staleScale){
+    clearOrder(v)
+    v.displayed=p.id
+    v.unitKey=p.path+' '+p.baseDecimals+' '+p.quoteDecimals
+    v.reserves=null
+    v.liquidity++
+    v.requested=null
+    $('balances').innerHTML=hasUnits(p)?waiting():msg('dPrecision')
+    $('copyPool').textContent=t('copy')
+    $('poolSource').open=!!p.unlisted
+  }
+  $('pairName').innerHTML=pairName(p)+'<small>'+tier(p)+'</small>'
+  $('poolActions').hidden=!hasUnits(p)
+  for(const side of ['buy','sell'])$(side+'Pool').textContent=t(side==='buy'?'dBuy':'dSell')+' '+p.base
+  $('poolLast').innerHTML=p.time?'<strong>'+rate(p)+'</strong>'+delta(p.change)+'<small>'+t('dLast')+' · '+formatTime(p.time,true)+'</small>':
+    '<small>'+t(blank(v,p))+'</small>'
+  $('poolScope').textContent=p.path
+  $('scopeTitle').textContent=(p.unlisted?t('dUnknown')+' · ':'')+t('dSource')
+  $('marketId').textContent=p.id
+  $('scopeTitle').classList.toggle('dLate',!!p.unlisted)
+  $('createPool').hidden=!p.created
+  if(p.created){
+    $('createPool').textContent=t('dCreated')+' · '+formatTime(p.created.time,true)+' · #'+number(p.created.height)
+    $('createPool').onclick=()=>showReceipt(p.created.hash,v.chain)
+  }
+  capDetails(v,p)
+  const shown=usable(v,p)
+  $('dexMetrics').innerHTML=poolStats([['dVolume',shown?compact(p.volume,p.quoteDecimals)+' '+p.quote:'—'],['dHigh',f(p.high)],['dLow',f(p.low)],
+    ['dBuys','<span class="up">'+(shown?number(p.buys):'—')+'</span>'],['dSells','<span class="down">'+(shown?number(p.count-p.buys):'—')+'</span>']])
+  for(const b of $('poolPeriod').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.window)===v.hours))
+  if(p.tapeError){delete p.trades;delete p.tapeError}
+  loadTape(v,p)
+  chart(v,p)
+  tape(v,p)
+  $('snapshotPool').disabled=!p.trades
+  if(hasUnits(p)&&(!v.reserves||v.data.time-v.reserves.time>=12||v.lastTape!==p.tapeKey))reserves(v,p)
+  v.lastTape=p.tapeKey
 }
 function choose(v,id){
   const p=v.data.pairs.find(r=>r.id===id)
   if(!p)return
   v.id=id
+  v.selected=true
   v.side='all'
   v.visible=12
   history.replaceState(null,'','#dex/'+id)
@@ -313,10 +441,10 @@ function choose(v,id){
 }
 function capture(v){
   const p=v.data.pairs.find(r=>r.id===v.id)
-  if(!p)return
+  if(!p?.trades||p.tapeError)return
   const {trades,...pair}=p
-  const snapshot={source:'GnoSwap',chain:v.data.chain,height:v.data.height,start:v.data.start,end:v.data.time,partial:v.data.partial,
-    delayed:lateData(v.data)||!!v.failed,indexOnly:!!v.data.indexOnly,rpcHeight:v.data.rpcHeight,pair,lastFill:trades[0],
+  const snapshot={source:'GnoSwap',directoryHeight:v.data.directoryHeight,directoryTime:v.data.directoryTime,chain:v.data.chain,height:v.data.height,start:v.data.start,end:v.data.time,partial:v.data.partial,
+    noTape:!!v.data.noTape,delayed:lateData(v.data)||!!v.failed,indexOnly:!!v.data.indexOnly,rpcHeight:v.data.rpcHeight,pair,lastFill:trades[0],
     balances:v.reserves?.id===p.id?{...v.reserves,delayed:lateData(v.reserves)}:null}
   const item=cap(v,p)
   if(item){
@@ -335,9 +463,11 @@ function init(v){
   const tableHead=cols.map(([field,label])=>'<th scope="col"><button data-sort="'+field+'">'+t(label)+'<span></span></button></th>').join('')
   $('page').innerHTML='<div id="dexStats" class="'+(main(v)?'withValue':'')+'"></div>'+
     '<div id="dexBar">'+(main(v)?'<div class="dexCurrency">'+currencySelect()+
-    '<a href="#prices">1 GNOT <b id="dexFiat"></b></a></div>':'')+'<div id="dexTime"></div></div><div class="dexGrid">'+
+    '<a href="#prices">1 GNOT <b id="dexFiat"></b></a></div>':'')+'<div id="dexTime"></div><a class="go" id="marketLite" href="/Portleaf-Markets.html" download="Portleaf-Markets.html">'+icon('save',15)+t('downloadMarket')+'</a></div><div class="dexGrid">'+
     panel('dexList',title('dMarket','<button id="watchMarket" class="dFilter">'+star+t('dList')+'</button>')+
-    '<div class="marketSearch"><label>'+icon('search')+'<input type="search" id="dexSearch" placeholder="'+t('dSearch')+'" aria-label="'+t('dSearch')+'"></label>'+
+    '<div class="dFilters" id="marketScan">'+[['active','dActive'],['recent','dRecent'],['gainers','dGainers'],['new','dNewPools'],['depth','dInventory']].map(([k,label])=>
+      '<button data-scan="'+k+'">'+t(label)+(k==='new'?' <span id="scanCount"></span>':'')+'</button>').join('')+'<span id="listCount"></span></div>'+
+    '<p id="depthNote" class="hint" hidden></p><div class="marketSearch"><label>'+icon('search')+'<input type="search" id="dexSearch" placeholder="'+t('dSearch')+'" aria-label="'+t('dSearch')+'"></label>'+
     '<select id="dexQuote" aria-label="'+t('dAny')+'"></select></div>'+
     (main(v)?'<div class="dFilters" id="dexMode"><button data-summary="prices" aria-pressed="true">'+t('prices')+
       '</button><button data-summary="volume" aria-pressed="false">'+t('dVolume')+' · '+t('dCount')+'</button></div>':'')+
@@ -346,7 +476,10 @@ function init(v){
     '<p id="dexNoPairs" hidden></p>'+
     (main(v)?'<details id="valueHelp"><summary>'+t('dValue')+' · <span id="dexValueUnit"></span> <span id="valueStatus"></span></summary>'+
       msg('dValueHelp')+msg('dValueTime')+ext('https://gnoswap.io/','GnoSwap')+' · GNOT '+ext('https://www.coingecko.com/en/coins/gno-land','CoinGecko')+'</details>':'')+msg('dRead'))+
-    panel('detailPool','<div class="p-title"><h2 id="pairName"></h2><a class="go" href="#swap" id="swapPool">'+t('swap')+icon('more')+'</a></div>'+
+    panel('detailPool','<div class="p-title"><h2 id="pairName"></h2></div>'+
+    '<div id="poolActions"><button id="buyPool" data-order="buy" aria-controls="orderPane"></button><button id="sellPool" data-order="sell" aria-controls="orderPane"></button></div>'+
+    '<div id="orderPane" hidden></div><button id="createPool" class="text-button" hidden></button>'+
+    '<details id="poolSource"><summary id="scopeTitle"></summary><code id="poolScope"></code><small id="marketId"></small> <button id="copyPool" class="text-button">'+t('copy')+'</button></details>'+
     '<div id="poolLast"></div>'+(main(v)?'<div id="poolValue"></div>':'')+'<div id="poolPeriod"><small>'+t('dChart')+'</small><div class="dFilters">'+
     [1,6,24].map(n=>'<button data-window="'+n+'">'+n+'h</button>').join('')+'</div></div><div id="poolChart"></div>'+
     '<div class="poolStats" id="dexMetrics"></div><div id="balances"></div><div class="dBalance">'+btn('snapshotPool','saveSnapshot','record','text-button')+
@@ -357,13 +490,24 @@ function init(v){
     ['dTime','dSide','dPrice'].map(k=>'<th scope="col">'+t(k)+'</th>').join('')+
     '<th scope="col" id="dBase"></th><th scope="col" id="dQuote"></th><th scope="col">'+t('dBlock')+'</th></tr></thead><tbody id="dexTrades"></tbody></table></div>'+
     '<p id="tapeBlank">'+t('dQuiet')+'</p>'+btn('moreTrades','more','down','secondary'))+
-    '<details id="poolHelp"><summary>'+t('dHow')+'</summary>'+msg('dExplain')+'<code id="poolScope"></code>'+ext('https://gnoswap.io/','GnoSwap')+nav('about/prices','about')+'</details>'
+    '<details id="poolHelp"><summary>'+t('dHow')+'</summary>'+msg('dExplain')+ext('https://gnoswap.io/','GnoSwap')+nav('about/prices','about')+'</details>'
   on('currency',e=>{
     v.iso=chooseCurrency(e.target.value)
     valueStatus(v)
     table(v)
     capDetails(v,v.data.pairs.find(p=>p.id===v.id))
   },'change')
+  on('marketScan',e=>{
+    const mode=e.target.closest('button')?.dataset.scan
+    if(!mode)return
+    v.scan=mode
+    v.order=-1
+    v.field=({active:'count',recent:'time',gainers:'change',new:'created',depth:'volume'})[mode]
+    if(main(v)&&mode==='depth')$('dexMode').querySelector('[data-summary=volume]').click()
+    if(main(v)&&v.wasDepth&&mode!=='depth')$('dexMode').querySelector('[data-summary=prices]').click()
+    v.wasDepth=mode==='depth'
+    table(v)
+  })
   on('watchMarket',()=>{v.starOnly=!v.starOnly;table(v)})
   on('dexSearch',()=>table(v),'input')
   on('dexQuote',()=>table(v),'change')
@@ -387,6 +531,15 @@ function init(v){
     table(v)
   }
   const active=()=>v.data.pairs.find(p=>p.id===v.id)
+  for(const b of $('poolActions').querySelectorAll('button'))b.onclick=()=>order(v,active(),b.dataset.order)
+  on('copyPool',async()=>{
+    const p=active()
+    if(!p)return
+    try{
+      await navigator.clipboard.writeText(p.path)
+      if(current(v)&&v.id===p.id)$('copyPool').textContent=t('copied')
+    }catch{window.prompt(t('copy'),p.path)}
+  })
   for(const b of $('tradeSide').querySelectorAll('button'))b.onclick=()=>{
     v.side=b.dataset.side
     v.visible=12
@@ -399,42 +552,81 @@ function init(v){
     chart(v,active())
   }
 }
+function refreshDetails(v,p,d){
+  if(hasUnits(p)&&(!v.reserves||v.reserves.cachedStale||(d.indexOnly?d.rpcHeight>v.reserves.height:d.time-v.reserves.time>=20)))reserves(v,p)
+  if(p.tapeError){delete p.trades;delete p.tapeError;loadTape(v,p)}
+  if(!$('candlePoint')?.matches(':focus,:hover')&&Math.floor(d.time/60)!==v.minute)chart(v,p)
+}
+// The shared head already proves that these contiguous blocks contain no transactions.
+// A gap, expired fill, partial directory or index delay requires a server read.
+function advance(v){
+  const d=v.data,h=ui.live
+  if(!current(v)||v.loading||v.failed||!d?.directory||d.cachedStale||d.indexOnly||d.noTape||
+    h?.chain!==d.chain||h.delayed||h.cachedStale||h.indexOnly||!h.indexed||lateData(h)||
+    !Array.isArray(h.blocks)||!Object.hasOwn(d,'oldest'))return false
+  const n=h.indexed-d.height
+  if(n<=0||n>h.blocks.length||h.indexed-d.directoryHeight>=48||!d.pairs.every(hasUnits))return false
+  const top=h.blocks[0]?.[1]
+  if(!Number.isSafeInteger(top)||top<d.time||top>h.time+1||(d.oldest&&top-d.oldest>86400))return false
+  for(let i=0;i<n;i++){
+    const [height,stamp,tx]=h.blocks[i]
+    if(height!==h.indexed-i||tx!==0||stamp<d.time||stamp>top)return false
+  }
+  Object.assign(d,{height:h.indexed,rpcHeight:h.height,start:Math.max(d.start,top-86400),time:top,delayed:false})
+  d.partial=d.time-d.start<86400
+  heads(v)
+  const p=d.pairs.find(p=>p.id===v.id)
+  if(p)refreshDetails(v,p,d)
+  v.minute=Math.floor(d.time/60)
+  return true
+}
 async function update(v){
   if(!current(v)||v.loading)return
   v.loading=true
+  let follow=false
   try{
-    const d=await api('dex?chain='+v.chain+(v.data?.version?'&version='+v.data.version:''))
+    const prev=v.data,first=!prev
+    const focus=/^[a-f0-9]{16}$/.test(v.id)?'&focus='+v.id:''
+    const version=prev?.version&&!prev.loadingTape?'&version='+prev.version:''
+    const d=await api('dex?chain='+v.chain+'&layout='+(first?'open':'board')+focus+version)
     if(!current(v))return
-    if(d.chain!==chainId()||(!d.pairs&&(!v.data||v.data.version!==d.version)))throw Error('wrongData')
-    const first=!v.data,changed=first||!d.version||d.version!==v.data?.version
-    if(!d.pairs)d.pairs=v.data.pairs
+    if(d.chain!==chainId()||(!d.pairs&&(!prev||prev.version!==d.version)))throw Error('wrongData')
+    const changed=first||!d.version||d.version!==prev?.version||!!prev?.noTape!==!!d.noTape||!!prev?.loadingTape!==!!d.loadingTape
+    if(!d.pairs)d.pairs=prev.pairs
+    else if(prev)for(const pair of d.pairs){
+      const old=prev.pairs.find(p=>p.id===pair.id)
+      if(!pair.trades&&old?.trades&&!old.tapeError&&pair.tapeKey&&pair.tapeKey===old.tapeKey)pair.trades=old.trades
+    }
     v.failed=false
     v.data=d
+    follow=first&&d.loadingTape
     if(first)init(v)
     heads(v)
     if(changed){
-      if(!d.pairs.some(p=>p.id===v.id))v.id=d.pairs[0]?.id
+      if(d.noTape&&v.scan!=='depth'){v.scan='active';v.field='count';v.order=-1}
+      if(!d.pairs.some(p=>p.id===v.id)||prev?.loadingTape&&!v.selected&&!v.order){
+        const first=d.loadingTape&&d.pairs.find(p=>p.base==='GNS'&&p.quote==='WUGNOT'&&p.fee===3000&&!p.unlisted)
+        v.id=first?.id||d.pairs[0]?.id
+      }
       $('detailPool').hidden=$('tape').hidden=$('poolHelp').hidden=!v.id
       $('dexList').classList.toggle('entire',!v.id)
       setupTable(v)
       const p=d.pairs.find(r=>r.id===v.id)
       if(p)details(v,p)
-    }else if(v.id){
-      const p=d.pairs.find(r=>r.id===v.id)
-      if(!v.reserves||v.reserves.cachedStale||(d.indexOnly?d.rpcHeight>v.reserves.height:d.time-v.reserves.time>=12))reserves(v,p)
-      if(!$('candlePoint')?.matches(':focus,:hover')&&Math.floor(d.time/60)!==v.minute)chart(v,p)
-    }
+      else {clearOrder(v);v.displayed=null}
+    }else if(v.id)refreshDetails(v,d.pairs.find(r=>r.id===v.id),d)
     v.minute=Math.floor(d.time/60)
   }catch(e){
     if(!current(v))return
-    if(v.data){v.failed=true;heads(v)}
+    if(v.data){v.data.loadingTape=false;v.failed=true;heads(v)}
     else failure($('page'),e,()=>update(v))
   }finally{v.loading=false}
+  if(follow&&current(v))await update(v)
 }
 export async function mount(){
   featureCSS('dex')
   const v=state={turn:ui.version,chain:ui.key,iso:displayCurrency(),field:'count',order:-1,watch:new Set(),hours:24,id:location.hash.split('/')[1],
-    liquidity:0,visible:12,side:'all'}
+    selected:!!location.hash.split('/')[1],scan:'active',liquidity:0,visible:12,side:'all'}
   try{
     const a=JSON.parse(localStorage.getItem(keyFor(v.chain))||'[]')
     if(Array.isArray(a))for(const id of a)if(/^[a-f0-9]{16}$/.test(id))v.watch.add(id)
@@ -444,6 +636,11 @@ export async function mount(){
 }
 window.addEventListener('dex-clock',()=>{
   if(!state?.data||!current(state))return
+  if(state.data.noTape&&!state.data.loadingTape&&!state.loading&&Date.now()>(state.retryAt||0)&&
+    !document.hidden&&navigator.onLine!==false&&!$('sheet').open){
+    state.retryAt=Date.now()+30000
+    update(state)
+  }
   if(main(state)){
     if(state.valuesDelayed!==lateValue(state,state.values?.tokens,180)||
        state.gnotDelayed!==lateValue(state,state.values?.gnot,300))valueStatus(state)
@@ -452,4 +649,4 @@ window.addEventListener('dex-clock',()=>{
   if(lateData(state.data)&&!$('dexTime')?.querySelector('.dLate'))heads(state)
   if(state.reserves&&lateData(state.reserves)&&!$('reserveTime')?.classList.contains('dLate'))reserveTime(state.reserves)
 })
-window.addEventListener('dex-tick',()=>{if(state)update(state)})
+window.addEventListener('dex-tick',()=>{if(state&&!advance(state))update(state)})

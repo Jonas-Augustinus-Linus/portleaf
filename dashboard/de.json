@@ -1,6 +1,6 @@
 {
   "leaf": "Transparenz",
-  "tryLeaf": "LEAF-Rückkauf und -Verbrennung testen",
+  "tryLeaf": "LEAF im Testnetz sammeln",
   "home": "Start",
   "dash": "Übersicht",
   "wallet": "Wallet",
@@ -148,7 +148,7 @@
   "poolNote": "GnoSwap-Poolgebühr 0,30 %. Zusätzliche Routingkosten möglich.",
   "reviewSwap": "Tausch prüfen",
   "aboutTrade": "Vor dem Tausch",
-  "exactPool": "Die Schätzung nutzt nur einen WUGNOT/GNS-Pool. Der Kurs kann sich ändern. WUGNOT ist verpacktes GNOT. Native GNOT für Gebühren bereithalten. Routergebühren sind möglich.",
+  "exactPool": "Diese Ansicht nutzt den WUGNOT/GNS-Pool. Weitere Kurse gibt es im DEX. WUGNOT ist verpacktes GNOT. GNOT für Gebühren zurückhalten.",
   "approval": "Zwei Aufrufe in einer Transaktion. Exakten Betrag freigeben und über GnoSwap tauschen.",
   "deadline": "Frist",
   "prices": "Kurse",
@@ -299,7 +299,7 @@
   "chooseToken": "Token wählen",
   "gnsToken": "GnoSwap-Token",
   "wrappedToken": "GNOT zum Tauschen",
-  "pairScope": "Nur dieses geprüfte Paar ist hier handelbar.",
+  "pairScope": "Weitere Token und Gebührenstufen in der DEX-Ansicht wählen.",
   "swapSettings": "Details zum Tausch",
   "poolDiff": "Differenz zum Pool inkl. Gebühren",
   "minHelp": "Unter dem Mindestbetrag scheitert der Tausch. Netzwerkgebühren können anfallen.",
@@ -338,5 +338,6 @@
   "indexUse": "Aktivität und DEX-Trades stammen vom Indexer, Guthaben vom RPC.",
   "rpcMissing": "RPC nicht erreichbar",
   "browserLanguage": "Sprache des Browsers",
-  "marketCap": "Marktkapitalisierung"
+  "marketCap": "Marktkapitalisierung",
+  "allPools": "Alle Pools im DEX ansehen"
 }

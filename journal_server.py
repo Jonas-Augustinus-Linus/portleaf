@@ -21,8 +21,11 @@ LIST = re.compile(r'/journal/history/([01])/([0-9]{1,6})')
 ENTRY = re.compile(r'/journal/entry/([1-9][0-9]{0,11})')
 FORUM = re.compile(r'/journal/(head|boards|topics/(?:general|help|builders|markets|governance)/[0-9]{1,12}|thread/[1-9][0-9]{0,11}/[0-9]{1,7})')
 ESTIMATE = re.compile(r'/journal/estimate/(general|help|builders|markets|governance)/(0|[1-9][0-9]{0,11})/(0|[1-9][0-9]{0,2})/([1-9][0-9]{0,3})')
-READ = (STATE, LIST, ENTRY, FORUM, ESTIMATE, POOL, journal_reader.PAGE)
-WRITE = ('/journal/start', '/journal/save', '/journal/send', '/journal/post', '/journal/leaf/start', '/journal/leaf/swap')
+REWARDS = re.compile(r'/journal/rewards/((?:state|head)/[01]|(?:history|receipt)/(?:0|[1-9][0-9]{0,11})|'
+                     r'posts/[01]/[1-9][0-9]{0,11}(?:,[1-9][0-9]{0,11}){0,7})')
+READ = (STATE, LIST, ENTRY, FORUM, ESTIMATE, POOL, REWARDS, journal_reader.PAGE)
+WRITE = ('/journal/start', '/journal/save', '/journal/send', '/journal/post', '/journal/leaf/start', '/journal/leaf/swap',
+         '/journal/rewards/swap', '/journal/rewards/thank')
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -57,13 +60,37 @@ class Handler(BaseHTTPRequestHandler):
         jar = SimpleCookie()
         jar.load(self.headers.get('Cookie',''))
         pool = path.startswith('/journal/leaf/')
+        if pool and not node.leaf:
+            raise Problem('missing')
+        if pool and self.command == 'POST' and node.rewards:
+            raise Problem('archived')
+        if path.startswith('/journal/rewards/') and not node.rewards:
+            raise Problem('rewards_upgrade' if node.leaf else 'rewards_off')
         cookie = jar.get(POOL_COOKIE if pool else COOKIE)
         sid = cookie.value if cookie else ''
         users = (s.pool_sessions if pool else s.sessions).get(sid)
         if self.command == 'GET':
+            if route := REWARDS.fullmatch(path):
+                action, value, *extra = route[1].split('/')
+                ident = int(value)
+                if action == 'head':
+                    return self.reply(node.rewards.head(users[ident] if users else None))
+                if action == 'state':
+                    state = node.rewards.state(users[ident] if users else None)
+                    state.update(actor=ident, users=users or [])
+                    return self.reply(state, sid=sid if users and node.ledger else None)
+                if action == 'posts':
+                    numbers = list(dict.fromkeys(map(int, extra[0].split(','))))
+                    return self.reply(node.rewards.posts(users[ident] if users else None, numbers))
+                if action == 'history':
+                    return self.reply({'entries': node.rewards.history(ident)})
+                return self.reply(node.rewards.proof(ident))
             if route := POOL.fullmatch(path):
                 if route[1] == 'state':
-                    return self.reply(node.leaf.state(users), sid=sid if users and node.ledger else None)
+                    state = node.leaf.state(users)
+                    if node.rewards:
+                        state['archived'] = True
+                    return self.reply(state, sid=sid if users and node.ledger else None)
                 action, ident = route[1].split('/')
                 if action == 'history':
                     return self.reply({'entries': node.leaf.history(int(ident))})
@@ -137,6 +164,10 @@ class Handler(BaseHTTPRequestHandler):
         actor = body['actor']
         if type(actor) is not int or actor not in (0,1) or body.get('address') != users[actor]:
             raise Problem('wallet')
+        if path == '/journal/rewards/swap':
+            return self.reply(node.rewards.swap(users[actor], body))
+        if path == '/journal/rewards/thank':
+            return self.reply(node.rewards.thank(users[actor], body))
         base = {'actor','address','nonce'}
         if path == '/journal/save' and set(body)==base|{'content','title','digest','kind','mime'}:
             return self.reply(node.save(users[actor],body))
@@ -171,9 +202,10 @@ def make_server(port=8193, *, ledger=None):
     server.slots = threading.BoundedSemaphore(8)
     server.origin = 'http://127.0.0.1:'+str(server.server_port)
     try:
-        server.node = JournalNode(ledger=ledger, leaf=True)
+        server.node = JournalNode(ledger=ledger, leaf=bool(ledger and ledger.has_leaf),
+                                  rewards=ledger is None or ledger.has_rewards)
         server.sessions = SessionBook(ledger)
-        server.pool_sessions = SessionBook(ledger, leaf=True)
+        server.pool_sessions = SessionBook(ledger, leaf=True) if server.node.leaf else None
         return server
     except BaseException:
         if hasattr(server, "node"):

@@ -260,10 +260,37 @@ function completed(result){
   const evt=result.state.activity[0]
   receipt(evt,true)
 }
+const testAmount=micro=>(micro/1000000).toLocaleString(lang,{maximumFractionDigits:6})
+function uploadCosts(bytes){
+  const plan=state.uploadTerms
+  const parts=Math.ceil(bytes/(plan?.part||12288))
+  const count=pair(t('txs'),amountFmt(parts+2))
+  // A former gateway only published the payload rate. Never invent a fee
+  // schedule or a reservation for that installation.
+  if(!plan)return '<div class="rates">'+count+pair(t('deposit'),testAmount(bytes*100)+' TEST GNOT')+'</div><p class="hint">'+t('estimate')+'</p>'
+  const gas=(parts+2)*plan.fee
+  const cap=plan.fixedCap+plan.partCap*parts+plan.perByte*bytes
+  const needed=gas+cap+plan.cancelReserve
+  const known=Number.isSafeInteger(plan.balance)
+  return '<section class="file-cost" data-required="'+needed+'"><b>TEST GNOT</b>'+
+    '<div class="rates">'+count+pair(t('fileGas'),testAmount(gas))+pair(t('fileNeeded'),testAmount(needed))+
+    (known?pair(t('fileAvailable'),testAmount(plan.balance)):'')+'</div>'+
+    (known&&plan.balance<needed?'<p class="warning">'+t('fileLow')+'</p>':'')+
+    '<details><summary>'+t('fileLimits')+'</summary><div class="rates">'+
+    pair(t('chunks'),amountFmt(parts))+pair(t('fileCap'),testAmount(cap))+pair(t('fileCancel'),testAmount(plan.cancelReserve))+
+    '</div><p class="hint">'+t('fileExplain')+'</p></details></section>'
+}
+function uploadPaid(cost){
+  if(!cost)return ''
+  return '<section class="file-cost" data-paid="'+cost.debit+'"><b>TEST GNOT</b><div class="rates">'+
+    pair(t('fileGas'),testAmount(cost.fee))+pair(t('fileLocked'),testAmount(cost.deposit))+
+    pair(t('fileDebited'),testAmount(cost.debit))+'</div></section>'
+}
 function receipt(evt,fresh){
   const isSwap=evt.kind==='swap'
   const primary=isSwap?button('saveReceipt',t('saveReceipt'),'main','files'):button('openFile',t('openFile'),'main','more')
   dialog(fresh?t(isSwap?'swapped':'saved'):t('receipt'),'<p class="success">'+icon('check')+receiptSummary(evt)+'</p>'+
+    (isSwap?'':uploadPaid(evt.cost))+
     '<details><summary>'+t('txs')+' · '+evt.receipts.length+'</summary>'+evt.receipts.map(r=>'<div class="receipt"><b>'+r.action+'</b> '+t('block')+' #'+r.height+'<code>'+esc(r.hash)+'</code></div>').join('')+'</details>'+
     '<div class="group">'+button('done',t('done'),'secondary')+primary+'</div>')
   $('done').onclick=()=>modal.close()
@@ -417,7 +444,11 @@ async function protect(file,old){
   const valid=()=>stamp===dialogId&&modal.open&&box.isConnected
   try{
     const {preparePanel}=await import('./lock-ui.js')
-    if(valid())await preparePanel(box,file,lang,encrypted=>postFile(encrypted,old,valid,true))
+    if(valid())await preparePanel(box,file,lang,encrypted=>postFile(encrypted,old,valid,true),encrypted=>{
+      const panel=document.createElement('div')
+      panel.innerHTML=uploadCosts(encrypted.size)
+      return panel
+    })
     if(valid())$('saveRecovery')?.focus()
   }catch{if(valid())box.textContent=t('lockMissing')}
 }
@@ -480,12 +511,10 @@ function upload(old=null,note=false,provided=null,backupVersion=0){
       summary.innerHTML='<p class="warning">'+t('fileError')+'</p>'
       return
     }
-    const chunks=Math.ceil(file.size/12288)
-    const estimate=(file.size/10000).toLocaleString(lang,{minimumFractionDigits:4,maximumFractionDigits:4})+' GNOT'
     summary.innerHTML=(note?'<small>'+size(file.size)+'</small>':headline)+
       (original?'<p class="success">'+t(ext==='image'?'converted':'clip')+'</p>':'')+
       (ext==='image'||ext==='video'?'<div class="visual" id="sample"></div>':'')+
-      '<div class="rates">'+pair(t('txs'),(chunks+2)+' · '+chunks+' '+t('chunks'))+pair(t('deposit'),estimate)+'</div><p class="hint">'+t('estimate')+'</p>'
+      uploadCosts(file.size)
     if(ext==='image'||ext==='video'){
       transient=URL.createObjectURL(file)
       const media=document.createElement(ext==='image'?'img':'video')

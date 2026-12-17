@@ -159,5 +159,9 @@
   "fNoEstimate": "Couldn’t estimate the cost. Keep your draft open and try Preview again.",
   "fReprice": "The posting estimate changed. Nothing was published. Return to your draft and check the new amount.",
   "fActual": "Total spent and locked",
-  "fLocked": "Deposit locked"
+  "fLocked": "Deposit locked",
+  "fThanks": "Send thanks",
+  "fThanked": "Thanked",
+  "fTips": "Thanks",
+  "fEarn": "Earn LEAF"
 }

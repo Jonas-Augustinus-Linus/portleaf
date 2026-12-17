@@ -627,3 +627,5 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
 #nodeReport code{display:block;font-size:12px;margin-top:4px;overflow-wrap:anywhere}
 #nodeReport .hint{margin:10px 0 16px}
 #nodeReport .kv{flex-wrap:wrap}
+
+#trade .marketLink{border-top:1px solid #dde6ee;margin-top:10px;padding-top:10px;justify-content:center}

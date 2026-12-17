@@ -159,5 +159,9 @@
   "fNoEstimate": "No se pudo estimar el coste. Conserva el borrador y vuelve a abrir la vista previa.",
   "fReprice": "La estimación ha cambiado. No se ha publicado nada. Vuelve al borrador y revisa el nuevo importe.",
   "fActual": "Total gastado y bloqueado",
-  "fLocked": "Depósito bloqueado"
+  "fLocked": "Depósito bloqueado",
+  "fThanks": "Agradecer",
+  "fThanked": "Agradecido",
+  "fTips": "Gracias",
+  "fEarn": "Acumular LEAF"
 }

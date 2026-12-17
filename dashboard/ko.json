@@ -1,6 +1,6 @@
 {
   "leaf": "투명성",
-  "tryLeaf": "LEAF 매입·소각 체험",
+  "tryLeaf": "개발 체인에서 LEAF 스왑·적립",
   "home": "홈",
   "dash": "한눈에 보기",
   "wallet": "지갑",
@@ -148,7 +148,7 @@
   "poolNote": "GnoSwap 풀 수수료 등급은 0.30%예요. 경로 수수료가 더해질 수 있어요.",
   "reviewSwap": "교환 내용 확인",
   "aboutTrade": "스왑하기 전에",
-  "exactPool": "선택한 체인의 WUGNOT·GNS 단일 경로를 조회합니다. 예상 수량은 달라질 수 있습니다. WUGNOT은 래핑한 GNOT이며 가스비용 GNOT이 따로 필요합니다. 라우터 수수료도 발생할 수 있습니다.",
+  "exactPool": "이 화면은 WUGNOT과 GNS 전용입니다. DEX에서 다른 풀도 바로 견적을 받을 수 있습니다. WUGNOT은 래핑된 GNOT입니다. 수수료용 GNOT을 남겨 두세요.",
   "approval": "한 거래에서 입력한 수량만큼 사용을 승인하고 GnoSwap 라우터로 교환합니다.",
   "deadline": "거래 만료",
   "prices": "시세",
@@ -299,7 +299,7 @@
   "chooseToken": "토큰 선택",
   "gnsToken": "GnoSwap 토큰",
   "wrappedToken": "스왑용 GNOT",
-  "pairScope": "여기에서는 확인된 이 두 토큰만 교환할 수 있어요.",
+  "pairScope": "더 많은 토큰과 수수료 구간은 DEX에서 선택하세요.",
   "swapSettings": "교환 조건",
   "poolDiff": "풀 가격과 차이 · 수수료 포함",
   "minHelp": "받을 수량이 최소 수량보다 적으면 교환이 취소됩니다. 네트워크 수수료는 들 수 있어요.",
@@ -338,5 +338,6 @@
   "indexUse": "체인 활동과 DEX 체결은 인덱서, 잔액은 RPC 기준입니다.",
   "rpcMissing": "RPC 연결 대기",
   "browserLanguage": "브라우저 언어",
-  "marketCap": "시가총액"
+  "marketCap": "시가총액",
+  "allPools": "DEX에서 모든 풀 보기"
 }

@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-__STYLE_PIN__'; script-src 'sha256-__SCRIPT_PIN__'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="color-scheme" content="light">
+<title>LEAF 발행량 비교 · Portleaf</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:Ubuntu,"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;--ink:#102b48;--sub:#52677f;--line:#dbe5ee;--blue:#175ace;--green:#007361;--navy:#102c48;--paper:#f2f6fa}
+body{margin:0;background:var(--paper);color:var(--ink);font-size:15px;line-height:1.6;letter-spacing:-.025em;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+header{border-bottom:1px solid var(--line);background:white}
+main,header>div,footer{max-width:1140px;padding:0 28px;margin:auto}
+header>div,.brand,.bar,.tools,.receipt-controls,.split,.total,.summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header>div{min-height:70px}
+.brand{gap:9px;font-size:24px;font-weight:700;letter-spacing:-.04em}
+.tag,.date,small,.eyebrow{font-size:13px;font-weight:500;color:var(--sub)}
+.tag{background:#edf3ff;color:#1653a5;padding:4px 10px;border-radius:7px;display:inline-block}
+.tag.dev{background:#e6f6f1;color:#006450}
+.tag.hold{background:#fff0d7;color:#754100}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.4vw,41px);letter-spacing:-.055em;line-height:1.22}
+h2{font-size:21px;line-height:1.4;letter-spacing:-.04em}
+h3{font-size:17px}
+p{color:var(--sub)}
+.intro{padding:30px 0 22px}
+.intro .bar{justify-content:flex-start;gap:14px}
+.intro p{margin-top:10px;font-size:16px}
+.card{background:white;border:1px solid var(--line);border-radius:17px;padding:24px 26px;min-width:0}
+main{display:grid;gap:18px}
+main>.intro{padding-bottom:3px}
+.controls{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:14px;margin:17px 0 20px}
+button,select,input{font:inherit;color:var(--ink);max-width:100%;border:1px solid #b6c8da;background:white;border-radius:9px;min-height:44px;padding:8px 11px;cursor:pointer}
+:focus-visible{outline:3px solid #1264eb;outline-offset:3px}
+select{width:100%;margin-top:5px;font-weight:500}
+label{font-size:14px;font-weight:500;color:#314966;display:block;min-width:0}
+button{margin:0;background:#eff5ff;font-weight:600;color:var(--blue);border-color:#d5e3fc}
+button:hover{background:#e3edff}
+select:hover{border-color:var(--blue)}
+.stand{background:#102c48;border-radius:14px;overflow:hidden;padding:20px 25px;color:white;position:relative}
+.stand .eyebrow{color:#c5def4}
+.stand>div{position:relative}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:15px}
+.trio>*+*{border-left:1px solid #ffffff3d;padding-left:24px}
+.trio>div{display:flex;flex-direction:column;gap:4px}
+.trio strong{font-size:clamp(22px,3.1vw,35px);font-weight:500;line-height:1.4;letter-spacing:-.035em}
+.trio .cap{color:#d4e8ff;font-weight:500}
+.trio span:last-child{font-size:14px;color:#b9d3ed}
+.trio>div:first-child strong{color:#e1eefa}
+.trio>div:nth-child(2) strong{color:#a3ccff}
+.trio>div:nth-child(3) strong{color:#8df3d4}
+.stand svg{position:absolute;right:-12px;bottom:-19px;opacity:.14;width:232px}
+table{width:100%;border-collapse:collapse;text-align:right;table-layout:fixed;font-size:14px}
+th,td{padding:11px 5px;border-bottom:1px solid #e5edf5}
+th{text-align:right;font-weight:500}
+tr>:first-child{text-align:left}
+thead{color:var(--sub)}
+tbody tr:last-child>*{border-bottom:none}
+.rate-table{margin-top:12px}
+.rate-table tr>:first-child{width:31%}
+.rate-table tbody tr:last-child{color:var(--green);font-weight:600;background:#f1faf7}
+.rate-table tbody tr:last-child th{padding-left:11px}
+.rate-table td:last-child,.rate-table th:last-child{padding-right:12px}
+.tick{display:flex;align-items:center;gap:9px;font-size:14px;padding:9px 0}
+input[type=checkbox]{accent-color:var(--blue);width:18px;min-height:18px;height:18px;margin:0;flex:none}
+.small{font-size:13px;line-height:1.65;color:var(--sub)}
+.tip{padding:12px 15px;border-left:3px solid #258378;background:#edf9f5;color:#174d43;font-size:14px;margin-top:11px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+.pair p{margin-top:10px}
+.num{font-size:clamp(25px,2.7vw,32px);font-weight:550;letter-spacing:-.035em;color:var(--ink);line-height:1.3}
+.total{margin:16px 0}
+.track{display:grid;grid-template-columns:3fr 1fr 1fr;height:12px;gap:4px;border-radius:5px;overflow:hidden}
+.track i:first-child,.legend>div:first-child i{background:#00806b}
+.track i:nth-child(2),.legend>div:nth-child(2) i{background:#2267d2}
+.track i:last-child,.legend>div:last-child i{background:#8ba3c0}
+.legend{margin:10px 0 16px}
+.legend>div{display:grid;align-items:center;grid-template-columns:10px 1.4fr .5fr 1fr;gap:9px;padding:7px 0}
+.legend span{color:var(--sub);text-align:right;font-size:14px}
+.legend i{width:9px;height:9px;border-radius:3px}
+.legend b{text-align:right;font-size:15px}
+.chart{display:flex;align-items:flex-end;height:136px;gap:8px;border-bottom:1px solid var(--line);margin:10px 0}
+.chart>div{flex:1;min-width:0;text-align:center;display:flex;flex-direction:column;justify-content:end;height:100%}
+.chart progress{display:none}
+.chart svg{width:100%;height:85px;display:block;margin-top:3px}
+.chart span,.chart small{font-size:12px}
+.chart span{font-weight:600}
+#pace{margin-top:14px}
+#pace select{margin-bottom:12px}
+#time{display:block;color:var(--blue);font-weight:600;font-size:18px;margin:2px 0}
+.note{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.receipt-controls,.summary{margin:15px 0;justify-content:flex-start}
+.receipt-controls label{flex:1;max-width:355px}
+:is(#receiptSummary,#flowSummary){background:#f3f7fb;border-radius:11px;padding:14px 18px;display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+:is(#receiptSummary,#flowSummary) strong{display:block;font-size:18px}
+.mono{font:13px/1.7 ui-monospace,monospace;word-break:break-all;color:var(--sub);letter-spacing:.01em;user-select:all}
+details{margin-top:15px;border-top:1px solid var(--line);padding-top:12px}
+summary{color:var(--blue);cursor:pointer;font-weight:500}
+details p{margin:8px 0;font-size:14px}
+.receipts .small{margin-top:12px}
+.bullets{background:#ebf1f7;border-radius:14px;padding:20px 23px;font-size:14px;color:#384e67}
+.bullets h2{color:var(--ink);font-size:18px}
+ul{margin:10px 0 0;padding-left:20px}
+li+li{margin-top:6px}
+footer{padding-top:18px;padding-bottom:32px;color:var(--sub);font-size:13px}
+a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:825px){
+ .pair{grid-template-columns:1fr}
+ .card{padding:20px}
+ .trio>*+*{padding-left:12px}
+ .trio span:last-child{font-size:12px}
+ .controls{grid-template-columns:1fr 1.3fr}
+ .controls label:last-child{grid-column:1/-1}
+ .intro p{font-size:15px}
+}
+@media(max-width:590px){
+ body{font-size:14px}
+ main,header>div,footer{padding-left:13px;padding-right:13px}
+ header>div{min-height:57px;gap:4px}
+ .brand{font-size:20px}
+ header .tag{display:none}
+ .intro{padding-top:15px}
+ h2{font-size:18px}
+ main,.pair{gap:12px}
+ .card,.bullets{padding:15px;border-radius:13px}
+ .controls{display:grid;grid-template-columns:1fr;gap:9px;margin-top:11px;margin-bottom:14px}
+ .stand{padding:14px}
+ .trio{grid-template-columns:1fr;margin-top:5px}
+ .trio>div{display:grid;align-items:center;grid-template-columns:.8fr 1fr;gap:3px;padding:9px 0}
+ .trio>div+div{border:0;border-top:1px solid #ffffff3d}
+ .trio strong{font-size:20px;text-align:right}
+ .trio .cap{grid-row:1 / span 2;line-height:1.3}
+ .trio>div span:last-child{text-align:right}
+ .trio .cap{font-size:13px}
+ .trio>div span:last-child{font-size:11px}
+ .stand svg{width:170px}
+ .rate-table th,.rate-table td{font-size:12px;padding:9px 2px}
+ .rate-table tr>:first-child{width:26%}
+ .rate-table td:last-child,.rate-table th:last-child{padding-right:2px}
+ .rate-table tbody tr:last-child th{padding-left:2px}
+ :is(#receiptSummary,#flowSummary){grid-template-columns:repeat(2,minmax(0,1fr));padding:11px}
+ :is(#receiptSummary,#flowSummary) strong{font-size:15px}
+ .receipt-controls{align-items:stretch;flex-direction:column;gap:8px}
+ .receipt-controls label{max-width:100%}
+ .date,.eyebrow,.tag{font-size:12px}
+ .chart{gap:2px}
+ .chart span,.chart small{font-size:11px}
+ .legend>div{gap:6px}
+ .legend b{font-size:14px}
+}
+@media print{
+ body{background:#fff;font-size:12px}
+ .card,.pair{break-inside:avoid}
+ .card{padding:14px}
+ header>div{min-height:40px}
+ select{appearance:none;padding:3px 0;min-height:22px}
+ button{display:none}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header><div>
+<div class="brand"><svg viewBox="0 0 34 32" width="34" height="32" aria-hidden="true"><path d="M1 23 16 2v21" fill="#165EE6"/><path d="M19 9 31 23H19" fill="#009d86"/><path d="M1 25h32l-5 5H6" fill="#143058"/></svg>Portleaf<span class="tag">LEAF 실험실</span></div>
+<div class="date">__DAY__ · 오프라인</div>
+</div></header>
+<main>
+<section class="intro" aria-labelledby="title">
+<div class="bar"><h1 id="title">LEAF 발행량 비교</h1><span class="tag hold">총량 미정</span></div>
+<p>같은 10 TEST GNOT을 교환해도 적립량은 달라집니다. 감사 금액도 총량에 맞추면 첫 적립으로 세 안 모두 한 번씩 감사를 보낼 수 있습니다.</p>
+</section>
+<section class="card" aria-labelledby="comparison">
+<div class="bar"><h2 id="comparison">같은 스왑으로 얼마나 적립될까요?</h2><button type="button" id="reset">처음 조건으로</button></div>
+<div class="controls">
+<label>지불할 TEST GNOT<select id="amount">
+<option value="10000">0.01</option><option value="1000000">1</option><option value="10000000" selected>10</option><option value="50000000">50</option><option value="100000000">100</option>
+</select></label>
+<label>주문 유형과 앱 수수료<select id="mode"><option value="5">일반 스왑 · 0.05%</option><option value="10">조건 주문 · 0.10%</option><option value="15">빠른 매수 · 0.15%</option></select></label>
+<label>보상 구간<select id="era"><option value="0">첫 구간</option><option value="1">1차 반감기 이후</option><option value="2">2차 반감기 이후</option><option value="3">3차 반감기 이후</option><option value="4">4차 반감기 이후</option><option value="5">5차 반감기 이후</option><option value="47">발행 종료</option></select></label>
+</div>
+<div class="stand">
+<svg viewBox="0 0 200 180" aria-hidden="true" fill="none" stroke="#78e7ca"><circle cx="92" cy="90" r="68"/><circle cx="92" cy="90" r="83"/><circle cx="92" cy="90" r="105"/><path d="M4 90h183M92 3v173" stroke-dasharray="3 6"/><path stroke-width="4.5" d="M50 128C22 51 106 61 145 20c10 85-41 120-95 108ZM38 143l78-78M71 111l42-5M82 101l5-28"/></svg>
+<div class="eyebrow" id="resultType">한 번의 체결에 추가되는 LEAF</div>
+<div class="trio" aria-live="polite">
+<div><span class="cap">100만 개 · 기준</span><strong id="b1"></strong><span id="r1"></span></div>
+<div><span class="cap">2,100만 개</span><strong id="b21"></strong><span id="r21"></span></div>
+<div><span class="cap">1억 개</span><strong id="b100"></strong><span id="r100"></span></div>
+</div>
+</div>
+<table class="rate-table" aria-label="최대 발행량별 비교">
+<thead><tr><th scope="col">단위 · LEAF</th><th scope="col">100만</th><th scope="col">2,100만</th><th scope="col">1억</th></tr></thead>
+<tbody>
+<tr><th scope="row">초기 풀 1%</th><td>10,000</td><td>210,000</td><td>1,000,000</td></tr>
+<tr><th scope="row">스왑 수령량</th><td id="o1"></td><td id="o21"></td><td id="o100"></td></tr>
+<tr><th scope="row">해당 구간 발행 한도</th><td id="e1"></td><td id="e21"></td><td id="e100"></td></tr>
+<tr><th scope="row">감사 한 번의 금액</th><td id="t1"></td><td id="t21"></td><td id="t100"></td></tr>
+<tr><th scope="row">적립분으로 보낼 수 있는 감사</th><td id="c1"></td><td id="c21"></td><td id="c100"></td></tr>
+</tbody></table>
+<label class="tick"><input type="checkbox" id="same">모든 안에서 감사 금액을 0.1 LEAF로 고정해 보기</label>
+<div class="tip" id="tip" aria-live="polite"></div>
+<p class="small note">모든 풀은 10,000 TEST GNOT으로 시작합니다. 계산기는 초기 풀 가격과 선택한 보상 구간의 시작점을 가정합니다. 최초 일반 주문은 개발 체인 실측값과 대조했습니다. 최소 단위는 0.000001 LEAF이며 소액 주문에서는 소수점 아래 여섯 자리까지 남기고 버려 적립 비율이 조금 달라질 수 있습니다.</p>
+</section>
+<div class="pair">
+<section class="card" aria-labelledby="fees">
+<div class="bar"><h2 id="fees">스왑 수수료의 사용처</h2><span class="tag">체결 시에만</span></div>
+<div class="total"><span>앱 수수료</span><b class="num" id="service"></b></div>
+<div class="track" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="legend">
+<div><i></i>유동성 풀 적립<span>60%</span><b id="lp"></b></div>
+<div><i></i>바이백·소각 적립<span>20%</span><b id="burn"></b></div>
+<div><i></i>운영 준비금<span>20%</span><b id="ops"></b></div>
+</div>
+<p class="small" id="qualified"></p>
+<p class="small">유동성 몫은 풀에 TEST GNOT으로 들어갑니다. LP 지분은 따로 발급하지 않습니다. 바이백 적립금이 0.01 TEST GNOT에 도달하거나 10건을 체결하면 전체 적립금으로 LEAF를 매입해 소각합니다. 운영 준비금은 잠겨 있습니다.</p>
+<p class="small note">별도로 풀은 교환액의 0.30%를 보유합니다. 자동 주문은 열린 탭에서 한 번만 실행합니다. 조건 주문과 빠른 매수의 추가 요금은 적립에서 제외합니다. 미체결·취소 때는 앱 수수료도 없습니다.</p>
+</section>
+<section class="card" aria-labelledby="halves">
+<div class="bar"><h2 id="halves">첫 반감기까지</h2><span class="tag">세 안 공통</span></div>
+<div class="total"><b class="num">39억 6천만</b><small>TEST GNOT 이상 거래</small></div>
+<p class="small">공통 수수료 0.05%가 모두 인정될 때의 최솟값입니다. 누적 인정 수수료 198만 TEST GNOT마다 보상률이 절반이 됩니다. 무거래 기간에는 발행이 멈춥니다.</p>
+<div id="pace"><label>하루 거래량 가정<select id="daily">
+<option value="0">0 TEST GNOT</option><option value="10000">1만 TEST GNOT</option><option value="100000">10만 TEST GNOT</option><option value="1000000" selected>100만 TEST GNOT</option><option value="3000000">300만 TEST GNOT</option><option value="10000000">1,000만 TEST GNOT</option></select></label><output id="time" for="daily"></output></div>
+<div class="chart" id="chart" aria-label="반감기별 누적 발행 비율"></div>
+<p class="small">초기 1%를 포함한 누적 발행량입니다. 소각은 유통 가능 물량만 줄이며 발행 한도를 다시 열지 않습니다. 예시 거래량은 가정이며 1년은 365.25일로 계산합니다.</p>
+</section>
+</div>
+<section class="card receipts" aria-labelledby="flow">
+<div class="bar"><h2 id="flow">같은 돈을 반복해서 바꾸면 어떻게 될까요?</h2><span class="tag">계산 모형 · 총 30만 건</span></div>
+<p class="small">매번 100 TEST GNOT으로 LEAF를 사고, 적립분을 포함한 보유 LEAF 전량을 바로 팝니다. 총량별로 5만 번씩 반복해 매 체결 후 풀 가격을 다시 계산했습니다. 필요한 TEST GNOT은 충분하다고 가정했습니다.</p>
+<div class="receipt-controls">
+<label>총량<select id="pathUnits"><option value="1">100만 개</option><option value="21">2,100만 개</option><option value="100" selected>1억 개</option></select></label>
+<label>누적 체결 수<select id="pathN"><option value="2">2건</option><option value="100">100건</option><option value="1000">1,000건</option><option value="10000">1만 건</option><option value="50000">5만 건</option><option value="100000" selected>10만 건</option></select></label>
+</div>
+<div id="flowSummary" aria-live="polite"></div>
+<div id="flowNote" class="tip"></div>
+<p class="small">한 번 살 때와 팔 때 각각 한 건으로 셉니다. 거래액은 매수 투입액과 매도 수수료 차감 전 금액의 합입니다. 네트워크 수수료, 보증금, 외부 유동성과 다른 사용자의 거래를 제외한 가상 경로입니다. 위 계산기의 설정과 별도로 일반 스왑만 사용합니다.</p>
+</section>
+<section class="card receipts" aria-labelledby="history">
+<div class="bar"><h2 id="history">개발 체인 영수증 37건</h2><span class="tag dev">임시 원장 4개 · 실측</span></div>
+<p class="small">초기 발행 4건, 스왑 30건과 게시판 감사 3건을 기록했습니다. 아래 실측 내역은 위 계산기의 설정과 독립적입니다. 주문이 순서대로 체결되면서 매번 풀 잔액과 스왑 수령량이 달라집니다.</p>
+<div class="receipt-controls">
+<label>실험 원장<select id="book"><option value="1M">100만 개</option><option value="21M">2,100만 개</option><option value="100M" selected>1억 개</option><option value="accelerated">반감기 단축 실험</option></select></label>
+<label>원장 내 거래<select id="receipt"></select></label>
+</div>
+<div id="receiptSummary" aria-live="polite"></div>
+<p class="small" id="resultNote"></p>
+<details><summary>원장 계산과 거래 해시 펼치기</summary>
+<p id="more"></p><div class="mono" id="hash"></div>
+<p>거래 바이트와 수수료 배분, 영수증 순서, 발행·소각량과 마지막 잔액을 대조했습니다. 해시는 실험 당시 거래를 식별합니다. 종료된 개발 체인의 독립적인 합의 증명은 제공하지 않습니다.</p>
+</details>
+</section>
+<section class="bullets" aria-labelledby="choice"><h2 id="choice">총량을 정하기 전 살펴볼 점</h2>
+<ul><li><b>단위의 편의성</b>을 우선하면 1억 개로 설정해 한 번에 0.1 LEAF를 보내는 방식이 단순합니다. 두 후보의 발행 비율은 똑같이 설계할 수 있습니다. 수량만으로 가치를 판단할 수 없습니다.</li>
+<li><b>공정성</b>은 사용 건수보다 인정된 수수료에 달려 있습니다. 거래 금액이 큰 사용자는 더 많이 받습니다. 지갑 수는 사람 수와 다를 수 있습니다.</li>
+<li><b>전송 비용</b>도 확인하세요. 같은 짧은 게시글에 감사를 보낼 때 세 원장 모두 네트워크 수수료는 0.016252 TEST GNOT이었고, 별도 저장 보증금은 <span id="range"></span> TEST GNOT이었습니다.</li>
+<li><b>비트코인</b>은 블록 높이에 따라 보상이 줄어듭니다. 이 실험에서는 거래로 인정된 수수료가 기준이며 2,100만이라는 숫자 자체가 반감기를 정하지 않습니다.</li></ul>
+</section>
+</main>
+<footer>Portleaf · 개발 실험 전용 · TEST GNOT과 LEAF는 현금 가치가 없습니다. 이 파일은 지갑이나 서버에 연결하지 않습니다.<br>
+참고 자료　<a href="https://bitcoin.org/en/faq#how-are-bitcoins-created" rel="noreferrer">Bitcoin.org 발행 설명</a>　<a href="https://github.com/bitcoin/bitcoin/blob/master/src/validation.cpp#L1671-L1681" rel="noreferrer">Bitcoin Core 보상 계산</a></footer>
+<script>
+'use strict'
+const records=__LEDGER__
+const flows=__FLOWS__
+const $=key=>document.getElementById(key)
+const set=(key,t)=>{$(key).textContent=t}
+const fmt=(n,digits=6)=>n.toLocaleString('ko-KR',{maximumFractionDigits:digits})
+const token=n=>fmt(Number(n)/1e6)
+const width=1980000000000n
+const labels={seed:'최초 발행',swap:'일반 스왑',quick:'빠른 매수',limit:'조건 주문',thanks:'게시판 감사'}
+const pay=r=>r.asset==='GNOT'?'TEST GNOT':'LEAF'
+const get=r=>r.mode==='thanks'||r.asset==='GNOT'?'LEAF':'TEST GNOT'
+const initial=10000000000n
+function issued(c,k){
+  const left=990000000000n*k>>(c/width)
+  return 1000000000000n*k-left+(c%width)*(left-left/2n)/width
+}
+function recalc(){
+  const g=BigInt($('amount').value),fee=g*BigInt($('mode').value)/10000n
+  const c=BigInt($('era').value)*width
+  const fixed=$('same').checked
+  const first=c===0n&&g===10000000n&&$('mode').value==='5'
+  set('resultType',first?'첫 일반 스왑 실측 · 교환분 외 추가 적립량 (LEAF)':'시나리오 계산 · 교환분 외 추가 적립량 (LEAF)')
+  const counts=[]
+  for(const id of [1,21,100]){
+    const k=BigInt(id),a=(g-fee)*997n
+    const out=a*(initial*k)/(1000n*initial+a)
+    const weight=g/2000n<out/(1000n*k)?g/2000n:out/(1000n*k)
+    const reward=issued(c+weight,k)-issued(c,k)
+    const tip=fixed?100000n:k*1000n
+    if(first){
+      const entry=records.find(r=>r.trial===id+'M'&&r.id===1)
+      if(entry.output!==Number(out)||entry.reward!==Number(reward))throw Error('receipt')
+    }
+    set('b'+id,token(reward))
+    set('r'+id,'총량의 '+fmt(Number(reward)/Number(k)/1e10,11)+'%')
+    set('e'+id,token(issued(c+width,k)-issued(c,k)))
+    set('o'+id,token(out))
+    set('t'+id,token(tip))
+    set('c'+id,fmt(Number(reward/tip))+'회')
+    counts.push(Number(reward/tip))
+  }
+  const lp=fee*3n/5n,bb=fee/5n,op=fee-lp-bb
+  set('service',token(fee)+' TEST GNOT')
+  set('lp',token(lp)); set('burn',token(bb)); set('ops',token(op))
+  set('qualified','표의 단위는 TEST GNOT입니다. 이 주문에서 적립을 계산할 때 쓰는 기본 수수료는 '+token(g/2000n)+'입니다. 첫 구간의 적립량은 교환되는 LEAF의 약 0.025% 이내로 한 번 더 제한합니다.')
+  set('tip',(fixed?'감사를 0.1 LEAF로 고정하면 ':'총량에 맞춰 감사 금액을 조정하면 ')+
+    '이번 적립분으로 최대 발행량이 2,100만 개일 때 '+counts[1]+'회, 1억 개일 때 '+counts[2]+'회 감사를 보낼 수 있습니다. '+
+    (fixed&&first?'같은 조건으로 10 TEST GNOT씩 교환하면 2,100만 개일 때 네 번째 거래에서 0.1 LEAF를 넘습니다.':'쓰지 않은 적립분은 지갑에 남습니다.')+' 네트워크·저장 비용은 별도입니다.')
+}
+function time(){
+  const volume=Number($('daily').value)
+  if(!volume){set('time','체결이 없으면 반감기도 오지 않습니다.');return}
+  const days=3960000000/volume
+  set('time','최소 '+fmt(days,2)+'일 · 약 '+fmt(days/365.25,2)+'년')
+}
+function chart(){
+  for(let n=0;n<=5;n++){
+    const ratio=Number(issued(width*BigInt(n),1n))/1e10
+    const col=document.createElement('div')
+    const h=ratio*.82
+    col.innerHTML='<span>'+fmt(ratio,2)+'%</span><svg aria-hidden="true" viewBox="0 0 44 85" preserveAspectRatio="none"><rect y="'+(85-h)+'" x="1" width="42" height="'+h+'" rx="2" fill="'+(n===0?'#04826f':n===1?'#175ace':'#86ace8')+'"/></svg><small>'+(n===0?'초기':n+'차')+'</small>'
+    $('chart').append(col)
+  }
+}
+function cells(target,info){
+  $(target).replaceChildren()
+  for(const [key,content] of info){
+    const block=document.createElement('div')
+    const name=document.createElement('small'),value=document.createElement('strong')
+    name.textContent=key
+    value.textContent=content
+    block.append(name,value)
+    $(target).append(block)
+  }
+}
+function flow(){
+  const k=Number($('pathUnits').value),n=Number($('pathN').value)
+  const v=flows.find(r=>r.units===k&&r.fills===n)
+  cells('flowSummary',[
+    ['누적 거래액 · TEST GNOT',fmt(v.gross/1e6,2)],
+    ['기본 수수료 중 적립 인정 비율',fmt(100*v.eligible/v.base,3)+'%'],
+    ['첫 반감기까지 달성률',fmt(100*v.eligible/v.width,7)+'%'],
+    ['누적 적립 · LEAF',token(v.minted)],
+    ['누적 소각 · LEAF',token(v.burned)],
+    ['다음 매수 시 예상 적립 · LEAF',token(v.nextReward)]])
+  const start=token(k*12500)
+  set('flowNote','100 TEST GNOT 매수 시 첫 적립은 '+start+' LEAF입니다. '+
+    (v.nextCredit<50000?'반복 거래로 풀 안의 LEAF가 상대적으로 비싸져서 교환되는 LEAF가 줄었습니다. 적립 한도에 걸려 같은 금액으로도 다음에는 '+token(v.nextReward)+' LEAF만 적립됩니다.':'이 시점에는 적립 한도에 걸리지 않아 다음 매수도 처음과 같은 양을 적립합니다.')+
+    ' 이 경로에서 TEST GNOT 잔액은 '+fmt(v.gnotPaidNet/1e6,4)+'만큼 줄었고, 마지막 매도 적립분 '+token(v.residualLeaf)+' LEAF가 남았습니다.')
+}
+function show(){
+  const tag=$('book').value
+  const row=records.find(r=>r.trial===tag&&r.id===Number($('receipt').value))
+  const info=[['지불량',token(row.amount)+' '+pay(row)],
+    [row.mode==='seed'?'초기 발행량':row.mode==='thanks'?'글쓴이 수령량':'스왑 수령량',token(row.output)+' '+get(row)],
+    ['추가 적립',token(row.reward)+' LEAF'],['앱 수수료',token(row.fee)+' TEST GNOT'],
+    ['네트워크 수수료',token(row.gasFee)+' TEST GNOT'],['잠긴 저장 보증금',token(row.locked)+' TEST GNOT']]
+  cells('receiptSummary',info)
+  let note='보증금은 거래 시 잠긴 금액입니다. 네트워크 수수료와 따로 계산합니다.'
+  if(tag==='accelerated')note='단축 실험에서만 초기 물량을 제외한 발행 예산과 반감기 간격을 각각 1억 분의 1로 줄였습니다. 7번에서 한도에 도달했습니다. 8·9번에서 소각은 계속됐고 추가 발행은 없었습니다.'
+  else if(row.mode==='thanks')note='같은 짧은 글의 작성자에게 직접 보냈습니다. 추가 발행, 앱 수수료, 바이백은 없습니다.'
+  else if(row.mode==='seed')note='준비금 10,000 TEST GNOT과 최대 발행량의 1%를 넣었습니다. 팀이나 개인에게 배정한 LEAF는 없습니다.'
+  set('resultNote',note)
+  set('more','사용 가스 '+fmt(row.gasUsed)+' · 유동성 적립 '+token(row.liquidity)+' TEST GNOT · 매입 '+token(row.budget)+' TEST GNOT · 소각 '+token(row.burn)+' LEAF · 누적 발행 '+token(row.issued)+' LEAF · 소각 후 총량 '+token(row.supply)+' LEAF')
+  set('hash',row.tx)
+}
+function populate(){
+  const tag=$('book').value
+  const options=records.filter(r=>r.trial===tag).map(r=>new Option('#'+r.id+' · '+labels[r.mode]+' · '+token(r.amount)+' '+pay(r),String(r.id)))
+  const choice=$('receipt').value
+  $('receipt').replaceChildren(...options)
+  $('receipt').value=tag==='accelerated'?'8':choice&&Number(choice)<=8?choice:'1'
+  show()
+}
+function reset(){
+  $('amount').value='10000000'
+  $('mode').value='5'
+  $('era').value='0'
+  $('same').checked=false
+  $('daily').value='1000000'
+  $('book').value='100M'
+  $('receipt').value='1'
+  $('pathUnits').value='100'
+  $('pathN').value='100000'
+  recalc();time();populate();flow()
+}
+for(const key of ['amount','mode','era','same'])$(key).onchange=recalc
+$('reset').onclick=reset
+$('daily').onchange=time
+$('pathUnits').onchange=flow
+$('pathN').onchange=flow
+$('book').onchange=populate
+$('receipt').onchange=show
+const deposits=records.filter(r=>r.mode==='thanks').map(r=>r.locked)
+set('range',token(Math.min(...deposits))+'~'+token(Math.max(...deposits)))
+chart();reset()
+</script>
+</body>
+</html>

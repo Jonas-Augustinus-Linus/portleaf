@@ -1,7 +1,7 @@
 {
   "cpBack": "Pool de LEAF",
   "cpTitle": "Comparar recompras",
-  "cpIntro": "Datos de cadenas de desarrollo aisladas. El pool actual sigue recomprando y quemando LEAF en cada intercambio.",
+  "cpIntro": "Experimento anterior con v1. La v2 agrupa las recompras al llegar a 0,01 TEST GNOT o 10 operaciones.",
   "cpOrders": "Serie de órdenes",
   "cpThreshold": "Umbral de recompra · TEST GNOT",
   "cpMixed": "130 intercambios · 69 compras, 61 ventas",

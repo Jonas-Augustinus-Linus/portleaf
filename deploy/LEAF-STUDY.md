@@ -1,4 +1,6 @@
-# LEAF buyback comparison on the local Gno dev chain
+# LEAF v1 buyback comparison on the local Gno dev chain
+
+This historical comparison uses the v1 supply and fee model. See [the separate v2 experiments](REWARDS.md) for the three candidate caps and progressive rewards.
 
 [Open the read-only comparison](http://127.0.0.1:8188/#leaf/compare) · [Pool](../leaf/leaf.gno) · [Experiment](../tools/leaf_batch/leaf.gno) · [Orders](../tools/leaf_batch/orders.csv)
 

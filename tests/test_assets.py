@@ -20,7 +20,7 @@ class PreviewAssets(unittest.TestCase):
             return dict(entries)
 
         for folder, prefix in [('web','')]+[('dashboard',part) for part in
-                                                  ('','book-','guide-','bulletin-','exchange-','extras-','leaf-','compare-')]:
+                                                  ('','book-','guide-','bulletin-','exchange-','orders-','extras-','leaf-','compare-','rewards-')]:
             baseline = None
             for lang in LANGS:
                 with self.subTest(folder=folder, lang=lang, prefix=prefix):

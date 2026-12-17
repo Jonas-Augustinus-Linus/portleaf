@@ -164,3 +164,32 @@
  .marketSearch label,.marketSearch input,.marketSearch select{font-size:16px}
  .marketSearch select{width:100%;max-width:none}
 }
+/* Discovery and direct GnoSwap orders */
+#marketScan{margin-top:14px;border-bottom:1px solid #dbe5ed;background:none;border-radius:0;display:flex;flex-wrap:wrap;gap:4px;padding:0}
+#marketScan button{color:#48607a;border-radius:0;padding:9px 8px;border-bottom:2px solid transparent}
+#marketScan button[aria-pressed=true]{border-color:var(--blue);color:#1450b8;box-shadow:none;font-weight:600}
+#scanCount,#listCount{display:inline-block;background:#edf2f8;color:#425d7b;padding:1px 5px;border-radius:5px;font-weight:500}
+#listCount{margin-inline-start:auto;color:#1754ac;background:#edf5ff}
+.tradeRatio{display:block;width:36px;height:3px;margin:5px 0 0 auto;border-radius:2px}
+#marketBody b.newPool{font-size:11px;color:#006b56;background:#dcf6ee;padding:2px 4px;border-radius:4px}
+#poolActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 9px}
+#poolActions button{min-height:41px;border-radius:9px;padding:8px 5px;line-height:1.2;font-weight:500;font-size:15px;overflow-wrap:anywhere}
+#buyPool{background:#006e59;color:white}
+#sellPool{background:#fff1f2;color:#ab2b43}
+#buyPool:is(:hover,[aria-expanded=true]){background:#005745}
+#sellPool:is(:hover,[aria-expanded=true]){color:white;background:#b73449}
+#poolSource{color:var(--muted);font-size:12px;margin:0 0 7px}
+#poolSource summary{cursor:pointer;padding:4px 0}
+#poolSource code{font-size:12px;background:#f3f6fa;padding:8px;display:block;overflow-wrap:anywhere;margin-top:4px;border-radius:6px}
+#pairName{overflow-wrap:anywhere}
+#detailPool .p-title{min-width:0}
+#detailPool #poolLast{margin-top:9px}
+#detailPool .poolStats>*{min-width:0;overflow-wrap:anywhere}
+#detailPool .poolStats small{line-height:1.35}
+#detailPool [hidden]{display:none}
+@media(max-width:625px){
+ #marketScan button{font-size:12px;padding:9px 5px;min-height:36px}
+ #listCount{display:none}
+ #marketBody [data-pair]>span{overflow-wrap:anywhere;max-width:100%}
+ #poolActions button{font-size:14px}
+}

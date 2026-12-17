@@ -1,0 +1,36 @@
+#orderPane{border:1px solid #d5e2ef;border-radius:12px;padding:13px;margin:8px 0 12px}
+.orderHeader,.orderField>div,.orderSlippage,#orderOptions button,.orderConsent{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0}
+.orderHeader{font-size:14px;margin-bottom:8px;overflow-wrap:anywhere}
+#hideOrder{font-size:20px;border-radius:8px;background:#edf3fb;color:#375574;min-width:32px;line-height:30px}
+.orderField{border-radius:9px;background:#f3f7fa;margin:6px 0;padding:10px 12px}
+.orderField label,.orderSlippage,#orderTerms small,.orderPaths small{font-size:13px;color:#4b627a}
+.orderField input,.orderField output{font-variant-numeric:tabular-nums;letter-spacing:-.02em;padding:4px 0;font-size:23px;font-weight:500;color:var(--ink);background:transparent;min-width:0;width:100%;border:0;overflow-wrap:anywhere}
+.orderField output{color:#006d57}
+.orderField b{flex:none;font-size:14px;overflow-wrap:anywhere;max-width:46%}
+.orderSlippage{flex-wrap:wrap;margin:9px 0}
+.orderSlippage .dFilters button{padding:6px 10px}
+#orderPane .kv{font-size:13px;align-items:baseline;padding:4px 0;overflow-wrap:anywhere}
+#orderPane .kv b{font-size:14px}
+#orderTerms small{font-size:12px;display:block;margin:3px 0}
+.orderFees{display:flex;flex-wrap:wrap;gap:5px 15px;margin:4px 0}
+#orderPane .orderFees .kv,#orderPane .orderFees .kv b{font-size:12px;padding:0;gap:4px}
+.orderCosts{background:#f0f5fb;color:#344e70;padding:10px 12px;margin:10px 0 5px;border-radius:9px;overflow-wrap:anywhere}
+.orderCosts strong{font-size:13px;font-weight:600}
+.orderCosts small{display:block;font-size:12px;line-height:1.48;margin-top:5px}
+#orderPane .orderCosts .kv,#orderPane .orderCosts .kv b,.orderCosts .kv,.orderCosts .kv b{font-size:13px;line-height:1.42;flex-wrap:wrap;gap:1px 8px;padding:3px 0}
+#orderOptions h3{font-size:13px;margin:12px 0 5px;font-weight:500}
+#orderOptions button{width:100%;padding:9px 8px;margin-bottom:4px;border-radius:8px;text-align:left;flex-wrap:wrap;background:#f3f6fa;font-size:13px;color:#244f86;overflow-wrap:anywhere}
+#orderOptions button.prefer{background:#dff6ef;color:#006550}
+#orderOptions button:hover{text-decoration:underline}
+#poolSubmit{margin:8px 0 0}
+#orderFeedback{font-size:13px;color:#964900}
+#orderPane .hint{font-size:12px;margin:8px 0 0}
+#orderPane .go{font-size:13px;margin-top:7px}
+.orderPaths code{display:block;border-radius:7px;background:#f2f6f9;font-size:12px;overflow-wrap:anywhere;padding:8px;margin-block:3px 9px}
+.orderConsent{justify-content:flex-start;line-height:1.45;font-size:14px;margin:12px 0}
+.orderConsent input{width:20px;height:20px;flex-shrink:0}
+@media(max-width:425px){
+ #orderPane{padding:10px}
+ .orderField input,.orderField output{font-size:20px}
+ .orderSlippage .dFilters button{padding-inline:8px}
+}

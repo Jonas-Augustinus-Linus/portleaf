@@ -159,5 +159,9 @@
   "fNoEstimate": "Estimation indisponible. Gardez votre brouillon ouvert et réessayez l’aperçu.",
   "fReprice": "L’estimation a changé. Rien n’a été publié. Revenez au brouillon pour vérifier le nouveau montant.",
   "fActual": "Total dépensé et bloqué",
-  "fLocked": "Dépôt bloqué"
+  "fLocked": "Dépôt bloqué",
+  "fThanks": "Remercier",
+  "fThanked": "Merci envoyé",
+  "fTips": "Merci reçus",
+  "fEarn": "Gagner des LEAF"
 }

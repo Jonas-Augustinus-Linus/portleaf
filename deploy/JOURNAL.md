@@ -2,9 +2,10 @@
 
 The journal is an independent Gno **development** ledger. It runs
 `gno.land/r/demo/portleaf/journal` for records, transfers and historical posts,
-`gno.land/r/demo/portleaf/forum` for new topics and replies, and
-`gno.land/r/demo/portleaf/leaf` for the [LEAF experiment](LEAF.md).
-The chain ID must be `dev`. Only the dedicated LEAF pool accepts attached coins. Changing the dashboard network affects
+`gno.land/r/demo/portleaf/forum` for new topics and replies and, on previously provisioned installations,
+`gno.land/r/demo/portleaf/leaf` for the [v1 pool](LEAF.md). The [v2 comparison](REWARDS.md) runs on scratch ledgers only.
+A new journal starts without either LEAF pool.
+The chain ID must be `dev`. Only dedicated LEAF pools accept attached coins. Changing the dashboard network affects
 public reads only. It never moves journal writes to Onyx or mainnet.
 
 ## Add the journal to an existing private installation
@@ -74,9 +75,8 @@ every step. Rehearse with disposable data before making changes.
    source and creator, closes and reopens the databases, compares the
    original records and saves a snapshot. Repeating it verifies the same
    code. An ordinary startup cannot install a missing package.
-   With the forum installed, run `/usr/local/lib/portleaf/ledgerctl journal add-leaf`
-   while stopped. The [LEAF runbook](LEAF.md) gives scope and recovery details.
-4. Start the journal. Check `/journal/leaf/state` and the issuance receipt. Verify `/journal/head` reports `dev`, persistence,
+   Leave the existing LEAF provisioning unchanged. The [v1 notes](LEAF.md) cover legacy recovery.
+4. Start the journal. For existing v1 pools check `/journal/leaf/state` and the original issuance receipt. Verify `/journal/head` reports `dev`, persistence,
    the expected main journal and `forum.realm`. Check the five boards,
    old links and proofs. Confirm that
    `/journal/estimate/general/0/10/300` returns positive gas and deposit

@@ -74,5 +74,8 @@
   "lfSession": "Your test wallet changed or expired. Refresh to continue.",
   "lfFull": "All test wallets are in use. You can still inspect receipts.",
   "lfUnknown": "Could not confirm the result. Check your wallet and latest receipts before trying again.",
-  "lfCompare": "Compare buybacks"
+  "lfCompare": "Compare buybacks",
+  "lfArchive": "LEAF v1 archive",
+  "lfV1": "Legacy balance",
+  "lfArchived": "This pool is read-only. Its tokens and receipts stay separate from LEAF v2."
 }

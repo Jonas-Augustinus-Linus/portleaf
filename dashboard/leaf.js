@@ -87,8 +87,8 @@ export async function mount(){
   if(!current())return
   let asset='GNOT',reading=false,older=false,epoch=0,updated=Date.now()
   $('foot').textContent=l('Scope')
-  $('page').innerHTML='<div class="lfTop"><span>'+l('Scope')+'</span><div class="lfActions">'+
-    '<a class="go" href="#leaf/compare">'+icon('prices',16)+l('Compare')+'</a><button id="leafRefresh">'+icon('refresh',15)+'<span></span></button></div></div>'+
+  $('page').innerHTML='<div class="lfTop"><span>LEAF v1 · '+l('Scope')+'</span><div class="lfActions">'+
+    '<a class="go" href="#leaf">LEAF v2'+icon('more',16)+'</a><a class="go" href="#leaf/compare">'+icon('prices',16)+l('Compare')+'</a><button id="leafRefresh">'+icon('refresh',15)+'<span></span></button></div></div>'+
     '<div class="lfNotice" id="lfNotice" role="status"></div>'+
     '<div class="lfLayout"><section id="lfHero"></section>'+panel('lfSplit')+panel('lfTrade',trading())+'</div>'+
     panel('lfHistory',title('lfHistory','<a class="go" data-receipt="0" href="#leaf/0">'+l('Mint')+icon('more',14)+'</a>','receipt')+
@@ -116,6 +116,7 @@ export async function mount(){
     finally{if(current())$('lfOlder').disabled=false}
   }
   function price(){
+    if(state.archived)return
     const buy=asset==='GNOT',a=buy?g:f,b=buy?f:g
     const amount=micros($('leafAmount').value)
     const q=quote(state,asset,amount)
@@ -176,7 +177,7 @@ export async function mount(){
   }
   function dismiss(){
     closeSheet()
-    history.replaceState(null,'','#leaf')
+    history.replaceState(null,'','#leaf/v1')
   }
   async function receipt(id,proof){
     const ticket=sheet(l('Proof'),waiting(),false,dismiss)
@@ -190,7 +191,7 @@ export async function mount(){
     }
   }
   async function write(body){
-    if(ui.busy||!current())return
+    if(ui.busy||!current()||state.archived)return
     epoch++
     sheet(l('Sending'),waiting('lfWait'),true)
     try{
@@ -252,6 +253,10 @@ export async function mount(){
   }
   $('leafRefresh').onclick=()=>refresh(true)
   $('lfLatest').onclick=()=>{older=false;grid(state.recent)}
+  if(state.archived){
+    $('lfTrade').innerHTML=title('lfArchive')+row('You',state.address?esc(cut(state.address)):'—')+
+      row('V1',state.address?unit(state.leaf,f):'—')+msg('lfArchived')+'<a class="go" href="#leaf">LEAF v2'+icon('more')+'</a>'
+  }
   draw(state)
   const deep=/^#leaf\/(0|[1-9][0-9]{0,11})$/.exec(location.hash)
   if(deep)await receipt(Number(deep[1]))

@@ -198,3 +198,5 @@
  #forumForm label.input-label{margin-top:10px}
 }
 @media(max-width:365px){.costTop{font-size:14px}.costRows div{gap:4px}}
+.post-end [data-tip],.rwGiven{color:#006653;display:inline-flex;align-items:center;gap:5px}
+.rwGiven{font-size:13px;min-height:34px}

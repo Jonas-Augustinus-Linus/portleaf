@@ -6,8 +6,9 @@ import hashlib
 import json
 import re
 import threading
+import time
 
-from . import chain, markets
+from . import chain, markets, listings
 from .transport import Invalid, Unavailable, fetch
 
 # Exact identities and decimal scales checked against onbloc/gno-token-resource.
@@ -23,8 +24,7 @@ TOKENS = {
              'gno.land/r/nym-wizards001/drop.WIZ': ('WIZ',6)},
     'onyx': {**COMMON,'gno.land/r/nym-bobkit001/bricks/v0.BRICK': ('BRICK',6)}
 }
-TIERS = {'100', '500', '3000', '10000'}
-POOLS = {markets.POOL, markets.POOL+'/v1'}
+TIERS, POOLS = listings.TIERS, listings.ORIGINS
 LIMIT = 100
 WINDOW = 32000
 DAY = 86400
@@ -95,44 +95,102 @@ def valuations(cache):
     return result
 
 
-def pair(key,path):
-    parts = path.split(':')
-    if (len(parts)!=3 or parts[0]>=parts[1] or parts[2] not in TIERS or
-            parts[0] not in TOKENS[key] or parts[1] not in TOKENS[key]):
+def pair(key, path, extra=None, *, pending=False):
+    parts = listings.split(path)
+    if not parts:
         return None
-    a,b = [TOKENS[key][item] for item in parts[:2]]
-    preference = ('WUGNOT','GNS','BUBBLE')
-    priority = lambda ticker: preference.index(ticker) if ticker in preference else len(preference)
-    inverse = priority(a[0])<priority(b[0])
-    base, quote = (b,a) if inverse else (a,b)
-    return {'id':hashlib.sha256(path.encode()).hexdigest()[:16], 'path':path, 'fee':int(parts[2]),
-            'base':base[0], 'quote':quote[0], 'baseDecimals':base[1], 'quoteDecimals':quote[1],
-            'inverse':inverse}
+    a, b, fee = parts
+    assets = TOKENS[key]
+    registered = extra or {}
+    def identify(token):
+        return assets.get(token) or registered.get(token) or (token.rsplit('.', 1)[1], None)
+    def priority(token):
+        return listings.ANCHORS.index(token) if token in listings.ANCHORS else len(listings.ANCHORS)
+    inverse = priority(a) < priority(b)
+    base, quote = map(identify, (b, a) if inverse else (a, b))
+    if not pending and None in (base[1], quote[1]):
+        return None
+    return dict(id=hashlib.sha256(path.encode()).hexdigest()[:16], path=path, fee=int(fee),
+                base=base[0], quote=quote[0], baseDecimals=base[1], quoteDecimals=quote[1],
+                inverse=inverse, unlisted=a not in assets or b not in assets)
 
 
-def decode(key, event):
+def price(meta, base, quote):
+    rate = Decimal(quote)/Decimal(base) * Decimal(10)**(meta['baseDecimals']-meta['quoteDecimals'])
+    return format(rate, '.12g')
+
+
+def decode(key, event, *, pending=False):
     attrs = event['attrs']
     values = {x['key']:x['value'] for x in attrs}
-    if len(values)!=len(attrs):
+    if len(values) != len(attrs):
         raise Unavailable('ambiguous')
     path = values['poolPath']
-    meta = pair(key,path)
+    meta = pair(key, path, pending=pending)
     if not meta:
         return None
-    x,y = values['token0Amount'],values['token1Amount']
+    x, y = values['token0Amount'], values['token1Amount']
     if (values.get('zeroForOne') not in ('true','false') or
             any(not re.fullmatch(r'-?[1-9][0-9]{0,18}',v) or abs(int(v))>2**63-1 for v in (x,y))
             or (int(x)>0)==(int(y)>0) or (values['zeroForOne']=='true')!=(int(x)>0)):
         raise Unavailable('amount')
-    a,b = (int(y),int(x)) if meta['inverse'] else (int(x),int(y))
-    price = Decimal(abs(b))/Decimal(abs(a)) * Decimal(10)**(meta['baseDecimals']-meta['quoteDecimals'])
-    return dict(path=path, buy=a<0, base=str(abs(a)), quote=str(abs(b)), price=format(price,'.12g'))
+    a, b = (int(y), int(x)) if meta['inverse'] else (int(x), int(y))
+    fill = dict(path=path, buy=a<0, base=str(abs(a)), quote=str(abs(b)))
+    if not meta['unlisted']:
+        fill['price'] = price(meta, abs(a), abs(b))
+    return fill
+
+
+def comparable_cost(tx):
+    """Keep only successful two-call Approve + single-pool ExactInSwapRoute samples."""
+    try:
+        if tx['success'] is not True or len(tx['messages']) != 2:
+            return None
+        approve,swap = (m['value'] for m in tx['messages'])
+        if (approve.get('func') != 'Approve' or swap.get('pkg_path') != chain.ROUTER
+                or swap.get('func') != 'ExactInSwapRoute'):
+            return None
+        events = tx['response']['events']
+        legs = [e for e in events if e and e.get('type') == 'Swap' and e.get('pkg_path') in POOLS]
+        if len(legs) != 1:
+            return None
+        fields = {item['key']:item['value'] for item in legs[0]['attrs']}
+        if fields.get('prevRealm') != chain.ROUTER or fields.get('zeroForOne') not in ('true','false'):
+            return None
+        parts = listings.split(fields['poolPath'])
+        src = parts[0 if fields['zeroForOne']=='true' else 1]
+        if approve.get('pkg_path') != src.rsplit('.',1)[0]:
+            return None
+        fee = chain.fee(tx)
+        if not 0 < fee < 1<<63:
+            return None
+        deposits = [e['fee_delta'] for e in events if e and 'fee_delta' in e]
+        locked = None
+        if deposits and all(d['denom']=='ugnot' for d in deposits):
+            value = sum(chain.integer(d['amount']) for d in deposits)
+            if value < 1<<63:
+                locked = value
+        return fee,locked
+    except markets.ERRORS + (AttributeError,):
+        return None
+
+
+def cost_range(samples):
+    if not samples:
+        return None
+    # A missing storage event cannot establish a zero deposit. Omit that range.
+    gas,locked = zip(*samples)
+    limits = lambda values: [str(min(values)),str(max(values))]
+    return dict(count=len(samples),gas=limits(gas),locked=limits(locked) if None not in locked else None)
 
 
 def query_events(key, low, high):
     q = ('{getTransactions(where:{block_height:{gt:%d lt:%d} success:{eq:true} '
-         'response:{events:{GnoEvent:{type:{eq:"Swap"}}}}} order:{heightAndIndex:DESC} limit:%d)'
-         '{block_height index hash success response{events{... on GnoEvent{pkg_path type attrs{key value}}}}}}'
+         'response:{events:{GnoEvent:{_or:[{type:{eq:"Swap"}},{type:{eq:"CreatePool"}}]}}}} '
+         'order:{heightAndIndex:DESC} limit:%d)'
+         '{block_height index hash success gas_fee{amount denom} messages{value{... on MsgCall{pkg_path func}}} '
+         'response{events{... on StorageDepositEvent{fee_delta{amount denom}} '
+         '... on GnoEvent{pkg_path type attrs{key value}}}}}}'
          %(low-1,high+1,LIMIT))
     result = chain.graph(key,q,timeout=8)['getTransactions']
     if result is None:
@@ -163,7 +221,7 @@ def block_times(key, heights):
     return stamps
 
 
-def events(key, low, high):
+def events(key, low, high, known=None):
     """Page by closed height intervals so a shared block is never double-counted."""
     entries, heights, seen = [], {low,high}, set()
     end = high
@@ -183,10 +241,18 @@ def events(key, low, high):
             if txid in seen or (h,i) in seen:
                 raise Unavailable('duplicate')
             seen.update((txid,(h,i)))
+            cost = comparable_cost(tx)
             for n, event in enumerate(tx['response']['events']):
-                if not event or event.get('type')!='Swap' or event.get('pkg_path') not in POOLS:
+                if not event or event.get('pkg_path') not in POOLS:
                     continue
-                fill = decode(key,event)
+                if event.get('type') == 'Swap':
+                    fill = decode(key,event,pending=True)
+                    if fill and cost:
+                        fill['cost'] = cost
+                elif (path := listings.created(event)):
+                    fill = dict(created=path)
+                else:
+                    continue
                 heights.add(h)
                 entries.append(dict(fill or {},height=h,index=i,event=n,hash=txid))
         if cut<low:
@@ -195,7 +261,9 @@ def events(key, low, high):
     else:
         low = end+1
         heights.add(low)
-    stamps = block_times(key,heights)
+    stamps = dict(known or {})
+    if missing := heights-stamps.keys():
+        stamps.update(block_times(key,missing))
     for entry in entries:
         t,count = stamps[entry['height']]
         if entry['index']>=count:
@@ -204,105 +272,214 @@ def events(key, low, high):
     return low,stamps[low][0],stamps[high][0],entries
 
 
-def summarize(key, top, start, end, entries):
+def balances_for(p, balances):
+    a,b,sqrt = balances
+    ratio = Decimal(sqrt*sqrt)/Decimal(1<<192)
+    if p['inverse']:
+        ratio = 1/ratio
+        a,b = b,a
+    spot = ratio * Decimal(10)**(p['baseDecimals']-p['quoteDecimals'])
+    return dict(base=a,quote=b,spot=format(spot,'.12g'))
+
+
+def summarize(key, top, start, end, entries, catalog=None):
     grouped = defaultdict(list)
+    samples = []
     omitted = 0
     for ev in sorted(entries,key=lambda e:(e['height'],e['index'],e['event']),reverse=True):
-        if not start<=ev['time']<=end:
+        if 'created' in ev or not start<=ev['time']<=end:
             continue
         if 'path' not in ev:
             omitted += 1
             continue
-        grouped[ev['path']].append({k:v for k,v in ev.items() if k!='path'})
+        if ev.get('cost'):
+            samples.append(ev['cost'])
+        grouped[ev['path']].append({k:v for k,v in ev.items() if k not in ('path','cost')})
     rows = []
-    for path, trades in grouped.items():
-        p = pair(key,path)
+    origins = catalog.created if catalog else {}
+    paths = catalog.paths if catalog else ()
+    for path in dict.fromkeys([*grouped, *origins, *paths]):
+        p = pair(key, path, catalog.tokens if catalog else {}, pending=True)
+        trades = grouped[path]
+        if not p:
+            omitted += len(trades)
+            continue
+        source = origins.get(path)
+        if source:
+            p['created'] = {k:source[k] for k in ('height','time','hash')}
+        pending = None in (p['baseDecimals'], p['quoteDecimals'])
+        if not pending and catalog and catalog.ready and path in catalog.spots:
+            p['inventory'] = balances_for(p,catalog.spots[path])
+        if pending:
+            omitted += len(trades)
+            trades = []
+        for trade in trades:
+            if 'price' not in trade:
+                trade['price'] = price(p, trade['base'], trade['quote'])
         volume = sum(int(t['quote']) for t in trades)
-        high, low = max(Decimal(t['price']) for t in trades), min(Decimal(t['price']) for t in trades)
+        prices = [Decimal(t['price']) for t in trades]
         change = None
-        if len(trades)>1:
-            change = format(100*(Decimal(trades[0]['price'])/Decimal(trades[-1]['price'])-1),'.7g')
-        rows.append(dict(p, last=trades[0]['price'], time=trades[0]['time'], change=change,
-                         high=str(high), low=str(low), volume=str(volume), count=len(trades),
-                         buys=sum(t['buy'] for t in trades), trades=trades))
-    rows.sort(key=lambda p:(-p['count'],-p['time'],p['id']))
+        if len(prices)>1:
+            change = format(100*(prices[0]/prices[-1]-1),'.7g')
+        rows.append(dict(p, last=trades[0]['price'] if trades else None,
+                         time=trades[0]['time'] if trades else None, change=change,
+                         high=str(max(prices)) if prices else None, low=str(min(prices)) if prices else None,
+                         volume=str(volume), count=len(trades), buys=sum(t['buy'] for t in trades), trades=trades,
+                         tapeKey=hashlib.sha256(json.dumps(trades,sort_keys=True).encode()).hexdigest()[:16]))
+    rows.sort(key=lambda p:(-p['count'],-(p['time'] or p.get('created',{}).get('time',0)),p['id']))
     version = hashlib.sha256(json.dumps(rows, separators=(',',':'), sort_keys=True).encode()).hexdigest()[:24]
     return {'chain':top['chain'],'version':version,'height':top['indexed'],'time':end,'start':start,
-            'partial':end-start<DAY,'omitted':omitted,'pairs':rows}
+            'partial':end-start<DAY,'omitted':omitted,'pairs':rows,'directCosts':cost_range(samples),
+            'oldest':min((r['time'] for r in entries if r['time']>=start), default=None),
+            'directoryTime':catalog.stamp if catalog else None,
+            'directory':bool(catalog and catalog.ready), 'directoryHeight':catalog.height if catalog else None,
+            'bounded':bool(catalog and catalog.bounded) or len(origins)>=listings.LIMIT}
+
+
+def board(data, focus=None):
+    """Lightweight view. The visible pool gets a tape. All other tapes stay in shared memory."""
+    pairs = data['pairs']
+    if not any(p['id'] == focus for p in pairs):
+        focus = pairs[0]['id'] if pairs else None
+    return dict(data, pairs=[p if p['id'] == focus else {k:v for k,v in p.items() if k != 'trades'}
+                            for p in pairs])
 
 
 class Markets:
-    def __init__(self):
+    def __init__(self, *, discover=False):
         self.locks = {k:threading.Lock() for k in chain.NETWORKS}
         self.recent = {}
         self.listed = {}
+        self.pause = {}
+        self.catalogs = {k:listings.Catalog() for k in chain.NETWORKS} if discover else {}
+
+    def opening(self,key,top):
+        """Cold start can show the native directory before fetching trade history."""
+        if (key in self.recent or key in self.pause or not top.get('height') or
+                top.get('cachedStale') or top.get('indexOnly') or not top.get('indexed')):
+            return
+        with self.locks[key]:
+            if key in self.recent or key not in self.catalogs:
+                return
+            catalog = self.catalogs[key]
+            catalog.refresh(key,top['height'],top['time'])
+            if not catalog.ready or not catalog.paths:
+                return
+            catalog.update(key,[],TOKENS[key],top['height'])
+            end = top['blocks'][0][1]
+            result = summarize(key,top,end,end,[],catalog)
+            result.update(loadingTape=True,noTape=True)
+            return self.publish(key,result)
 
     def read(self,key,top):
-        high = top.get('indexed')
-        if not high or top.get('cachedStale') or top['chain']!=chain.network(key)['id']:
+        if top.get('cachedStale') or top['chain'] != chain.network(key)['id']:
             raise Unavailable('stale')
         with self.locks[key]:
             previous = self.recent.get(key)
-            if previous and previous[0]==high:
-                return previous[3]
-            if previous and 0<high-previous[0]<1200 and len(previous[2])<500:
-                # The shared head includes transaction counts. An uninterrupted run
-                # of empty blocks advances time without re-querying event history.
-                start = previous[1]
-                join = True
-                span = high-previous[0]
-                fresh = top['blocks'][:span]
-                if (len(fresh)==span and all(h==high-i and count==0 for i,(h,_,count) in enumerate(fresh))):
-                    end,rows = fresh[0][1], []
+            high, rpc = top.get('indexed'), top.get('height')
+            if previous and previous[0] == high:
+                return self.publish(key,previous[3])
+            catalog = self.catalogs.get(key)
+            incremental = previous and high and 0 < high-previous[0] < 1200 and len(previous[2]) < 500
+            height,stamp = rpc,top.get('time')
+            try:
+                if not high or time.monotonic() < self.pause.get(key,0):
+                    raise Unavailable('index')
+                if incremental:
+                    start, end, rows = self.advance(key, previous, high, top)
+                    if catalog:
+                        catalog.refresh(key,height,stamp,gap=any(row['height']>previous[0] and
+                                ('path' in row or 'created' in row) for row in rows))
+                elif catalog:
+                    with ThreadPoolExecutor(2) as jobs:
+                        init = jobs.submit(catalog.refresh,key,height,stamp,gap=bool(previous))
+                        _,start,end,rows = events(key,max(1,high-WINDOW+1),high)
+                        init.result()
                 else:
-                    first,since,end,rows = events(key,previous[0]+1,high)
-                    if since > end or since < previous[3]['time']:
-                        raise Unavailable('clock')
-                    if first != previous[0]+1:
-                        # An incremental query that hit the page cap left a gap.
-                        # Drop the older fills so coverage is never overstated.
-                        start,join = since,False
-                if join:
-                    if end < previous[3]['time']:
-                        raise Unavailable('clock')
-                    rows += previous[2]
-            else:
-                _,start,end,rows = events(key,max(1,high-WINDOW+1),high)
-            if abs(top['blocks'][0][1]-end)>1 or start>end:
-                raise Unavailable('clock')
+                    _,start,end,rows = events(key,max(1,high-WINDOW+1),high)
+                if abs(top['blocks'][0][1]-end)>1 or start>end:
+                    raise Unavailable('clock')
+            except markets.ERRORS as err:
+                # Preserve a good cache on a transient upstream failure. With no
+                # usable index, still expose the native pool tree and dry quotes.
+                if not catalog or not rpc:
+                    raise
+                if high and key not in self.pause:
+                    self.pause[key] = time.monotonic()+max(30, getattr(err, 'delay', 0))
+                if previous and 0 <= top['time']-previous[3]['time'] <= 90:
+                    raise Unavailable('stale') from None
+                catalog.refresh(key,rpc,top['time'])
+                if not catalog.ready:
+                    raise Unavailable('directory') from None
+                catalog.update(key,[],TOKENS[key],rpc)
+                result = summarize(key,dict(top,indexed=rpc),top['time'],top['time'],[],catalog)
+                result['noTape'] = True
+                return self.publish(key,result)
+            finally:
+                if self.pause.get(key,0) <= time.monotonic():
+                    self.pause.pop(key,None)
             start = max(start,end-DAY)
             rows = [v for v in rows if v['time']>=start]
-            result = summarize(key,top,start,end,rows)
-            self.listed[key] = {pair['id']:pair for pair in result['pairs']}
+            if catalog:
+                catalog.update(key,rows,TOKENS[key],height)
+            result = self.publish(key,summarize(key,top,start,end,rows,catalog))
             self.recent[key] = high,start,rows,result
             return result
 
+    @staticmethod
+    def advance(key, previous, high, top):
+        first_height, start, saved, old = previous
+        span = high-first_height
+        fresh = top['blocks'][:span]
+        if len(fresh)==span and all(h==high-i and count==0 for i,(h,_,count) in enumerate(fresh)):
+            end,rows = fresh[0][1], []
+        else:
+            stamps = {h:(t, n) for h,t,n in fresh}
+            first,since,end,rows = events(key,first_height+1,high,stamps)
+            if since > end or since < old['time']:
+                raise Unavailable('clock')
+            if first != first_height+1:
+                return since,end,rows
+        if end < old['time']:
+            raise Unavailable('clock')
+        return start,end,rows+saved
+
+    def publish(self,key,result):
+        listed = {p['id']:p for p in result['pairs']}
+        if len(listed)!=len(result['pairs']):
+            raise Unavailable('ambiguous')
+        self.listed[key] = listed
+        return result
+
     def selected(self,key,ident):
         chain.network(key)
+        if type(ident) is not str:
+            raise Invalid('pair')
         p = self.listed.get(key,{}).get(ident)
         if not p:
             raise Invalid('pair')
         return p
 
+    def tape(self,key,ident):
+        p = self.selected(key,ident)
+        return dict(chain=chain.network(key)['id'], id=p['id'], path=p['path'], tapeKey=p['tapeKey'], trades=p['trades'])
 
-def reserves(key,p):
-    """Current on-chain holdings. These are pool token balances, not dollar liquidity or TVL."""
-    if not p or p['id']!=pair(key,p['path'])['id']:
+
+def reserves(key,p,head=None):
+    """One VM call for both balances and the spot. The head is an observation."""
+    if (not p or not listings.split(p['path']) or
+            p['id'] != hashlib.sha256(p['path'].encode()).hexdigest()[:16] or
+            None in (p['baseDecimals'],p['quoteDecimals'])):
         raise Invalid('pair')
-    head = chain.tip(key, strict=False)  # Historical balances for display at this specific block.
-    def scalar(method):
-        return chain.query(key,'vm/qeval',f'{markets.POOL}.{method}("{p["path"]}")',head['height']).strip()
-    def balance(which):
-        match = re.fullmatch(r'\(([0-9]{1,19}) int64\)\s+\(undefined\)',scalar('GetBalanceToken'+which))
-        if not match or int(match[1])>=1<<63:
-            raise Unavailable('liquidity')
-        return match[1]
-    with ThreadPoolExecutor(3) as pool:
-        a,b = [pool.submit(balance,i) for i in ('0','1')]
-        sqrt = markets._positive(markets._scalar(scalar('GetSlot0SqrtPriceX96')),160)
-        ratio = Decimal(sqrt*sqrt)/Decimal(1<<192)
-        if p['inverse']:
-            ratio = 1/ratio
-            a,b = b,a
-        spot = ratio * Decimal(10)**(p['baseDecimals']-p['quoteDecimals'])
-        return {**head,'id':p['id'],'base':a.result(),'quote':b.result(),'spot':format(spot,'.12g')}
+    head = head or chain.tip(key, strict=False)
+    if head['chain'] != chain.network(key)['id'] or not head['height']:
+        raise Unavailable('network')
+    expr = (markets.POOL + '.func()(int64,int64,string){p:="'+p['path']+'";'
+            'a,b,e:=GetBalances(p);s,f:=GetSlot0SqrtPriceX96(p);'
+            'if e!=nil||f!=nil{panic("pool")};return a,b,s}()')
+    raw = chain.query(key,'vm/qeval',expr,head['height']).strip()
+    m = re.fullmatch(r'\(([0-9]{1,19}) int64\)\s+\(([0-9]{1,19}) int64\)\s+\("([0-9]{1,49})" string\)',raw)
+    if not m or any(int(v)>=1<<63 for v in m.groups()[:2]):
+        raise Unavailable('liquidity')
+    balances = balances_for(p,(m[1],m[2],markets._positive(m[3],160)))
+    return dict(chain=head['chain'],time=head['time'],height=head['height'],id=p['id'],**balances)

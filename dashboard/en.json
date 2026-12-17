@@ -1,6 +1,6 @@
 {
   "leaf": "Transparency",
-  "tryLeaf": "Test a LEAF buyback and burn",
+  "tryLeaf": "Swap and earn LEAF on dev",
   "home": "Home",
   "dash": "Overview",
   "wallet": "Wallet",
@@ -148,7 +148,7 @@
   "poolNote": "GnoSwap pool fee tier 0.30%. Routing fees may apply.",
   "reviewSwap": "Review swap",
   "aboutTrade": "Before you swap",
-  "exactPool": "This quote uses the WUGNOT and GNS pool on the selected chain. It covers one route and may change. WUGNOT is wrapped GNOT. Keep native GNOT for fees. Router fees may also apply.",
+  "exactPool": "This shortcut uses the WUGNOT and GNS pool. DEX offers direct quotes for other pools. WUGNOT is wrapped GNOT. Keep GNOT for fees.",
   "approval": "Two calls in one transaction. Approve exactly the input amount, then swap through the GnoSwap router.",
   "deadline": "Deadline",
   "prices": "Prices",
@@ -299,7 +299,7 @@
   "chooseToken": "Select a token",
   "gnsToken": "GnoSwap token",
   "wrappedToken": "GNOT ready to swap",
-  "pairScope": "Only this verified route is available for swaps here.",
+  "pairScope": "For more tokens and fee tiers, choose a pool on DEX.",
   "swapSettings": "Swap details",
   "poolDiff": "Rate vs. pool, fees included",
   "minHelp": "If the output falls below the minimum, the swap fails. Network fees may still apply.",
@@ -338,5 +338,6 @@
   "indexUse": "Activity and DEX trades use the indexer. Balances use RPC.",
   "rpcMissing": "RPC unavailable",
   "browserLanguage": "Browser language",
-  "marketCap": "Market cap"
+  "marketCap": "Market cap",
+  "allPools": "Explore all pools on DEX"
 }

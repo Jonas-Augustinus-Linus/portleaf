@@ -79,7 +79,7 @@ The build includes the MIT notice and embeds both script and style hashes in the
 
 ## Private dashboard update checklist
 
-Use the [journal upgrade](JOURNAL.md#upgrade-an-existing-journal) for an existing ledger that needs the [LEAF pool](LEAF.md). That change also requires a stopped journal worker and a verified cold backup. The steps below cover subsequent dashboard-only releases.
+The [journal upgrade](JOURNAL.md#upgrade-an-existing-journal) preserves already installed [v1 pools](LEAF.md). The [v2 experiments](REWARDS.md) use ephemeral or temporary test data only. There is no v2 provisioning command for a site. The steps below cover subsequent dashboard-only releases.
 
 - Compare the candidate commit with the deployed version. Check local test results and any review or CI status separately. Run `python3 -B tools/check_preview.py --full` on a separate development machine with free loopback ports.
 - Record the current dashboard link, the three ledger process IDs and the exact JSON for a known test receipt. Confirm the gateway still serves only private HTTPS. There is no database or ledger migration for Drive backups.

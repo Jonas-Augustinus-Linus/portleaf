@@ -43,7 +43,7 @@ def exercise():
         for name,body in files.items():
             (root/'leaf'/name).write_text(body)
         with patch.object(leaf_node,'ROOT',root):
-            fresh(root,'journal',key)
+            fresh(root,'journal',key,pool_fixture='v1')
 
         @contextmanager
         def open_copy(name):

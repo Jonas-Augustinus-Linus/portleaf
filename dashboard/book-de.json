@@ -159,5 +159,9 @@
   "fNoEstimate": "Kosten derzeit nicht verfügbar. Lass den Entwurf offen und versuche die Vorschau erneut.",
   "fReprice": "Die Schätzung hat sich geändert. Es wurde nichts veröffentlicht. Prüfe den neuen Betrag im Entwurf.",
   "fActual": "Verbraucht und gebunden",
-  "fLocked": "Gebundenes Pfand"
+  "fLocked": "Gebundenes Pfand",
+  "fThanks": "Danken",
+  "fThanked": "Gedankt",
+  "fTips": "Dank",
+  "fEarn": "LEAF sammeln"
 }

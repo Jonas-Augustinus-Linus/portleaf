@@ -15,6 +15,8 @@ import subprocess
 import threading
 import time
 
+from port import UnfundedDraft
+
 COOKIE_AGE = 90 * 86400
 ADDRESS = re.compile(r'g1[a-z0-9]{38}')
 TOKEN = re.compile(r'[a-f0-9]{64}')
@@ -176,6 +178,11 @@ class Ledger:
                 owners = session_owners(folder, json.loads(data))
                 require(TOKEN.fullmatch(hashed) and not owners.intersection(known), 'ambiguous session')
                 known.update(owners)
+            self.has_rewards = bool(self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='rewards'").fetchone())
+            if self.has_rewards:
+                require(folder == 'journal' and self.db.execute('SELECT version FROM rewards').fetchall() == [(2,)],
+                        'invalid LEAF rewards ledger')
             self.has_leaf = bool(self.db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='leaf_sessions'").fetchone())
             if self.has_leaf:
@@ -240,6 +247,7 @@ class Ledger:
                     self.txhash(self.block(node, saved), saved) == digest, 'chain rolled back')
         else:
             self.checkpoint(height, self.txhash(self.block(node, height), height))
+        self.retry_cleanup(node)
         self.recover_upload(node)
 
     def begin_upload(self, who, ident, rev, sha):
@@ -256,12 +264,46 @@ class Ledger:
             row = self.db.execute('SELECT who,file,revision,digest FROM upload').fetchone()
         if not row:
             return
+        if self._close_draft(node, row):
+            self.finish_upload()
+            return
+        # Older releases could spend the last available gas on Begin/Append.
+        # Retain that exact marker without monopolizing the sole writer slot.
+        # The insert and the deletion are committed together. No balance is
+        # topped up, and the original on-chain draft still belongs to who.
+        with self.transaction() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS pending_cleanup('
+                       'who TEXT PRIMARY KEY, file TEXT UNIQUE, revision INTEGER, digest TEXT)')
+            db.execute('INSERT INTO pending_cleanup VALUES(?,?,?,?)', row)
+            db.execute('DELETE FROM upload')
+
+    def retry_cleanup(self, node, who=None):
+        """Retry on startup or before that owner writes again. Never sign as another user."""
+        with self.lock:
+            if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                                   "AND name='pending_cleanup'").fetchone():
+                return
+            sql = 'SELECT who,file,revision,digest FROM pending_cleanup'
+            if who is None:
+                rows = self.db.execute(sql).fetchall()
+            else:
+                rows = self.db.execute(sql+' WHERE who=?', (who,)).fetchall()
+        for row in rows:
+            if self._close_draft(node, row):
+                with self.transaction() as db:
+                    db.execute('DELETE FROM pending_cleanup WHERE who=? AND file=? AND revision=? AND digest=?', row)
+
+    @staticmethod
+    def _close_draft(node, row):
         who, ident, rev, sha = row
         require(ADDRESS.fullmatch(who) and re.fullmatch('[a-f0-9]{32}', ident) and
                 1 <= rev <= 2147483647 and TOKEN.fullmatch(sha), 'invalid upload journal')
         draft = node.draft(ident)
         if draft:
             require((draft['owner'], draft['revision'], draft['digest']) == (who, rev, sha), 'draft conflict')
-            node._call(who, 'Cancel', ident, rev, sha)
+            try:
+                node._call(who, 'Cancel', ident, rev, sha)
+            except UnfundedDraft:
+                return False
             require(node.draft(ident) is None, 'draft still open')
-        self.finish_upload()
+        return True

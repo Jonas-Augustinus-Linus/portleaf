@@ -112,7 +112,7 @@ def export_dev(node, sessions, folder, destination, new_key):
                                                              evidence=evidence)))
 
 
-def prepare(root, folder, key, source):
+def prepare(root, folder, key, source, *, pool_fixture=None):
     root = private(root)
     live = root / 'live'
     require(not live.exists() and not live.is_symlink(), 'live ledger already exists')
@@ -137,10 +137,18 @@ def prepare(root, folder, key, source):
                     db.execute('INSERT INTO sessions VALUES(?,?,?)', (hashed, encode(value).decode(), expiry))
         finally:
             db.close()
+        # Only isolated test tools request a seeded pool. Ordinary journal init and
+        # import must not commit a supply choice to an existing or future site.
+        require(pool_fixture is None or (folder == 'journal' and pool_fixture in ('v1', 'v2')),
+                'invalid development pool fixture')
         # The first boot is the only one allowed to create the disk databases.
         for first in (True, False):
             ledger = Ledger(stage, folder, key, bootstrap=first)
-            node = JournalNode(ledger=ledger, install=first, leaf=True) if folder == 'journal' else node_class(folder)(ledger=ledger)
+            if folder == 'journal':
+                node = JournalNode(ledger=ledger, install=first, leaf=pool_fixture == 'v1',
+                                   rewards=pool_fixture == 'v2')
+            else:
+                node = node_class(folder)(ledger=ledger)
             try:
                 actual = snapshot(node, folder, ledger.owners)
                 require(actual == record['evidence'], 'restored ledger differs from source')
@@ -174,7 +182,7 @@ def sync_tree(path):
         sync_dir(root)
 
 
-def fresh(root, folder, key, *, examples=True):
+def fresh(root, folder, key, *, examples=True, pool_fixture=None):
     # Explicitly requested for a NEW installation. Never called by the workers.
     require(not (private(root) / 'live').exists(), 'refusing to replace live data')
     with tempfile.TemporaryDirectory(dir=root, prefix='initial-') as tmp:
@@ -191,7 +199,7 @@ def fresh(root, folder, key, *, examples=True):
             export_dev(node, {}, folder, source, key)
         finally:
             node.close()
-        return prepare(root, folder, key, source)
+        return prepare(root, folder, key, source, pool_fixture=pool_fixture)
 
 
 def file_digests(directory):
@@ -241,6 +249,7 @@ def add_leaf(root, key):
     node = JournalNode(ledger=ledger)
     try:
         before = snapshot(node, 'journal', ledger.owners)
+        require(ledger.has_leaf or not ledger.has_rewards, 'cannot add v1 after rewards')
         pool = LeafPool(node, install=True)
         expected = leaf_digest(pool, ledger.owners)
         require(before == snapshot(node, 'journal', ledger.owners), 'original journal changed')
@@ -255,11 +264,18 @@ def add_leaf(root, key):
 
 def verify_live(root, folder, key):
     ledger = Ledger(root, folder, key)
-    node = JournalNode(ledger=ledger, leaf=True) if ledger.has_leaf else node_class(folder)(ledger=ledger)
+    if folder == 'journal':
+        node = JournalNode(ledger=ledger, leaf=ledger.has_leaf, rewards=ledger.has_rewards)
+    else:
+        node = node_class(folder)(ledger=ledger)
     try:
         data = snapshot(node, folder, ledger.owners)
         result = dict(ledger=folder, signers=len(ledger.owners), files=len(data['files']),
                       proofs=len(data['proofs']), digest=hashlib.sha256(encode(data)).hexdigest())
+        if ledger.has_rewards:
+            state = node.rewards.state()
+            result.update(rewardsDigest=leaf_digest(node.rewards, ledger.owners),
+                          rewardsFills=state['swaps'], rewardsThanks=state['tips'])
         if ledger.has_leaf:
             result.update(leafDigest=leaf_digest(node.leaf, ledger.owners), leafSwaps=node.leaf.state()['count'])
         return result

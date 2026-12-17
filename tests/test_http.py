@@ -3,6 +3,7 @@ import urllib.request as net
 from urllib.error import HTTPError
 import threading, json, http.cookiejar, base64
 from server import make_server
+from port import DEV_FEE, upload_budget, upload_terms
 
 class HTTP(unittest.TestCase):
     @classmethod
@@ -29,10 +30,21 @@ class HTTP(unittest.TestCase):
         state=post('start',{})
         self.assertTrue(state['address'].startswith('g1'))
         self.assertEqual(state['address'],post('start',{})['address'])
+        terms=state['uploadTerms']
+        self.assertEqual(terms,dict(upload_terms(),balance=terms['balance']))
         with net.urlopen(self.url+'/api/state') as r:
-            self.assertIsNone(json.load(r)['address'])
+            visitor=json.load(r)
+            self.assertIsNone(visitor['address'])
+            self.assertNotIn('uploadTerms',visitor)
         text='Olá 안녕하세요'.encode()
         saved=post('files',dict(name='note.txt',mime='text/plain',data=base64.b64encode(text).decode()))
+        cost=saved['state']['activity'][0]['cost']
+        self.assertEqual(cost['fee'],3*DEV_FEE)
+        self.assertGreater(cost['deposit'],len(text)*100)
+        self.assertEqual(cost['debit'],cost['fee']+cost['deposit'])
+        self.assertEqual(cost['debit'],terms['balance']-saved['state']['uploadTerms']['balance'])
+        self.assertEqual(saved['debit'],cost['debit'])
+        self.assertLess(saved['debit'],upload_budget(len(text)))
         path='/'+saved['file']['id']+'/1'
         with a.open(self.url+'/api/content'+path) as r:
             self.assertEqual(r.read(),text)

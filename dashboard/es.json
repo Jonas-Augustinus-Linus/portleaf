@@ -1,6 +1,6 @@
 {
   "leaf": "Transparencia",
-  "tryLeaf": "Probar la recompra y quema de LEAF",
+  "tryLeaf": "Intercambiar y acumular LEAF en pruebas",
   "home": "Inicio",
   "dash": "Resumen",
   "wallet": "Cartera",
@@ -148,7 +148,7 @@
   "poolNote": "Nivel de comisión de GnoSwap del 0,30 %. Puede haber gastos de ruta.",
   "reviewSwap": "Revisar intercambio",
   "aboutTrade": "Antes del intercambio",
-  "exactPool": "La estimación usa un único pool WUGNOT y GNS. Puede variar. WUGNOT es GNOT envuelto. Reserva GNOT nativo para el gas. Puede haber comisiones del router.",
+  "exactPool": "Este acceso usa el pool WUGNOT y GNS. Consulta otros pools en DEX. WUGNOT es GNOT envuelto. Reserva GNOT para las comisiones.",
   "approval": "Dos llamadas en una transacción. Autoriza el importe exacto y luego intercambia con GnoSwap.",
   "deadline": "Vencimiento",
   "prices": "Precios",
@@ -299,7 +299,7 @@
   "chooseToken": "Elegir token",
   "gnsToken": "Token de GnoSwap",
   "wrappedToken": "GNOT para intercambiar",
-  "pairScope": "Solo puedes intercambiar este par verificado aquí.",
+  "pairScope": "Elige un pool en DEX para ver más tokens y comisiones.",
   "swapSettings": "Detalles",
   "poolDiff": "Diferencia con el pool, con comisiones",
   "minHelp": "Si recibes menos del mínimo, la operación falla. Puede haber gastos de red.",
@@ -338,5 +338,6 @@
   "indexUse": "La actividad y las operaciones DEX proceden del indexador y los saldos del RPC.",
   "rpcMissing": "RPC no disponible",
   "browserLanguage": "Idioma del navegador",
-  "marketCap": "Capitalización"
+  "marketCap": "Capitalización",
+  "allPools": "Ver todos los pools en DEX"
 }

@@ -74,5 +74,8 @@
   "lfSession": "La cartera de prueba cambió o caducó. Actualiza la página.",
   "lfFull": "Todas las carteras de prueba están en uso. Puedes consultar los recibos.",
   "lfUnknown": "No se pudo confirmar el resultado. Comprueba tu cartera y los últimos recibos antes de reintentar.",
-  "lfCompare": "Comparar recompras"
+  "lfCompare": "Comparar recompras",
+  "lfArchive": "Archivo LEAF v1",
+  "lfV1": "Saldo anterior",
+  "lfArchived": "Este fondo es de solo lectura. Sus tokens y recibos siguen separados de LEAF v2."
 }

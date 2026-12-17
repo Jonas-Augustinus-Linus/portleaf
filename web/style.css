@@ -64,6 +64,15 @@ nav .active{color:#fff}
 .rates{display:grid;gap:8px;font-size:14px;margin:18px 1px}
 .rates .row{align-items:baseline}
 .rates strong{font-weight:500;text-align:right}
+.file-cost{margin:14px 0;padding:13px 14px;border:1px solid #d3dfed;border-radius:12px;font-size:14px;font-variant-numeric:tabular-nums}
+.file-cost>b{font-size:12px;letter-spacing:.04em;color:#205696}
+.file-cost .rates{margin:10px 0 0}
+.file-cost .row>span{min-width:0;overflow-wrap:anywhere}
+.file-cost strong{flex-shrink:0}
+.file-cost .rates:last-child .row:last-child strong{font-weight:700}
+.file-cost details{margin-top:12px;border-top:1px solid #d3dfed;padding-top:10px}
+.file-cost summary{color:#205696;cursor:pointer}
+.file-cost .hint{margin-bottom:0}
 .exchange .main{min-height:49px}
 .disclaimer{margin-top:14px;font-size:13px;color:var(--muted);text-align:center}
 .feed{margin-top:35px}

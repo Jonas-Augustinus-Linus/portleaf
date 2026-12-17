@@ -1,0 +1,62 @@
+{
+  "en": {
+    "liteMarket": "Pool explorer",
+    "liteAuto": "Auto-refresh",
+    "liteAbout": "Prices and balances come directly from GnoSwap. Holdings are the second token in the pool. Actual quotes depend on the price range and fees.",
+    "liteFirst": "New means first seen on this device after the initial check.",
+    "liteSource": "Read-only · No wallet",
+    "liteNoHistory": "The selected public node receives the pool and quote requests. The last public snapshot and stars stay in this browser where storage is available.",
+    "liteLive": "Live",
+    "liteCached": "Saved on device",
+    "liteSelect": "Select a pool",
+    "liteBounded": "Limited list. Up to 64 pools and balances for the first 16 when available."
+  },
+  "de": {
+    "liteMarket": "Pool-Übersicht",
+    "liteAuto": "Auto-Update",
+    "liteAbout": "Preise und Bestände direkt von GnoSwap. Der Bestand bezieht sich auf den zweiten Token. Die Schätzung hängt vom Preisbereich und von den Gebühren ab.",
+    "liteFirst": "Neu bezeichnet hier erstmals nach dem ersten Abruf erkannte Pools.",
+    "liteSource": "Nur Ansicht · Ohne Wallet",
+    "liteNoHistory": "Der öffentliche Knoten erhält Pool- und Kursanfragen. Letzter Stand und Favoriten werden nach Möglichkeit nur im Browser gespeichert.",
+    "liteLive": "Live",
+    "liteCached": "Lokaler Stand",
+    "liteSelect": "Pool wählen",
+    "liteBounded": "Bis zu 64 Pools. Bestände der ersten 16, sofern verfügbar."
+  },
+  "es": {
+    "liteMarket": "Explorador de pools",
+    "liteAuto": "Actualización auto",
+    "liteAbout": "Precios y saldos de GnoSwap. El saldo es del segundo token. La cotización depende del rango de precios y las comisiones.",
+    "liteFirst": "Nuevo indica un pool detectado en este dispositivo tras la primera consulta.",
+    "liteSource": "Solo consulta · Sin cartera",
+    "liteNoHistory": "El nodo público recibe las consultas. La última lectura y los favoritos solo se guardan en este navegador si es posible.",
+    "liteLive": "En vivo",
+    "liteCached": "Datos guardados",
+    "liteSelect": "Elige un pool",
+    "liteBounded": "Hasta 64 pools. Saldos de los primeros 16 si están disponibles."
+  },
+  "fr": {
+    "liteMarket": "Explorateur de pools",
+    "liteAuto": "Actualisation auto",
+    "liteAbout": "Cours et soldes lus sur GnoSwap. Le solde porte sur le second jeton. Le montant dépend de la plage de prix et des frais.",
+    "liteFirst": "Nouveau indique un pool détecté ici après la première lecture.",
+    "liteSource": "Lecture seule · Sans portefeuille",
+    "liteNoHistory": "Le nœud public reçoit les demandes de pools et d’estimations. Le dernier relevé et les favoris sont conservés dans le navigateur si possible.",
+    "liteLive": "En direct",
+    "liteCached": "Relevé local",
+    "liteSelect": "Choisissez un pool",
+    "liteBounded": "Liste limitée à 64 pools. Soldes des 16 premiers selon disponibilité."
+  },
+  "ko": {
+    "liteMarket": "풀 탐색기",
+    "liteAuto": "자동 새로고침",
+    "liteAbout": "GnoSwap에서 가격과 잔액을 직접 읽습니다. 보유량은 풀의 두 번째 토큰 수량입니다. 실제 견적은 가격 구간과 수수료에 따라 달라집니다.",
+    "liteFirst": "신규는 첫 조회 이후 이 기기에서 처음 발견한 풀입니다.",
+    "liteSource": "조회 전용 · 지갑 연결 없음",
+    "liteNoHistory": "선택한 공개 노드로 풀과 견적 조회 요청을 보냅니다. 브라우저 저장소를 쓸 수 있으면 마지막 공개 데이터와 관심 목록을 이곳에만 보관합니다.",
+    "liteLive": "실시간",
+    "liteCached": "기기에 저장한 자료",
+    "liteSelect": "풀을 선택하세요",
+    "liteBounded": "목록은 최대 64개입니다. 잔액은 조회 가능한 경우 첫 16개까지만 표시합니다."
+  }
+}

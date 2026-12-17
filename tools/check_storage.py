@@ -26,7 +26,7 @@ from durable import COOKIE_AGE, Ledger
 from gateway import make_gateway
 from ledger_admin import export_dev, prepare, restore as restore_backup
 from native_node import NativeNode
-from port import DevNode
+from port import DEV_FEE, DevNode
 from tools.local_dev import spare
 
 
@@ -226,6 +226,10 @@ def exercise(root):
         balances = verify(url)
         interrupt_upload(url, root, lab, d, drive['file'])
     print('PASS restored latest transaction and interrupted a multipart revision', flush=True)
+    # The checkpoint watcher cuts power after Begin, before any Append.
+    # The persisted v2, activity and deposit must survive unchanged. Begin and
+    # the recovery Cancel each pay one fee, visible in the dev balance now.
+    account['uploadTerms']['balance'] -= 2 * DEV_FEE
     with stack(root) as (url, _, _):
         check(all(state_equal(x,y) for x,y in zip(verify(url), balances)), 'balance mismatch')
         row = request(url, '/api/files', dict(updated, expected=2, data='b2s='), d)

@@ -1,7 +1,7 @@
 {
   "cpBack": "LEAF-Pool",
   "cpTitle": "Rückkäufe vergleichen",
-  "cpIntro": "Messungen auf separaten Entwicklungsketten. Der aktuelle Pool kauft und verbrennt LEAF bei jedem Tausch.",
+  "cpIntro": "Früherer v1-Test. Der v2-Pool bündelt Rückkäufe bis 0,01 TEST GNOT oder 10 Ausführungen.",
   "cpOrders": "Auftragsfolge",
   "cpThreshold": "Rückkaufschwelle · TEST GNOT",
   "cpMixed": "130 Swaps · 69 Käufe, 61 Verkäufe",

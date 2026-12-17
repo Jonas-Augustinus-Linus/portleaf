@@ -1,17 +1,38 @@
 # Portleaf
 
-A lightweight dashboard for Gno.land. Browse live blocks, market pairs and project news before connecting a wallet. Inspect an actual transaction, check a file against its receipt or use a separate development chain for practice. On your first visit, the site chooses the first supported browser language in preference order, falling back to English. It also supports Korean, French, German and Spanish. A language you choose in the menu takes priority on future visits. Choose **Browser language** to clear the preference. A supported link setting like `?lang=fr` overrides the language for that visit without changing the saved choice.
+**Which version of a file did someone pay for?** A payment hash tells you that money moved. Portleaf connects that payment to a particular document, even after the document changes. A client can check the file before paying and use the same receipt to check it again later.
+
+[Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Explore the Gno realm](native/) · [Run locally](#try-it-locally)
+
+## Try it in a minute
+
+1. Download the [sample video](examples/Orbit.mp4). In **Payment requests**, choose **Create two test wallets**. The demo runs on a separate Gno development chain and needs no extension.
+2. With wallet A, choose **Record a file fingerprint** and select the video. **Save fingerprint only** records a 134-byte description of this sample. The video and its original filename stay on your device. Keep your copy.
+3. Enter **2.50** test GNOT, review the request and create it. Use **Check document** to compare the video. A change to a single byte produces a mismatch, even when the filename stays the same.
+4. Switch to wallet B and choose **Pay with test GNOT**. Open **Gnoweb** on the receipt and compare the amount, document revision and block. Download **JSON** to check it again under **Wallet → Find receipt**.
+
+Use sample data only. Test history is shared and can be reset. A hash can reveal that someone has a copy of a known file. It cannot restore a file or prove its authorship.
+
+## What runs on Gno
+
+The [native realm](docs/realm.md) owns the file history, request state and payment checks. The reference binds the chain, realm, request ID, recipient, amount, timestamps and pinned document revision with its digest. The realm checks the exact funds and forwards them to the recipient once. Its own `Render` function produces a readable receipt and machine-readable views without a separate database.
+
+The [dashboard](https://portleaf.pages.dev/) reads public blocks, GnoSwap pools and transaction receipts. Practice wallets, transfers, forum posts, uploads, swaps and LEAF experiments use isolated development ledgers. The public demo cannot sign for your real wallet. The [standalone market reader](deploy/MARKETS.md) can query public Gno nodes directly.
+
+## Language and data use
+
+On your first visit, the site chooses the first supported browser language in preference order, falling back to English. It also supports Korean, French, German and Spanish. A language you choose in the menu takes priority on future visits. Choose **Browser language** to clear the preference. A supported link setting like `?lang=fr` overrides the language for that visit without changing the saved choice.
 
 The gateway includes one matching dictionary in the first HTML response. Changing the language in the menu can load a different dictionary on demand. Where a browser reports Data Saver or a 3G or slower connection, the dashboard automatically starts in the lightweight view unless you choose otherwise. You can also open [the lightweight DEX](http://127.0.0.1:8188/?lite=1#dex) on any connection.
 
-## Find a feature
+## Find a feature locally
 
 | Page | What to try |
 | --- | --- |
 | [Prices](http://127.0.0.1:8188/#prices) | Start in USD, choose one of 15 currencies, see GNOT market cap, compare market history with up to one hour of five-minute WUGNOT/GNS pool averages, or save a dated observation. |
-| [DEX](http://127.0.0.1:8188/#dex) | Filter GnoSwap pools, sort by activity or token value, watch a pair, read candles and follow a fill to its transaction. |
+| [DEX](http://127.0.0.1:8188/#dex) | Find active or newly created GnoSwap pools, inspect balances, candles and receipts, then choose Buy or Sell. Compare net returns across up to two direct pools. |
 | [Swap](http://127.0.0.1:8188/#swap) | Choose what to pay, reverse the direction, review the estimated and minimum return and practice with test credits. |
-| [Transparency](http://127.0.0.1:8188/#leaf) | Start with 1,000 TEST GNOT in a separate wallet. Trade native LEAF on the dev pool, inspect the fee vault and export a receipt for each buyback and burn. |
+| [Transparency](http://127.0.0.1:8188/#leaf) | In the disposable preview, compare issuance scales, try a dev swap and send a forum thank-you. Export each receipt and inspect reserves, earned LEAF and batch burns. |
 | [Network](http://127.0.0.1:8188/#chain) | Check the block number, indexing delay, recent blocks and which apps received transactions. **Compare nodes** checks hashes from up to three mainnet nodes at the same height. |
 | [News](http://127.0.0.1:8188/#news) | See the status page, releases, commits, network upgrades, blog, GovDAO and channel uploads. Each has its own time and source. |
 | [Record](http://127.0.0.1:8188/#record) | Save a small file, compressed photo, note, link, SHA-256 fingerprint or snapshot. Compare an exported proof with the journal. |
@@ -21,19 +42,29 @@ The gateway includes one matching dictionary in the first HTML response. Changin
 
 The public demo and the private installation have independent test wallets and storage. The demo disables extension signing, pairing and Telegram. Everyone who can open a given site can read its shared test history. Keep keys, personal information and real money out of it.
 
+### Use the market on its own
+
+The [market reader](deploy/MARKETS.md) works as one HTML file. Open DEX and choose **Download lightweight market** or build it locally with Python 3.11+ from the repository root.
+
+```sh
+python3 -B tools/build_market.py Portleaf-Markets.html
+```
+
+Open the file in a current browser. It reads GnoSwap directly from public Gno nodes, supports five languages and can remember a public snapshot. Use `?lite=1` to refresh manually. The file has no wallet or transaction submission code. The dashboard adds trade history, price charts and optional private wallet review. The existing development chains and LEAF experiments remain separate.
+
 ### GNOT display currency
 
 A new browser starts in USD in every language. Home, Prices and DEX share the currency selector. The options are USD, EUR, JPY, GBP, KRW, CNY, CHF, CAD, AUD, HKD, SGD, INR, BRL, TWD and MXN. A manual choice also sets the unit for subsequent chart requests, price exports and forum estimates. It remains in browser storage where available. An existing alert keeps its own saved unit.
 
 GNOT price, change and market cap use a single [CoinGecko observation](https://docs.coingecko.com/reference/simple-price) per refresh. [Chart requests](https://docs.coingecko.com/reference/coins-id-market-chart) use the selected unit. A missing price stays unavailable. A GnoSwap token value marked ≈ is a display estimate using the ratio of GNOT market caps in the selected unit and USD from the same observation. Native pool rates, trade inputs, gas and dev balances keep their own units.
 
-### Try the LEAF experiment
+### Compare LEAF designs locally
 
-Open **Transparency** and inspect [issuance #0](http://127.0.0.1:8188/#leaf/0) without a wallet. A fresh local pool starts with 10,000 TEST GNOT and 1,000,000 LEAF. Click **Create test wallet**, review the default 10 TEST GNOT purchase, then reverse direction to sell 100 LEAF. The [mechanics and checks](deploy/LEAF.md) explain how to reprice both trades and reconcile the remaining supply.
+**The supply cap is undecided.** The [comparison lab](deploy/REWARDS.md) uses disposable development chains, separate from the installed pools. A new disk-backed journal creates no pool. Starting a worker, reading an estimate or moving the comparison controls cannot choose a cap for a site.
 
-Open [Compare buybacks](http://127.0.0.1:8188/#leaf/compare) for 66 recorded runs on disposable chains. Compare the two gas schedules, move the slider or export every scenario. See the [measurement notes](deploy/LEAF-STUDY.md) for the starting threshold and replay commands. Both persistent dev pools continue to buy and burn on every swap.
+In the local preview, open [Transparency](http://127.0.0.1:8188/#leaf) or [the seed receipt](http://127.0.0.1:8188/#leaf/rewards/0). The 1 million reference fixture starts at 1% issued. Use the forum test identities to swap, see rewards and give an author a thank-you. A single-use conditional order runs only while this tab is visible. No external bot, extension signing or real liquidity is involved.
 
-This pool is local to each dev installation. It has no redemption or connection to public DEX liquidity. Its test signer is held by the service. It never uses your browser extension. No fee is collected from the public market view, journal posts or the PORT/TIDE practice pool.
+The [original v1 pool](deploy/LEAF.md), where present, uses its own wallet and denomination. Its [receipts](http://127.0.0.1:8188/#leaf/0) and [buyback cost comparison](http://127.0.0.1:8188/#leaf/compare) cover the prior design. [Those 66 runs](deploy/LEAF-STUDY.md) predate the issuance experiment. No v1 balance becomes a v2 balance.
 
 ## Keep private test data across restarts
 
@@ -45,7 +76,7 @@ See the [recovery runbook](deploy/PERSISTENCE.md) for migration, backups, crash 
 
 ## Try it locally
 
-Use Python 3.11+, the [Gno v1.8.1 source tree](https://github.com/gnolang/gno/tree/v1.8.1) and compatible `gno`, `gnokey` and `gnodev` binaries on PATH. The tested gnodev build is [296f29ac3a70](https://github.com/gnolang/gno/tree/296f29ac3a70/contribs/gnodev). The application uses the Python standard library. Use a recent Node release with the built-in File and Web Crypto APIs for development tests. The team preview was tested on Linux with Python 3.14 and Node 26.
+Use Python 3.11+, the [Gno v1.8.1 source tree](https://github.com/gnolang/gno/tree/v1.8.1) and compatible `gno`, `gnokey` and `gnodev` binaries on PATH. The tested gnodev build is [296f29ac3a70](https://github.com/gnolang/gno/tree/296f29ac3a70/contribs/gnodev). The v1.9.0 tools and matching source tree also pass the core and recovery checks. The application uses the Python standard library. Use a recent Node release with the built-in File and Web Crypto APIs for development tests. The team preview was tested on Linux with Python 3.14 and Node 26.
 
 The three Gno tools used for the disposable preview were built from commit `296f29ac3a70e2110bdc84c0975aa43625b31132` with Go 1.25.9. `go version -m "$(command -v gnodev)"` shows the build revision. The three module paths are `github.com/gnolang/gno/gnovm/cmd/gno`, `github.com/gnolang/gno/gno.land/cmd/gnokey` and `github.com/gnolang/gno/contribs/gnodev`.
 
@@ -63,6 +94,12 @@ Open [the dashboard](http://127.0.0.1:8188/). The local launcher uses loopback p
 4. In [Drive](http://127.0.0.1:8188/#drive), add a small test file or note. Open the verified version and choose **Attach to payment request**. Review and save the copy to the payment ledger. Replacing the Drive version does not replace the attached copy.
 5. To keep a large file local, use **Record a file fingerprint** on the request form. The original filename and bytes stay on the device. The development ledger stores a small text record with a format tag, size and SHA-256. Keep the original. A digest cannot restore a file, guarantee authorship, or keep a predictable file secret.
 6. Try [practice swaps](http://127.0.0.1:8188/#lab) with PORT and TIDE, switch networks on the dashboard or open [the lightweight view](http://127.0.0.1:8188/?lite=1). The dashboard supports watch-only addresses without an extension.
+
+### Decide what belongs on the development ledger
+
+Use **Save a record** for a single public file up to 32 KiB, **Drive** for versions up to 256 KiB, or **Save a record → File → Fingerprint only** to compare a large original kept elsewhere. A fingerprint cannot recover an original. Encrypt sensitive data locally before uploading. A cancelled upload may leave readable bytes in transaction history.
+
+The local Drive review shows the signed network fees, an admission balance that includes room for cancellation, and the available test balance when readable. A completed upload reports the actual change in that balance when both reads succeed. See the [capacity measurements and disposable experiments](deploy/DRIVE-LAB.md).
 
 ### Keep a Drive file across a development reset
 
@@ -120,9 +157,9 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [Gno reads](hub/chain.py) | Public mainnet and Onyx RPC and indexer data. The chain chart groups either 240 or 1,440 blocks into 24 ranges. One primary action is assigned per transaction. Direct activity covers recognized messages only. Each history page scans up to 30,000 blocks and shows up to 20 records. |
 | [Receipt checks](dashboard/verify.js) | Recompute the SHA-256 of raw transaction bytes from the node at the indexed height and position. Also compare execution success and gas used. Known GnoSwap event fields yield actual fills. Other fields including addresses, amount summaries and requested fees depend on the indexer. This is not a light client or independent consensus verification. |
 | [Wallet](dashboard/connect.js) | An explicitly connected Adena extension can request a real send, conversion or swap. Wallet actions can cost funds. Do not sign on a public network for this demo. The automated tests simulate declined prompts. No public transaction or public Portleaf deployment is needed. |
-| [Swap](dashboard/market.js) | One GnoSwap WUGNOT and GNS pool at 0.30%, with exact-amount approval. The default tolerance is 0.5%. Options are 0.1%, 0.5% and 1%. The minimum is rounded up in base units. Quotes expire after 45 seconds. Check the exact contract, sender, output and network before any independent use. |
+| [Swap](dashboard/market.js) | The shortcut uses the 0.30% WUGNOT/GNS pool. [DEX orders](dashboard/pool-order.js) use the selected direct pool and exact-amount approval for supported input tokens. The default tolerance is 0.5%. Options are 0.1%, 0.5% and 1%. The minimum is rounded up in base units. Quotes expire after 45 seconds. Check the exact contract, sender, output and network before any independent use. |
 | [Prices](hub/markets.py) | GnoSwap pool reads and oracle observations plus a separate CoinGecko market reference for the gno-land asset. The hub shares provider cooldowns across chart currencies and spot prices. A visible chart shows the next retry time and resumes automatically. GnoSwap observations stay independent. Fiat references never enter the signing path. |
-| [Pool activity](hub/dex.py) | Successful Swap events with allowlisted package paths, token identities, decimals and fees. Each pool leg counts separately. Balances show token holdings. Partial intervals and skipped events are labelled. |
+| [Pool activity](hub/dex.py) | The [on-chain directory](hub/listings.py) includes pools with no recent fills. Validated CreatePool events mark new pools. Each successful Swap leg counts separately. The DEX receipt can reconcile router totals across legs. Balances show token holdings. Partial intervals and skipped events are labelled. |
 | [Valuations](hub/dex.py) | On mainnet, GNOT uses CoinGecko’s circulating market cap. Supported pool tokens use [GnoSwap](https://gnoswap.io/api/v1/tokens/prices) values matched by exact token path. The table labels the supply basis. Issued value can include locked tokens. Wrapped value covers the wrapper only. Each row refers to one token, so several pools can repeat a value. Avoid adding the rows together. Missing data stays unavailable. The server reuses GnoSwap reads for 90 seconds and CoinGecko reads for 180 seconds. The GnoSwap timestamp is the fetch time. |
 | [Live blocks](hub/live.py) | A visible page polls the head roughly every 3.5 seconds. Cached data and late blocks are labelled. The activity window rechecks the join when it advances. |
 | [Compare nodes](hub/nodes.py) | On demand the hub reads only public block metadata from [Gno.land](https://docs.gno.land/resources/rpc-endpoints/), [Nodely](https://nodely.io/docs/gno) and [NodesHub](https://services.nodeshub.net/mainnet/gnoland). It compares hashes at the lowest eligible height and excludes nodes still syncing. The result is cached for ten seconds. While the report is visible it refreshes about every 14 seconds. Opening a hash or selecting text holds the comparison. A match can include an old block. The view shows the gap to the highest responsive, synchronized node and flags stale comparisons. This diagnostic never selects a wallet or trade endpoint. |
@@ -130,7 +167,7 @@ The key file is unencrypted. Anyone who obtains the key file and encrypted copy 
 | [CCIP](hub/signals.py) | Directory, travel time and message lookup are informational. No bridge transaction is signed. |
 | [Journal](journal/) | Records, practice sends and older posts share a ledger with the [append-only forum](forum/). [Fee simulation](forum_meter.py) uses only lengths and public context before confirmation. [Topic and account views](forum_index.py) are rebuilt in memory. [Storage and proof details](deploy/JOURNAL.md). |
 | [Gno ↔ Solana](hub/bridge.py) | Read the mainnet GNOT and BUBBLE routes, pause flags, lock and claims at one Gno height. The bridge is in a testing phase. Solana's finalized Token-2022 mint supply is read separately at a recorded slot. Both asset quantities use six decimals. The flags cover Gno sends, return claims and Gno payouts. An unset flag does not guarantee delivery. The app never initiates a bridge transfer. |
-| [Drive and swap](realm/) | An isolated Gno realm for versioned files and a two-credit practice pool. New addresses receive 10,000 PORT and TIDE apiece. Files are chunked in 12 KiB parts and capped at 256 KiB. A persistent worker checks its upload journal at startup, discards a matching unfinished draft and keeps the last published version. The deposit estimate uses a reference rate of 100 µGNOT per payload byte. |
+| [Drive and swap](realm/) | An isolated Gno realm for versioned files and a two-credit practice pool. New addresses receive 10,000 PORT and TIDE apiece. Files are chunked in 12 KiB parts and capped at 256 KiB. A persistent worker checks the upload journal at startup, cancels matching funded drafts and keeps the last published version. Older unfunded markers are held for the original signer. The local budget uses 100 µGNOT per added byte, metadata caps and a cancellation reserve. |
 | [Payment realm](native/) | Separate isolated Gno state at `gno.land/r/demo/portleaf/v1`. A request binds recipient, amount, expiration, file revision and digest. Exact payment is checked and forwarded in a single call. [Gnoweb view](http://127.0.0.1:8188/r/demo/portleaf/v1:en) uses realm Render output and a restrictive HTML reader. |
 | [Personal alerts](hub/alerts.py) | Private Telegram pairing, transaction alerts, one GNOT price threshold in a saved currency, opt-in Gno bridge pause changes, optional single-attempt development payment notifications, and manual receipt delivery. See [deployment](deploy/README.md). No arbitrary bot signing or transfers. |
 
@@ -142,15 +179,18 @@ The live indicator turns amber after 20 seconds without a new block, when the in
 
 When all five recent indexed blocks are newer than the public RPC, the dashboard shows both heights and times. Only the activity chart, application rankings and DEX fills can advance on that separate index. Balance reads, wallet cursors, swap quotes and block receipt checks stay bound to the RPC. Pool snapshots identify the two heights. A sample is rejected if block heights skip, timestamps run backwards or chain identifiers differ.
 
-A delayed public block can still be read. A new swap estimate needs a recent block. When an estimate expires or its source is unavailable, the same screen can request it again on up to three newer, synchronized blocks. Retries respect the provider’s delay and back off after each attempt. Changing the input or switching pages cancels it. The retry only asks for a price. It never authorizes a transfer or opens a signing prompt. When the public RPC is down, a validated five-block index sample can still power activity and DEX views. RPC height stays blank and the wallet cursor stays paused. The forum and development ledgers can keep working while a public node is behind.
+A delayed public block can still be read. A new swap estimate needs a recent block. On the Swap shortcut, when an estimate expires or its source is unavailable, the same screen can request it again on up to three newer, synchronized blocks. Retries respect the provider’s delay and back off after each attempt. Changing the input or switching pages cancels it. A DEX order requires an explicit quote refresh. The shortcut retry only asks for a price. It never authorizes a transfer or opens a signing prompt. When the public RPC is down, a validated five-block index sample can still power activity and DEX views. RPC height stays blank and the wallet cursor stays paused. The forum and development ledgers can keep working while a public node is behind.
 
 ## Verify
 
-From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This runs all four Gno packages, Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Run the separate storage test for changes to the persistent workers, even if the full preview checks pass.
+From a fresh checkout or an unpacked source ZIP with the Gno tools configured, run the core checks with `python3 -B tools/check_preview.py`. This checks seven Gno packages, including the batch study, and runs Python tests, Node tests and a smoke test using spare ports. For the browser checks, install Chrome and run `npm ci --ignore-scripts` once. Run the separate storage test for changes to the persistent workers, even if the full preview checks pass.
 
 | Command | Additional coverage |
 | --- | --- |
+| `python3 -B tools/check_drive_budget.py` | Check insufficient balances, deferred cleanup and the exact maximum-file threshold on both file ledgers. Requires the [disk-backed binaries](deploy/PERSISTENCE.md). |
 | `python3 -B tools/check_storage.py` | Real disk-backed migration and crash test in temporary directories. Requires the [two additional binaries](deploy/PERSISTENCE.md). |
+| `python3 -B tools/compare_caps.py` | Compare three supply caps and an accelerated boundary fixture on four disposable Gno ledgers. |
+| `python3 -B tools/check_rewards.py --boundary` | Check a populated v1 test fixture, v2 swaps, a 4 KiB forum tip, restart and cold restore. Use `--browser` separately for the UI. |
 | `python3 -B tools/check_journal.py` | Crash, restart and snapshot restoration with real Gno calls, persistent sessions, proof comparisons, replies and a transfer race. |
 | `python3 -B tools/check_forum_cost.py --boundary` | Compare estimates, signed test limits, locked amounts and payer balances across 130 disposable posts and replies. Omit the flag for a 10-entry check. |
 | `python3 -B tools/check_preview.py --browser` | Both standalone readers and an actual Drive restart with a fresh Gno chain and wallet. |
@@ -165,6 +205,9 @@ Use `npm run test:recovery` for the isolated Drive test alone. It uses two dispo
 (cd native && gno fmt -diff . && gno lint . && gno test -v .)
 (cd journal && gno fmt -diff . && gno lint . && gno test -v .)
 (cd forum && gno fmt -diff . && gno lint . && gno test -v .)
+(cd leaf && gno fmt -diff . && gno lint . && gno test -v .)
+(cd tools/leaf_batch && gno fmt -diff . && gno lint . && gno test -v .)
+(cd rewards && gno fmt -diff . && gno lint . && gno test -v .)
 python3 -B -m unittest discover -s tests -v
 npm test
 ```
@@ -188,6 +231,10 @@ The last test requires two non-sensitive fixtures larger than 256 KiB. [Media sa
 ### Interpreting bridge readings
 
 On the [Bridge page](http://127.0.0.1:8188/#bridgeView) with mainnet selected the Gno/Solana snapshot and CCIP panels use separate sources. Gno's route code defines expected supply as locked minus owed minus voided plus lost. The Gno reader checks that sent minus paid equals locked, that each route is registered and unmigrated and that the destination program and domain match the published deployment. The Solana reader checks the genesis hash, token owner and mint metadata and reads the finalized slot time. The Gno flags remain available if Solana supply cannot be read. The difference between quantities may reflect pending transfers or the clocks of the two networks. This screen cannot prove a transfer, solvency or route safety. Use the [bridge status page](https://bridge.gno.world/status) for additional context.
+
+## Credits
+
+Portleaf uses the [Gno toolchain](https://github.com/gnolang/gno) and standard library, [GnoSwap](https://gnoswap.io/) public interfaces, the [Ubuntu font subset and licence](web/ubuntu-license.txt), and external data sources listed below. [Playwright](https://playwright.dev/) and [axe-core](https://github.com/dequelabs/axe-core) are development dependencies. The project is independent of these providers.
 
 ## Reference interfaces
 
