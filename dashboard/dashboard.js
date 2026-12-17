@@ -60,7 +60,9 @@ function frame(){
   $('visitInfo').textContent=t('visitInfo')
   if(ui.preview){
     const watch={en:'Watch demo',ko:'시연 영상',fr:'Voir la démo',de:'Demo ansehen',es:'Ver demo'}
+    const onyx={en:'Onyx testnet',ko:'Onyx 테스트넷',fr:'Réseau de test Onyx',de:'Onyx-Testnetz',es:'Red de pruebas Onyx'}
     $('visitInfo').insertAdjacentHTML('beforeend',' · '+ext('https://portleaf.pages.dev/demo',watch[ui.lang]||watch.en)+' · '+
+      ext('https://onyx.testnets.gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1',onyx[ui.lang]||onyx.en)+' · '+
       ext('https://github.com/Jonas-Augustinus-Linus/portleaf','GitHub'))
   }
   $('terms').textContent=t('disclaimer')

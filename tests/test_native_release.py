@@ -11,13 +11,16 @@ class Fixture:
     def __init__(self):
         self.path = realm(USER)
         self.files = {k: v.decode() for k, v in sources(USER).items()}
-        self.files['gnomod.toml'] += f'\n[addpkg]\n  creator = "{USER}"\n'
+        self.files['gnomod.toml'] += f'\n[addpkg]\n  creator = "{USER}"\n  height = 31\n'
         self.meta = dict(path=self.path, status='live', creator=USER, height=31)
         self.state = dict(chain='onyx-1', version=1, height=50)
+        self.end = dict(chain='onyx-1', height=50)
+        self.home_height = 50
+        self.home_chain = 'onyx-1'
         self.calls = []
 
     def tip(self, network):
-        return dict(chain='onyx-1', height=50)
+        return self.end if self.calls else dict(chain='onyx-1', height=50)
 
     def query(self, network, method, data, height):
         if not data.startswith(self.path) or height != 50 or network != 'onyx':
@@ -32,7 +35,7 @@ class Fixture:
             if suffix == ':info':
                 return json.dumps(self.state)
             if suffix == ':en':
-                return '# Portleaf\nonyx-1\nPayment requests'
+                return f'# Portleaf\n\nHome · `{self.home_chain}` · Block #{self.home_height}\n\n## Payment requests\n'
         raise AssertionError('Unexpected read')
 
 
@@ -62,6 +65,38 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(report['verified'])
         self.assertEqual(report['height'], 50)
         self.assertEqual(report['submittedAtBlock'], 31)
+
+    def test_moving_public_head_is_reported_without_assuming_a_snapshot(self):
+        r = Fixture()
+        r.state['height'] = 51
+        r.home_height = 52
+        r.end['height'] = 53
+        result = inspect('onyx', USER, reader=r)
+        self.assertTrue(result['verified'])
+        self.assertEqual([result[k] for k in ('height','infoHeight','homeHeight','endHeight')],
+                         [50, 51, 52, 53])
+
+    def test_refuses_unbounded_or_inconsistent_renders(self):
+        for case in ('future', 'backwards', 'end_chain', 'home_chain', 'version', 'stamp', 'format'):
+            with self.subTest(case=case):
+                r = Fixture()
+                if case == 'future':
+                    r.home_height = 51
+                elif case == 'backwards':
+                    r.state['height'] = 51
+                    r.end['height'] = 52
+                elif case == 'end_chain':
+                    r.end['chain'] = 'gnoland-1'
+                elif case == 'home_chain':
+                    r.home_chain = 'gnoland-1'
+                elif case == 'version':
+                    r.state['version'] = True
+                elif case == 'stamp':
+                    r.files['gnomod.toml'] = r.files['gnomod.toml'].replace('height = 31', 'height = 32')
+                else:
+                    r.home_height = '50x'
+                with self.assertRaises(ValueError):
+                    inspect('onyx', USER, reader=r)
 
     def test_refuses_divergent_source_creator_or_chain(self):
         for field in ('file', 'extra', 'creator', 'manifest', 'chain', 'height'):

@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 import tomllib
 
@@ -57,8 +58,8 @@ def inspect(network, creator, *, reader=chain):
     files = sources(creator)
     head = reader.tip(network)
     height = head['height']
-    if head['chain'] != chain.network(network)['id']:
-        raise ValueError('Unexpected chain')
+    if head['chain'] != chain.network(network)['id'] or type(height) is not int or height < 1:
+        raise ValueError('Unexpected chain or height')
     def query(mode, suffix=''):
         return reader.query(network, 'vm/' + mode, path + suffix, height)
 
@@ -83,18 +84,31 @@ def inspect(network, creator, *, reader=chain):
     mod = tomllib.loads(query('qfile', '/gnomod.toml'))
     # The chain adds submission metadata to the published manifest.
     stamp = mod.pop('addpkg', {})
-    if mod != tomllib.loads(files['gnomod.toml'].decode()) or stamp.get('creator') != creator:
+    if (mod != tomllib.loads(files['gnomod.toml'].decode()) or stamp.get('creator') != creator
+            or type(stamp.get('height')) is not int or stamp['height'] != info['height']):
         raise ValueError('Module or creator mismatch')
     for name in CODE:
         if query('qfile', '/' + name).encode() != files[name]:
             raise ValueError('Source mismatch in ' + name)
+    # Onyx can return the current VM state even when the caller asks for a
+    # particular block. Bound both views by observed heads. Never claim that
+    # the requested height proves an atomic snapshot of public data.
     state = json.loads(query('qrender', ':info'))
-    if (state.get('chain'), state.get('height'), state.get('version')) != (head['chain'], height, 1):
+    if (state.get('chain') != head['chain'] or type(state.get('version')) is not int
+            or state['version'] != 1 or type(state.get('height')) is not int):
         raise ValueError('Unexpected Render output')
     home = query('qrender', ':en')
-    if '# Portleaf' not in home or 'Payment requests' not in home or head['chain'] not in home:
+    block = re.search(r' · `' + re.escape(head['chain']) + r'` · Block #([1-9][0-9]*)\n', home)
+    if not home.startswith('# Portleaf\n') or '## Payment requests\n' not in home or not block:
         raise ValueError('Missing native page')
-    return dict(result, verified=True, status='live', url=WEB[network] + path[len('gno.land'):])
+    end = reader.tip(network)
+    home_height = int(block[1])
+    if (end['chain'] != head['chain'] or type(end['height']) is not int
+            or not height <= state['height'] <= home_height <= end['height']):
+        raise ValueError('Rendered blocks outside observed chain heights')
+    return dict(result, verified=True, status='live', infoHeight=state['height'],
+                homeHeight=home_height, endHeight=end['height'],
+                url=WEB[network] + path[len('gno.land'):])
 
 
 def main():

@@ -2,7 +2,9 @@
 
 **Which version of a file did someone pay for?** A payment hash tells you that money moved. Portleaf connects that payment to a particular document, even after the document changes. A client can check the file before paying and use the same receipt to check it again later.
 
-[Watch the 75-second demo](https://portleaf.pages.dev/demo) · [Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Explore the Gno realm](native/) · [Run locally](#try-it-locally)
+[Open the Onyx testnet realm](https://onyx.testnets.gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1) · [Watch the 75-second demo](https://portleaf.pages.dev/demo) · [Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Run locally](#try-it-locally)
+
+The [Gnome Tavern entry](https://dorahacks.io/build/55100) uses the [native Gno code](native/) published on **Onyx**. Anyone can read it through Gnoweb. Writes require a testnet wallet and test GNOT. The browser walkthrough below uses two practice wallets on a separate development chain. Its files and payments stay on that chain.
 
 ## Try it in a minute
 

@@ -4,6 +4,19 @@ A designer can send a payment request for a particular cut of a video. The buyer
 
 [Watch the demo](https://portleaf.pages.dev/demo) · [Open the practice app](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read the code](../native/) · [Run the walkthrough](../README.md#try-it-in-a-minute)
 
+## Onyx testnet
+
+Open [Portleaf on Gnoweb](https://onyx.testnets.gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1) to read the live realm without a wallet. Check for `onyx-1` and the block number at the top. The [function guide](https://onyx.testnets.gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1:en/functions) lists the inputs for saving a file, requesting payment and settling it. Use only test GNOT and public sample data. The practice app and its video use a separate ledger.
+
+**Realm**  `gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1`
+
+| Event on 17 December 2026 | Block and transaction index | Transaction SHA-256 |
+| --- | --- | --- |
+| Package added | [1,919,946](https://rpc.onyx.testnets.gno.land/block_results?height=1919946) · 0 | `9FA50ECCAE3D993AF7CEC7B724B47091485180D26FBD36FCF4AF3DD9F421D0B9` |
+| Package enabled | [1,919,956](https://rpc.onyx.testnets.gno.land/block_results?height=1919956) · 1 | `211AF9D7C5D4CE1D9E0DF305E4315C96831157357696056A153EC3FB8E3EBFDA` |
+
+The [deployed sources](https://github.com/Jonas-Augustinus-Linus/portleaf/tree/950279cb71bc58257e5abbfcd189d5321a2e1dba/native) comprise four Gno files and a module manifest. The deployment used 0.050001 test GNOT in gas and locked 8.315100 test GNOT in storage. Individual payments have their own fees. Portleaf has no mainnet deployment.
+
 ## How to inspect a receipt
 
 Open **Gnoweb** from a paid request. Read the network, realm path, recipient, amount, payer and settlement block. Follow the document link to the exact revision. The invoice stores the digest of the attached bytes. There are two cases.
@@ -71,14 +84,16 @@ Transactions are public, including cancelled uploads. A digest can be compared b
 
 ## Match a public package to this checkout
 
-The local module uses `gno.land/r/demo/portleaf/v1`. The [release tool](../tools/native_release.py) takes a public Gno address and derives `gno.land/r/ADDRESS/portleaf/v1`. It never accesses a keyring, signs a message or broadcasts a transaction. Set `CREATOR` to the public address you want to verify. Use an empty parent directory for exports.
+The local module uses `gno.land/r/demo/portleaf/v1`. The [release tool](../tools/native_release.py) takes a public Gno address and derives `gno.land/r/ADDRESS/portleaf/v1`. It never accesses a keyring, signs a message or broadcasts a transaction. Run the first two lines to check Onyx. The optional export needs a new folder name.
 
 ~~~sh
-python3 -B tools/native_release.py "$CREATOR" --export ./portleaf-v1
+CREATOR=g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr
 python3 -B tools/native_release.py "$CREATOR" --check onyx
-python3 -B tools/native_release.py "$CREATOR" --check main
+python3 -B tools/native_release.py "$CREATOR" --export ./portleaf-v1
 ~~~
 
 The offline export creates a new directory and prints SHA-256 checksums of its five files. Only the module path changes. To test that exact namespace, copy the two native test files into a temporary copy of the exported directory and run `gno test .` inside the copy. Keep tests outside the upload.
 
-A network check reads the creator, activation state, file inventory, manifest, all four Gno source files and two rendered views at the same block height. It verifies the module path and the creator metadata the chain adds to the manifest. Exit code 0 reports a source match and a working render over RPC, 1 means absent or pending, and 2 means the result could not be verified. A submitted package can remain pending until a network approver enables it. The check does not assess the availability of a particular web gateway or the trustworthiness of its RPC provider.
+A network check verifies the creator, submission height, activation state, file inventory, manifest and all four Gno source files. The tool requests the opening block for every read. Some nodes serve the latest VM state even when asked for a particular block. The check records the block numbers from both rendered views and requires them to fall in order between the opening and closing chain heights. It cannot establish a single historical snapshot.
+
+Exit code 0 reports a source match and a working render over RPC, 1 means absent or pending, and 2 means the result could not be verified. A submitted package can remain pending until a network approver enables it. The check does not assess the availability of a particular web gateway or the trustworthiness of its RPC provider.
