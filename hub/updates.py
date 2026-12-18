@@ -100,18 +100,28 @@ def status():
     if page['type'] != 'status_page' or page['attributes']['company_name'].lower() != 'gno.land':
         raise Unavailable('status')
     state = page['attributes']['aggregate_state']
-    if not re.fullmatch(r'[a-z_]{2,40}', state):
+    if not isinstance(state, str) or not re.fullmatch(r'[a-z_]{2,40}', state):
+        raise Unavailable('status')
+    # A malformed container must not replace the last successful snapshot
+    # with a fresh empty report list. A genuine empty list is valid.
+    if not isinstance(data.get('included'), list):
         raise Unavailable('status')
     rows = []
     for r in data['included']:
-        if r['type'] != 'status_report' or not re.fullmatch('[1-9][0-9]{0,11}', r['id']):
+        if not isinstance(r, dict) or r.get('type') != 'status_report':
             continue
-        attr = r['attributes']
-        report, detail = attr['report_type'], attr['aggregate_state']
-        if report not in ('maintenance', 'incident') or not re.fullmatch(r'[a-z_]{2,40}', detail):
+        uid, attr = r.get('id'), r.get('attributes')
+        if not isinstance(uid, str) or not re.fullmatch('[1-9][0-9]{0,11}', uid) or not isinstance(attr, dict):
             continue
-        rows.append({'title': clean(attr['title']), 'url': STATUS+'/'+report+'/'+r['id'],
-                     'time': stamp(attr['starts_at']), 'end': stamp(attr.get('ends_at')), 'state': detail})
+        report, detail = attr.get('report_type'), attr.get('aggregate_state')
+        # Better Stack distinguishes how an incident was opened in index.json.
+        # Both manual and automatic reports use the public incident route.
+        if report in ('manual', 'automatic'):
+            report = 'incident'
+        if report not in ('maintenance', 'incident') or not isinstance(detail, str) or not re.fullmatch(r'[a-z_]{2,40}', detail):
+            continue
+        rows.append({'title': clean(attr.get('title')), 'url': STATUS+'/'+report+'/'+uid,
+                     'time': stamp(attr.get('starts_at')), 'end': stamp(attr.get('ends_at')), 'state': detail})
     return items(rows, state=state)
 
 

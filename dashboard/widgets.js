@@ -1,4 +1,4 @@
-import {address,chains} from './connect.js'
+import {address,chains} from './chain-data.js'
 
 export const $=id=>document.getElementById(id)
 export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -33,6 +33,7 @@ function saveData(){
 }
 export const ui={
   preview:document.documentElement.dataset.mode==='preview',
+  legacyPool:document.documentElement.dataset.pool==='v1',
   saver:saveData(),
   key:query.get('chain')==='onyx'?'onyx':'main', lang:languages.includes(document.documentElement.lang)?document.documentElement.lang:'en',
   dictionary:{}, view:'home', address:'',connected:false,account:null, busy:false, version:0, sheet:0, blocks:1440, clock:0
@@ -139,6 +140,7 @@ export function featureCSS(file){
     link.id='style-'+file
     link.rel='stylesheet'
     link.href='/'+file+'.css'
+    link.onerror=()=>link.remove()
     document.head.append(link)
   }
 }
@@ -178,7 +180,8 @@ export function copy(id,text){
 }
 export function bootAddress(){
   try{
-    const stored=sessionStorage.getItem('leaf.address.'+ui.key)||localStorage.getItem('leaf.address.'+ui.key)
+    const key='leaf.address.'+ui.key
+    const stored=sessionStorage.getItem(key)??localStorage.getItem(key)
     ui.address=address(stored)?stored:''
   }catch{ui.address=''}
   ui.connected=false
@@ -186,14 +189,24 @@ export function bootAddress(){
 }
 export function setAddress(who,connected=false,remember=false){
   if(who&&!address(who))throw Error('badAddress')
+  const previous=ui.pendingAddressReset||ui.address,k='leaf.address.'+ui.key
+  ui.pendingAddressReset=''
   ui.address=who
   ui.connected=!!who&&connected
   ui.account=null
+  // A newer selection in another tab owns its own restore pointer. If this
+  // tab stops, an empty session value suppresses that fallback on reload.
+  let other=false
   try{
-    const k='leaf.address.'+ui.key
-    sessionStorage.removeItem(k)
-    localStorage.removeItem(k)
-    if(who)(remember?localStorage:sessionStorage).setItem(k,who)
+    const saved=localStorage.getItem(k)
+    if(who&&remember)localStorage.setItem(k,who)
+    else if(saved===previous)localStorage.removeItem(k)
+    else other=!!saved
+  }catch{}
+  try{
+    if(who&&!remember)sessionStorage.setItem(k,who)
+    else if(!who&&other)sessionStorage.setItem(k,'')
+    else sessionStorage.removeItem(k)
   }catch{}
   window.dispatchEvent(new Event('address'))
 }

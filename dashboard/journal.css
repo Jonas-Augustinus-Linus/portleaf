@@ -53,7 +53,7 @@
 #testTransfer .segment button.current{color:var(--blue);background:#e6f1ff}
 .forumLayout{margin:0 auto 35px}
 .forum-heading,.forumFoot,.forumNotify,.post-end{justify-content:space-between;flex-wrap:wrap}
-.forum-heading,.forumNotice,.forumNotify,.filterBox,#forumRefresh{margin-bottom:16px}
+.forum-heading,.forumNotice,.forumNotify,.topicSearch,#forumRefresh{margin-bottom:16px}
 .forum-buttons{flex-wrap:wrap}
 .breadcrumbs{margin-bottom:6px;flex-wrap:wrap}
 .breadcrumbs a,.post-end a,.postStamp a{color:var(--blue)}
@@ -95,6 +95,7 @@
 .post .author{width:190px;display:flex;gap:8px;align-items:flex-start;flex-direction:column;flex-shrink:0;padding:22px;background:#f8fafd}
 .post .author button{font-size:12px;min-height:26px}
 .post.found-post{background:#f3f8ff;box-shadow:inset 3px 0 var(--blue);scroll-margin-top:88px}
+.forumLayout .post:focus-visible{outline:3px solid #17489f;outline-offset:-3px}
 .post.found-post .author{background:transparent}
 .postStamp a{gap:6px}
 .postContent{flex:1;min-width:0;padding:22px 25px}
@@ -107,8 +108,24 @@
 #forumForm textarea{margin-bottom:3px}
 .replyName,.draft-title{margin:12px 0;overflow-wrap:anywhere;font-weight:700}
 #forumForm .hint{margin-bottom:12px}
-.filterBox{max-width:400px;padding:9px 13px;border:1px solid #b5c8dc;background:white;border-radius:9px}
-.filterBox input{min-width:0;width:100%;font-size:15px;background:transparent;border:0}
+.topicSearch,.topicSearch .filterMeta,.topicSearch .filterFlag{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;font-size:14px}
+.topicSearch{max-width:760px}
+.topicSearch .filterMeta{width:100%;justify-content:space-between;font-weight:500}
+.topicSearch #filterStatus{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.topicSearch .filterBox{flex:1 1 14rem;min-width:0;padding:0 13px;border:1px solid #b5c8dc;background:white;border-radius:9px}
+.topicSearch input[type=search]{width:100%;min-width:0;min-height:44px;background:transparent;border:0;font-size:16px}
+.topicSearch .filterBox:focus-within{outline:3px solid #17489f;outline-offset:1px}
+.hub .topicSearch input[type=search]:focus-visible{outline:none}
+.topicSearch .filterFlag{flex-wrap:nowrap;gap:7px;cursor:pointer;min-height:44px}
+.topicSearch input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--blue);margin:0}
+.topicSearch #filterReset{margin-left:auto;font-size:14px;min-width:44px}
+@media(max-width:600px){
+ .forumLayout .forum-heading,.forumLayout .forumNotice,.forumLayout .forumMenu,.forumLayout .listHint,.forumLayout .topicSearch{margin-bottom:10px}
+ .forumLayout .forumNotice{padding:10px 12px;line-height:1.45;row-gap:0}
+ .forumLayout .post-end .text-button{min-height:44px}
+ .topicSearch .filterBox{flex-basis:100%}
+ .topicSearch .filterFlag{flex:1}
+}
 @media(max-width:860px){
  .proofLayout,.bookLayout{grid-template-columns:minmax(0,1fr)}
  .post .author{width:155px;padding:14px}

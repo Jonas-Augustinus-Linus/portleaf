@@ -1,6 +1,6 @@
 // Print only an already checked record. Never requery the wallet, attachment or ledger.
 import {t,ui,number,value,icon,storageLines} from './widgets.js'
-import {unpackHash,chains} from './connect.js'
+import {unpackHash,chains} from './chain-data.js'
 
 let loaded
 function layout(){

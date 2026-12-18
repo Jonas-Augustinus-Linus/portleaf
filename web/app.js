@@ -4,11 +4,13 @@ const cut=(s,n=6)=>s.slice(0,n)+'…'+s.slice(-4)
 const langs=['en','ko','fr','de','es']
 const query=new URLSearchParams(location.search)
 let lang=langs.includes(query.get('lang'))?query.get('lang'):'en'
-let text,state,filter='all',layout='cards',token='PORT',amount='100',pending=false,dialogId=0,refreshId=0
+let text,state,filter='all',layout='cards',token='PORT',amount='100',pending=null,dialogId=0,refreshId=0
 const savedLabels={demo:'demoSaved',accountNote:'accountSaved'}
 const t=k=>text[state?.persistent&&savedLabels[k]||k]
 const amountFmt=n=>n.toLocaleString(lang)
-const size=n=>n<1024?n+' B':(n/1024).toLocaleString(lang,{maximumFractionDigits:1})+' KiB'
+const bytesLabel=n=>amountFmt(n)+(lang==='fr'?' o':' B')
+const size=n=>n<1024?bytesLabel(n):(n/1024).toLocaleString(lang,{maximumFractionDigits:1})+(lang==='fr'?' Kio':' KiB')
+const reviewSize=n=>size(n)+(n>=1024?' ('+bytesLabel(n)+')':'')
 const paths={
  workspace:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  files:'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2z',
@@ -74,11 +76,19 @@ async function refresh(){
   const id=++refreshId
   try{
     const now=await request('state')
-    if(id!==refreshId)return
+    if(id!==refreshId||(embedded&&!embedded.target.isConnected))return
+    const sameWallet=state?.address===now.address
+    const search=$('driveSearch')
+    const criteria=sameWallet&&search?{query:search.value,order:$('driveSort').value}:null
+    if(criteria&&document.activeElement===search){
+      criteria.selection=[search.selectionStart,search.selectionEnd,search.selectionDirection]
+    }
+    if(!sameWallet)pageNumber=0
     state=now
     $('error').textContent=''
-    render()
+    render(criteria)
   }catch{
+    if(id!==refreshId||(embedded&&!embedded.target.isConnected))return
     $('error').textContent=t('disconnected')+' '
     const retry=document.createElement('button')
     retry.textContent=t('refresh')
@@ -89,19 +99,26 @@ async function refresh(){
 async function send(action,body,success){
   if(pending)return
   ++refreshId
-  pending=true
-  dialog(t(action==='files'?'upload':action==='start'?'wallet':'swap'),busy(t(action==='files'?'saving':'working')),true)
+  // A new Drive mount waits for the pending write, then reads fresh state.
+  // Only its initiating view may present the result. Never replay the write.
+  const origin=embedded
+  const current=()=>embedded===origin&&(!origin||origin.target.isConnected)
+  let finish
+  pending=new Promise(resolve=>{finish=resolve})
   let result
   try{
+    dialog(t(action==='files'?'upload':action==='start'?'wallet':'swap'),busy(t(action==='files'?'saving':'working')),true)
     result=await request(action,body)
+    if(!current())return
     state=result.state||result
-    if(action==='files')pageNumber=0
+    if(action==='files'&&body.expected===0)pageNumber=0
   }catch(e){
+    if(!current())return
     const k=({amount:'amount',quote:'stale',conflict:'stale',balance:'balanceError',wallet:'reset',format:'fileError',name:'fileError',size:'fileError',digest:'invalid'})[e.message]||'submitError'
     dialog('Portleaf','<p class="warning">'+t(k)+'</p>'+button('retry',t('refresh'),'secondary'))
     $('retry').onclick=()=>{modal.close();refresh()}
     return
-  }finally{pending=false}
+  }finally{pending=null;finish()}
   $('error').textContent=''
   render()
   success(result)
@@ -116,7 +133,7 @@ function wallet(next){
   dialog(t('wallet'),'<p>'+t('funds')+'</p><p class="warning">'+t('accountNote')+'</p>'+button('open',t('open'),'main wide','wallet'))
   $('open').onclick=()=>send('start',{},()=>{if(next)next();else modal.close()})
 }
-function render(){
+function render(criteria){
   if(!state)return
   if(embedded){
     if(!embedded.target.isConnected)return
@@ -128,7 +145,7 @@ function render(){
     $('labRefresh').onclick=refresh
     $('labWallet').onclick=()=>wallet()
     if(practice)swap()
-    else library()
+    else library(criteria)
     feed()
     return
   }
@@ -152,7 +169,7 @@ function render(){
   main.className=view==='workspace'?'':'single '+view
   main.innerHTML=(view==='workspace'||view==='files'?'<div class="left"><section id="library"></section>'+(view==='workspace'?'<section class="feed" id="feed"></section>':'')+'</div>':view==='activity'?'<section id="feed"></section>':'')+
     (view==='workspace'||view==='swap'?'<section class="exchange" id="exchange"></section>':'')
-  if($('library'))library()
+  if($('library'))library(criteria)
   if($('feed'))feed()
   if($('exchange'))swap()
   main.setAttribute('aria-busy','false')
@@ -203,58 +220,162 @@ async function preview(box,file,detail=false){
     box.append(item)
     if(media==='video'&&!detail)box.insertAdjacentHTML('beforeend','<span class="play">'+icon('play',21)+'</span>')
   }
-  if(!detail && file.revision>1)box.insertAdjacentHTML('beforeend','<span class="stamp">v'+file.revision+'</span>')
+  if(!detail&&file.revision>1)box.insertAdjacentHTML('beforeend',versionBadge(file))
   return url
 }
+const versionBadge=f=>f.revision>1?'<span class="stamp">v'+f.revision+'</span>':''
+const fileIcon=f=>f.mime==='application/octet-stream'&&sealedName(f.name)?'locked':type(f.mime)
+const fileLabel=f=>fileIcon(f)==='locked'?t('encrypted')+' · '+f.name.slice(9,17):f.name
+// Canonically equivalent names compare alike, including composed Hangul and accents.
+const fold=s=>s.normalize().toLowerCase().toUpperCase()
+
+// Keep the source order and card bindings intact. Searching only changes which
+// buttons are visible, so the caret, loaded previews and page controls survive.
+function fileList(items,box,search,sort,status){
+  const slim=document.documentElement.dataset.saver==='on'||(!document.documentElement.dataset.saver&&(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType)))
+  const dates=new Intl.DateTimeFormat(lang,{dateStyle:'short',timeStyle:'short'})
+  box.innerHTML=items.map(f=>'<button class="file" data-file="'+esc(f.id)+'"><div class="preview">'+icon(fileIcon(f),30)+versionBadge(f)+'</div>'+
+    '<div class="file-body"><div class="file-label">'+icon(fileIcon(f),16)+'<span>'+esc(fileLabel(f))+'</span></div>'+
+    '<div class="cardline"><span>'+size(f.size)+'</span><span>'+esc(cut(f.owner,5))+'</span></div>'+
+    (f.created?'<small class="drive-date">'+dates.format(f.created*1000)+'</small>':'')+'</div></button>').join('')+
+    '<div class="empty" hidden><p id="driveAdvice"></p><button id="driveLookup" class="secondary" type="button" aria-describedby="driveAdvice" hidden>'+t('driveLookup')+'</button></div>'
+  const empty=box.lastElementChild,advice=$('driveAdvice'),lookup=$('driveLookup')
+  const cards=items.map((file,i)=>{
+    const node=box.children[i]
+    node.onclick=()=>details(file)
+    const names=[file.name,fileLabel(file),cut(file.owner,5)].map(fold)
+    return {file,node,names}
+  })
+  const apply=()=>{
+    const raw=search.value.trim().toLowerCase(),term=fold(raw)
+    let count=0,bytes=0
+    for(const {node,file,names} of cards){
+      // Avoid matching single characters buried in long, undisplayed IDs.
+      const matches=names.some(s=>s.includes(term))||raw===file.digest||
+        (raw.length>=4&&(file.id.includes(raw)||file.owner.includes(raw)))
+      node.hidden=!matches
+      if(matches){count++;bytes+=file.size}
+    }
+    // A name containing an ID can match even when that file is elsewhere.
+    // Only a separate click may send a complete ID to the development server.
+    const byFileId=/^[a-f0-9]{32}$/.test(raw)&&!items.some(f=>f.id===raw)
+    empty.hidden=count>0&&!byFileId
+    advice.textContent=t(byFileId?'driveLookupHint':items.length?'driveNoMatch':'noFiles')
+    lookup.hidden=!byFileId
+    lookup.onclick=byFileId?()=>byId(raw):null
+    const summary=t(filter==='mine'?'driveMineCount':'driveCount').replace('{page}',pageNumber+1)
+      .replace('{shown}',count).replace('{total}',items.length)+' · '+size(bytes).replace(' ','\u00a0')
+    if(status.textContent!==summary)status.textContent=summary
+  }
+  // My files is paged in first-publication order. created refers to the
+  // selected revision, so sorting by recent updates can reorder this page.
+  function order(){
+    const sorted=cards.slice()
+    if(sort.value==='name'){
+      const collator=new Intl.Collator(lang,{numeric:true,sensitivity:'accent'})
+      sorted.sort((a,b)=>collator.compare(fileLabel(a.file),fileLabel(b.file)))
+    }else if(sort.value==='size')sorted.sort((a,b)=>b.file.size-a.file.size)
+    else if(sort.value==='updated')sorted.sort((a,b)=>b.file.created-a.file.created)
+    box.dataset.order=sort.value
+    box.replaceChildren(...sorted.map(c=>c.node),empty)
+  }
+  sort.onchange=order
+  if(sort.value!=='default')order()
+  apply()
+  if(!slim)for(const {node,file} of cards){
+    if(type(file.mime)==='other')continue
+    const slot=node.querySelector('.preview')
+    const load=()=>preview(slot,file).catch(()=>{slot.textContent=t('invalid')})
+    if('IntersectionObserver' in window){
+      const observer=new IntersectionObserver(entries=>{
+        if(!node.isConnected)observer.disconnect()
+        else if(!node.hidden&&entries.some(e=>e.isIntersecting)){observer.disconnect();load()}
+      },{rootMargin:'80px'})
+      observer.observe(node)
+    }else load()
+  }
+  return apply
+}
+
 let pageNumber=0,libraryId=0
-async function library(){
-  const job=++libraryId
-  $('library').innerHTML='<div class="title"><h1>'+t('library')+'</h1><div class="tools">'+square('note','note','newNote')+button('upload',t('upload'),'main','upload')+'</div></div>'+
-    '<div class="tabs">'+['all','mine','image','video','other'].map(k=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+t(k)+'</button>').join('')+
-    '<div class="layout"><button id="grid" aria-label="'+t('grid')+'" aria-pressed="'+(layout==='cards')+'">'+icon('grid',17)+'</button><button id="list" aria-label="'+t('list')+'" aria-pressed="'+(layout==='rows')+'">'+icon('list',17)+'</button></div></div><div id="items" class="'+layout+'"></div><div class="drive-foot"><div class="footnote" id="pages">'+icon('cube',16)+t('chainNote')+'</div>'+button('backupOpen',t('backupOpen'),'backup-link','files')+'</div>'
+async function library(criteria){
+  const job=++libraryId,address=state.address
+  const root=$('library')
+  root.innerHTML='<div class="title"><h1>'+t('library')+'</h1><div class="tools">'+square('note','note','newNote')+button('upload',t('upload'),'main','upload')+'</div></div>'+
+    '<div class="tabs" role="group" aria-label="'+t('filter')+'">'+['all','mine','image','video','other'].map(k=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+t(k)+'</button>').join('')+
+    '</div>'+
+    '<div class="drive-tools"><div class="drive-find"><label for="driveSearch">'+t('driveSearch')+'</label>'+
+    '<div><input id="driveSearch" type="search" placeholder="'+esc(t('driveSearchHint'))+'" aria-description="'+esc(t('driveSearchHint'))+'" aria-controls="items" maxlength="128" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">'+
+    '<button type="button" id="driveReset" aria-label="'+t('driveClear')+'" title="'+t('driveClear')+'" hidden>'+icon('close')+'</button></div></div>'+
+    '<label>'+t('driveSort')+'<select id="driveSort" aria-controls="items">'+
+    Object.entries({default:'driveDefault',name:'driveName',size:'driveLargest',updated:'driveUpdated'}).map(([mode,label])=>'<option value="'+mode+'">'+t(label)+'</option>').join('')+
+    '</select></label></div><div class="tabs drive-summary"><p id="driveCount" role="status" aria-atomic="true"></p>'+
+    '<div class="layout"><button id="grid" aria-label="'+t('grid')+'" aria-pressed="'+(layout==='cards')+'">'+icon('grid',17)+'</button><button id="list" aria-label="'+t('list')+'" aria-pressed="'+(layout==='rows')+'">'+icon('list',17)+'</button></div></div>'+
+    '<div id="items" class="'+layout+'"></div><div class="drive-foot"><div class="footnote" id="pages">'+icon('cube',16)+t('chainNote')+'</div>'+button('backupOpen',t('backupOpen'),'backup-link','files')+'</div>'
+  const box=$('items'),search=$('driveSearch'),sort=$('driveSort'),clear=$('driveReset'),status=$('driveCount')
+  let apply
+  function find(){
+    clear.hidden=!search.value
+    apply?.()
+  }
+  const selection=()=>({query:search.value,order:sort.value})
+  if(criteria){
+    search.value=criteria.query
+    sort.value=criteria.order
+    find()
+    if(criteria.selection){
+      search.focus({preventScroll:true})
+      search.setSelectionRange(...criteria.selection)
+    }else if(criteria.paging)search.focus()
+  }
+  search.oninput=e=>{if(!e.isComposing)find()}
+  search.addEventListener('compositionend',find)
+  clear.onclick=()=>{search.value='';search.focus();find()}
   $('backupOpen').onclick=()=>backups()
-  $('grid').onclick=()=>{layout='cards';library()}
-  $('list').onclick=()=>{layout='rows';library()}
+  function arrange(next){
+    layout=next
+    box.className=layout
+    $('grid').setAttribute('aria-pressed',layout==='cards')
+    $('list').setAttribute('aria-pressed',layout==='rows')
+  }
+  $('grid').onclick=()=>arrange('cards')
+  $('list').onclick=()=>arrange('rows')
   $('note').onclick=()=>wallet(()=>upload(null,true))
   $('upload').onclick=()=>wallet(()=>upload())
-  document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{
-    const apply=()=>{pageNumber=0;filter=b.dataset.filter;library()}
-    if(b.dataset.filter==='mine'&&!state.address)wallet(()=>{modal.close();apply()})
-    else apply()
+  root.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{
+    const change=()=>{
+      if(!$('library'))return
+      pageNumber=0
+      filter=b.dataset.filter
+      library(selection())
+      $('library').querySelector('[aria-pressed=true][data-filter]').focus({preventScroll:true})
+    }
+    if(b.dataset.filter==='mine'&&!state.address)wallet(()=>{modal.close();change()})
+    else change()
   })
   let items=state.files.filter(f=>filter==='all'||type(f.mime)===filter)
   if(filter==='mine'){
     $('pages').textContent=''
-    $('items').textContent=t('loading')
-    if(!state.address){filter='all';return library()}
+    status.textContent=t('loading')
+    if(!address){filter='all';return library()}
     try{
       const response=await request('mine/'+pageNumber)
-      if(job!==libraryId||!$('items'))return
+      if(job!==libraryId||!box.isConnected)return
       items=response.files
+      if(items.some(f=>f.owner!==address)){status.textContent=t('reset');return}
       $('pages').innerHTML=(pageNumber?square('prevPage','back','prev'):'')+t('mine')+' · '+(pageNumber+1)+(response.more?square('nextPage','more','next'):'')
-      if(pageNumber)$('prevPage').onclick=()=>{pageNumber--;library()}
-      if(response.more)$('nextPage').onclick=()=>{pageNumber++;library()}
-    }catch{
-      if(job===libraryId&&$('items'))$('items').textContent=t('disconnected')
+      const turn=step=>{
+        pageNumber+=step
+        library({...selection(),paging:true})
+      }
+      if(pageNumber)$('prevPage').onclick=()=>turn(-1)
+      if(response.more)$('nextPage').onclick=()=>turn(1)
+    }catch(e){
+      if(job===libraryId&&box.isConnected)status.textContent=t(e.message==='wallet'?'reset':'disconnected')
       return
     }
   }
-  const slim=document.documentElement.dataset.saver==='on'||(!document.documentElement.dataset.saver&&(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType)))
-  const fileIcon=f=>f.mime==='application/octet-stream'&&sealedName(f.name)?'locked':type(f.mime)
-  const fileLabel=f=>fileIcon(f)==='locked'?t('encrypted')+' · '+esc(f.name.slice(9,17)):esc(f.name)
-  $('items').innerHTML=items.length?items.map(f=>'<button class="file" data-file="'+f.id+'"><div class="preview">'+icon(fileIcon(f),30)+'</div><div class="file-body"><div class="file-label">'+icon(fileIcon(f),16)+'<span>'+fileLabel(f)+'</span></div><div class="cardline"><span>'+size(f.size)+'</span><span>'+cut(f.owner,5)+'</span></div></div></button>').join(''):'<p class="empty">'+t('noFiles')+'</p>'
-  document.querySelectorAll('[data-file]').forEach((b,i)=>{
-    b.onclick=()=>details(items[i])
-    if(!slim && type(items[i].mime)!=='other'){
-      const load=()=>preview(b.querySelector('.preview'),items[i]).catch(()=>{b.querySelector('.preview').textContent=t('invalid')})
-      if('IntersectionObserver' in window){
-        const observer=new IntersectionObserver(entries=>{
-          if(entries[0].isIntersecting){observer.disconnect();load()}
-        },{rootMargin:'80px'})
-        observer.observe(b)
-      }else load()
-    }
-  })
+  apply=fileList(items,box,search,sort,status)
 }
 function completed(result){
   const evt=result.state.activity[0]
@@ -349,7 +470,10 @@ async function byId(id,rev=0){
   const stamp=dialog(t('files'),busy(t('load')))
   try{
     const latest=await request('manifest/'+id+'/0')
-    if(!latest)throw Error()
+    if(!latest){
+      if(stamp===dialogId)dialog(t('files'),'<p class="warning">'+t('driveMissing')+'</p>')
+      return
+    }
     const meta=!rev||rev===latest.revision?latest:await request('manifest/'+id+'/'+rev)
     if(!meta)throw Error()
     if(stamp===dialogId)details(meta,latest)
@@ -459,8 +583,12 @@ async function backups(meta=null){
   const valid=()=>stamp===dialogId&&modal.open&&box.isConnected&&(!embedded||embedded.target.isConnected)
   try{
     if(state.chain!=='dev'||state.realm!=='gno.land/r/demo/portleaf')throw Error()
-    const {backupPanel}=await import('./backup-ui.js')
-    if(valid())backupPanel(box,meta,{valid,t,size,button,icon,esc,request,read,
+    // Load optional recovery before showing the ZIP picker so it also works
+    // after disconnecting. Ordinary extraction does not require the panel.
+    const [{backupPanel},lock]=await Promise.all([
+      import('./backup-ui.js'),meta?null:import('./lock-ui.js').catch(()=>null)
+    ])
+    if(valid())backupPanel(box,meta,{valid,t,size,button,icon,esc,request,read,lang,unlockPanel:lock?.unlockPanel,
       review:(file,version)=>wallet(()=>upload(null,false,file,version))})
   }catch{if(valid())box.innerHTML='<p class="warning">'+t('backupFailed')+'</p>'}
 }
@@ -493,7 +621,7 @@ function upload(old=null,note=false,provided=null,backupVersion=0){
     if(/\.jwk(?:\.json)?$/i.test(name)){summary.innerHTML='<p class="warning">'+t('lockKey')+'</p>';return}
     const mime=file.type||'application/octet-stream'
     const ext=type(mime)
-    const headline='<p><b>'+esc(name)+'</b> · '+(original?size(original.size)+' → ':'')+size(file.size)+'</p>'
+    const headline='<p><b>'+esc(name)+'</b> · '+(original?reviewSize(original.size)+' → ':'')+reviewSize(file.size)+'</p>'
     if(file.size>state.limit||!supported.includes(mime)){
       const convertible=!original&&/^(image\/(jpeg|png|webp|gif|avif)|video\/(mp4|webm|quicktime))$/.test(mime)
       summary.innerHTML=headline+(convertible?'<p class="hint">'+t('size')+'</p>'+button('fit',t(ext==='image'?'bigPhoto':'shortVideo'),'soft'): '<p class="warning">'+t('fileError')+'</p>')
@@ -511,7 +639,7 @@ function upload(old=null,note=false,provided=null,backupVersion=0){
       summary.innerHTML='<p class="warning">'+t('fileError')+'</p>'
       return
     }
-    summary.innerHTML=(note?'<small>'+size(file.size)+'</small>':headline)+
+    summary.innerHTML=(note?'<small>'+reviewSize(file.size)+'</small>':headline)+
       (original?'<p class="success">'+t(ext==='image'?'converted':'clip')+'</p>':'')+
       (ext==='image'||ext==='video'?'<div class="visual" id="sample"></div>':'')+
       uploadCosts(file.size)
@@ -536,7 +664,7 @@ function upload(old=null,note=false,provided=null,backupVersion=0){
         release()
         protect(file,old)
       }
-    }else summary.insertAdjacentHTML('beforeend','<p class="hint">'+t(previousLocked?'lockUpdate':'lockLimit')+'</p>')
+    }else summary.insertAdjacentHTML('beforeend','<p class="hint">'+t(previousLocked?'lockUpdateLimit':'lockLimit')+'</p>')
     $('save').hidden=Boolean(previousLocked)
     $('save').disabled=Boolean(previousLocked)
     $('save').onclick=async()=>{
@@ -593,12 +721,15 @@ boot()
 
 export async function mountDrive(target,kind,language,provided,showLink,invoice){
   const ref={target,kind,invoice}
+  ++refreshId
+  ++libraryId
   embedded=ref
   pageNumber=0
   filter='all'
   const response=await fetch('/'+language+'.json')
   if(embedded!==ref||!target.isConnected)return
   const languageText=await response.json()
+  if(pending)await pending
   if(embedded!==ref||!target.isConnected)return
   lang=language
   text=languageText

@@ -51,7 +51,7 @@ def main():
     with preview(spare_ports=not args.full) as origin:
         smoke(origin)
         if args.full:
-            for suite in ('ui', 'alerts', 'bandwidth', 'accessibility'):
+            for suite in ('ui', 'launch', 'alerts', 'bandwidth', 'accessibility'):
                 run('npm', 'run', 'test:' + suite)
             run('node', 'tests/load.cjs')
             run('node', 'tests/web.cjs')

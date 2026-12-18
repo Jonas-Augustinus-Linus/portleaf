@@ -65,5 +65,18 @@
   "dHeld": "보유량",
   "dHeldHelp": "두 번째 토큰별로 묶어 풀의 해당 토큰 보유량을 표시합니다. 교환 가능 수량은 가격 범위에 따라 달라집니다.",
   "oHead": "조회 시 최신 블록",
-  "downloadMarket": "경량 마켓 다운로드"
+  "downloadMarket": "경량 마켓 다운로드",
+  "dCompareTitle": "풀 비교",
+  "dCompareRemove": "비교에서 제외",
+  "dCompareClear": "전체 선택 해제",
+  "dCompareMissing": "현재 목록에 없는 풀입니다.",
+  "dCompareFee": "풀 수수료",
+  "dComparePick": "풀 선택",
+  "dCompareAdd": "풀 추가",
+  "dCompareHelp": "비교할 풀을 두 개 이상 선택하세요.",
+  "dCompareLimit": "다른 풀을 추가하려면 하나를 제외하세요.",
+  "dCompareUnits": "토큰 경로나 소수 자릿수가 다릅니다. 비교 전에 단위를 확인하세요.",
+  "dCompareScope": "가격과 수량은 두 번째 토큰 기준입니다. 견적은 이 비교 목록과 별개로 현재 풀과 최대 한 개의 대체 풀을 조회합니다.",
+  "dCompareMore": "비교할 풀을 하나 더 선택하세요.",
+  "dCompareOpen": "풀 이름을 누르면 상세 정보를 볼 수 있습니다."
 }

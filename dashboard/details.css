@@ -1,4 +1,4 @@
-/* Fetched on demand for activity details, receipts or a personal statement. */
+/* Fetched on demand for activity details, receipts, statements or prices. */
 .aInterval,.aPath,.aLeaders>button,.aLeaders>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .aInterval,.aPath{font-size:14px;color:#465f77;padding-bottom:10px}
 .aPath code,.aInterval span{overflow-wrap:anywhere}
@@ -15,6 +15,7 @@
 #detailRows .stampicon{width:30px;height:30px}
 @media(max-width:500px){.aInterval span{width:100%;order:-1}}
 .filledSwap{padding:14px 15px 5px;background:#edf8f6;border-radius:10px;margin:14px 0}.filledSwap small{color:var(--green);font-weight:500}
+#sheetBody .verified.receiptFailed{background:#f1f5fa;color:var(--muted)}
 .rAddress{font-size:12px;word-break:break-all}
 #sheetBody .kv:has(.rAddress)>b{max-width:68%}
 #sheetBody .kv:has(.rAddress){align-items:start;gap:8px}
@@ -36,3 +37,16 @@
 .hPage button{font-size:14px}
 .hub #hTransactions:empty{display:none}
 @media(max-width:420px){.hPage button{padding:8px}.hPage{gap:6px}.hFlow>div{padding:12px 10px;flex-basis:112px}.hFlow b{font-size:15px}}
+#gnotConvert{padding-block:16px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+#gnotConvert .row{flex-wrap:wrap;gap:6px}
+#gnotConvert .convertFields{display:flex;flex-wrap:wrap;gap:10px 12px;margin:12px 0 8px;font-size:14px;font-weight:500}
+#gnotConvert .convertFields>*{flex:1 1 6rem;min-width:0}
+#gnotConvert label[for=convertUnit]{flex:0 0 min(100%,9.5rem)}
+#gnotConvert .convertFields>div{flex:1.5 1 12rem}
+#gnotConvert .entry,#convertOutput{min-height:46px;padding:10px 12px;margin:6px 0 0;font-size:1rem}
+#gnotConvert .entry{padding-inline:7px}
+#gnotConvert [aria-invalid=true]{border-color:#b12b49}
+#convertOutput{display:flex;align-items:center;background:#edf8f6;color:var(--green);border-radius:8px}
+#convertOutput:has(#convertStatus:not(:empty)){background:#fff6e7}
+#convertStatus{color:#734001;font-weight:400}
+#convertHint{display:block}

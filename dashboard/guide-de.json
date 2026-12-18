@@ -89,7 +89,7 @@
   "gPart_rights": "Verantwortlich teilen",
   "gBody_rights": "Teile nur Inhalte mit entsprechenden Rechten. Keine privaten, illegalen oder schädlichen Inhalte. Einträge und Kopien können bestehen bleiben. Zeitstempel und Hash belegen kein Eigentum.",
   "gPart_availability": "Aufbewahrung und Verfügbarkeit",
-  "gBody_availability": "Dauerhafte Speicherung, Wiederherstellung und Verfügbarkeit sind nicht garantiert. Testnetze können enden oder zurückgesetzt werden. Temporäre Adressen können sich ändern. Eigene Kopien sichern.",
+  "gBody_availability": "Die Adresse bleibt bei einem Serverneustart gleich. Das Entwicklungsnetz kann zurückgesetzt oder eingestellt werden. Bewahre eigene Sicherungskopien auf. Verfügbarkeit und Wiederherstellung sind nicht garantiert.",
   "gPart_third": "Externe Seiten",
   "gBody_third": "Externe Seiten und Wallets haben eigene Regeln. Links, Listungen und Testguthaben sind weder Empfehlungen noch Sicherheits- oder Zahlungszusagen.",
   "gPart_follow": "Neue Antworten finden",

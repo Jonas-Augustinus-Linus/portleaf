@@ -65,5 +65,18 @@
   "dHeld": "Bestand",
   "dHeldHelp": "Pools nach zweitem Token gruppiert. Der Bestand zeigt die Menge dieses Tokens im Pool. Die handelbare Menge hängt vom Preisbereich ab.",
   "oHead": "Block beim Abruf",
-  "downloadMarket": "Leichte Marktansicht laden"
+  "downloadMarket": "Leichte Marktansicht laden",
+  "dCompareTitle": "Pools vergleichen",
+  "dCompareRemove": "Entfernen",
+  "dCompareClear": "Auswahl aufheben",
+  "dCompareMissing": "Dieser Pool fehlt in der aktuellen Liste.",
+  "dCompareFee": "Poolgebühr",
+  "dComparePick": "Pool auswählen",
+  "dCompareAdd": "Pool hinzufügen",
+  "dCompareHelp": "Wähle mindestens zwei Pools zum Vergleich aus.",
+  "dCompareLimit": "Entferne einen Pool, um einen anderen hinzuzufügen.",
+  "dCompareUnits": "Token-Pfade oder Dezimalstellen unterscheiden sich. Prüfe vor dem Vergleich die Einheiten.",
+  "dCompareScope": "Preise und Mengen beziehen sich auf den zweiten Token. Die Kursanfrage prüft unabhängig von dieser Liste den aktiven Pool und höchstens einen weiteren.",
+  "dCompareMore": "Wähle einen weiteren Pool zum Vergleich aus.",
+  "dCompareOpen": "Wähle einen Poolnamen aus, um die Details zu öffnen."
 }

@@ -1,0 +1,16 @@
+.finder .input-label{font-size:14px;color:var(--ink)}
+.findField{display:flex;align-items:center;border:1px solid #b4c7dc;border-radius:11px;background:#f7faff;gap:10px;margin-top:8px;padding:0 13px;color:var(--blue)}
+.findField input{background:none;flex:1;border:0;min-width:0;color:var(--ink);height:48px;outline:0;font-size:16px}
+.findField:focus-within{outline:2px solid var(--blue);outline-offset:1px}
+#sheetBody .finder .hint{font-size:13px;line-height:1.55;margin:10px 0 14px}
+#findStatus:not(:empty){font-weight:500;font-size:14px;padding-block:5px 12px}
+.finder .allLinks :is(button,a){text-align:left;justify-content:flex-start;min-height:47px;color:#153652;font-size:14px;min-width:0;gap:9px}
+.finder .allLinks button{background:#f0f5fc;border-radius:9px;padding:12px}
+.finder .allLinks svg:first-child{color:#145fbd}
+.finder .allLinks svg:last-child{color:#62778e;margin-left:auto}
+.finder .allLinks :is(button,a):hover{background:#e4efff}
+.finder code{display:block;overflow-wrap:anywhere;background:#eff5fc;padding:12px;border-radius:10px;font-size:14px}
+.finder h3{font-size:16px;margin:24px 0 12px}
+#findAccount .kv{font-variant-numeric:tabular-nums}
+#findAccount .ledger{grid-template-columns:32px minmax(0,1fr) minmax(0,30%) 14px;gap:7px}
+@media(max-width:460px){.hub .finder .allLinks{grid-template-columns:1fr}.finder .allLinks :is(button,a){min-height:44px}}

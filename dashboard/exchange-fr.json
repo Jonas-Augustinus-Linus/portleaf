@@ -65,5 +65,18 @@
   "dHeld": "Solde",
   "dHeldHelp": "Pools groupés par second jeton. Le solde indique la quantité de ce jeton dans le pool. La quantité échangeable dépend de la plage de prix.",
   "oHead": "Bloc observé à la demande",
-  "downloadMarket": "Télécharger la version légère"
+  "downloadMarket": "Télécharger la version légère",
+  "dCompareTitle": "Comparer les pools",
+  "dCompareRemove": "Retirer",
+  "dCompareClear": "Tout désélectionner",
+  "dCompareMissing": "Ce pool ne figure pas dans la liste actuelle.",
+  "dCompareFee": "Frais du pool",
+  "dComparePick": "Choisir un pool",
+  "dCompareAdd": "Ajouter le pool",
+  "dCompareHelp": "Sélectionnez au moins deux pools à comparer.",
+  "dCompareLimit": "Retirez un pool pour en ajouter un autre.",
+  "dCompareUnits": "Les chemins des jetons ou le nombre de décimales diffèrent. Vérifiez les unités avant de comparer.",
+  "dCompareScope": "Les prix et les quantités sont exprimés dans le second jeton. Indépendamment de cette liste, la simulation vérifie le pool actif et au plus un autre pool.",
+  "dCompareMore": "Sélectionnez un autre pool pour comparer.",
+  "dCompareOpen": "Sélectionnez le nom d’un pool pour afficher ses détails."
 }

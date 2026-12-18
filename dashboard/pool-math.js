@@ -1,5 +1,5 @@
 // Quote data never supplies wallet messages, an approval target, or an RPC endpoint.
-import {address,chains,minimum,networkInfo,router,spender} from './connect.js'
+import {address,chains,minimum,networkInfo,router,spender} from './chain-data.js'
 
 import {wug,gns,bubble,symbol,integer,validScale,requireThat,toUnits,canonical,poolId} from './pool-amounts.js'
 export {toUnits} from './pool-amounts.js'

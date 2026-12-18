@@ -351,13 +351,28 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
 .hub .actions{margin:0 0 0 auto;gap:10px}
 .hub #lang{color:#294461;font-weight:500;min-width:49px;font-size:14px;padding:5px 0}
 .hub #identity{background:#e9f2ff;color:#0b51ba;border-color:transparent;font-weight:500;font-size:14px;min-height:40px;max-width:164px;line-height:1.22;min-width:40px;padding:9px 12px;border-radius:10px}
+.hub #identity[data-mode=watch]{background:#dbf5ef;color:#08615c}
 .hub #identity:hover{background:#daebff;color:#103e96}
-#tools{display:none;min-width:36px;min-height:42px}
+#tools{display:inline-flex;min-width:37px;min-height:38px;color:#214461;background:#f0f5fb;border-radius:10px}
+.hub #tools:hover{background:#dfecff}
+.hub header :is(button,a,select):focus-visible{outline-color:#1265cc}
 .hub .mast a:focus-visible{outline-offset:-3px}
-.visitor{display:flex;align-items:baseline;gap:9px;color:#594118;font-size:13px;line-height:1.45;padding:9px 15px;margin-top:15px;background:#fff5d9;border-left:3px solid #efb73e;border-radius:4px 9px 9px 4px}
-.visitor b{white-space:nowrap;color:#6f4703}
+.visitor{display:flex;align-items:center;gap:8px 12px;color:#344d69;font-size:13px;line-height:1.5;margin-top:14px;padding:8px 13px;background:#e9f1fc;border-radius:10px}
+.visitor b{white-space:nowrap;color:#144999;border-right:1px solid #c1d5ee;padding-right:11px}
+.visitor .ext{font-size:inherit;gap:2px}
+.visitor #start{margin-left:auto;flex:none;text-decoration:underline;text-underline-offset:3px;color:#0b4fae}
+@media(max-width:850px){
+ .visitor{display:grid;grid-template-columns:auto 1fr;gap:3px 8px}
+ .visitor b{border:0}
+ .visitor #start{grid-row:1;grid-column:2}
+ #visitInfo{grid-column:1/-1}
+}
 .hub h1{line-height:1.22;letter-spacing:-.04em}
 #context{padding:20px 0;gap:8px}
+#homeFind{min-height:37px;border-radius:9px;padding:7px 11px;background:#fff;border:1px solid #d0deed;font-size:14px;color:#445d75;margin:auto auto auto 12px;font-weight:400}
+#homeFind kbd{font:12px Ubuntu,Port,system-ui;color:#405977;border:1px solid var(--border);border-radius:4px;padding:2px 4px;margin-left:8px}
+#homeFind:hover{color:var(--blue);border-color:#6b9edd}
+@media(max-width:1040px){#homeFind{display:none}}
 .hub #chainSelect,.hub .refreshHub{min-height:36px;border-color:#d0deed;border-radius:9px}
 .hub #headStatus b{font-weight:500}
 .footButtons{flex-wrap:wrap}
@@ -371,10 +386,10 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
 .hub .quick a:nth-child(2) span{color:#017864;background:#e0f7f2}
 .hub .quick a:nth-child(3) span{color:#5942b0;background:#f0edff}
 .hub .quick a:nth-child(4) span{color:#8c5404;background:#fff1d5}
-.portfolio{background:#11345b;gap:14px;padding:25px}
+.portfolio{background:linear-gradient(118deg,#0b2547 6%,#0b3b65 68%,#08666e);gap:14px;padding:25px}
 .portfolio small{color:#d5e6ff}
-.portfolio .sail{top:21%;right:4%;width:33%;max-width:165px;max-height:156px}
-.wallet-layout .sail,.swap-layout .sail{top:12%;height:48%;max-width:140px}
+.portfolio .sail{top:47%;transform:translateY(-50%);right:0;width:36%;max-width:205px;max-height:190px}
+.wallet-layout .sail,.swap-layout .sail{top:41%;height:55%;max-width:165px}
 .portfolio h2,.portfolio p{width:63%;overflow-wrap:anywhere}
 .portfolio h2{letter-spacing:-.04em;line-height:1.16}
 .portfolio .p-buttons{margin-top:6px;gap:9px;flex-wrap:wrap}
@@ -537,7 +552,7 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
  .hub #identity{font-size:12px;min-height:36px;max-width:119px;padding:6px 10px}
  .hub #bell{min-width:31px}
  .hub #tools{min-width:34px}
- .visitor{font-size:12px;line-height:1.42;gap:7px;padding:7px 9px;margin-top:10px}
+ .visitor{font-size:12px;line-height:1.42;gap:2px 7px;padding:7px 10px;margin-top:10px}
  #context{padding:14px 0;flex-wrap:wrap}
  .hub h1{font-size:22px}
  .hub #chainSelect{font-size:12px;min-height:33px;max-width:146px}
@@ -572,7 +587,7 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
  .portfolio{padding:19px}
  .portfolio h2{font-size:24px}
  .portfolio h2,.portfolio p{width:66%}
- .portfolio .sail{max-height:117px;width:25%}
+ .portfolio .sail{max-height:134px;width:32%;top:40%}
  .portfolio .p-buttons{gap:7px}
  .portfolio .p-buttons button,.hub .portfolio .p-buttons a{font-size:13px;padding:8px 11px}
  .tokenPick{font-size:14px;padding:5px 9px;gap:5px}

@@ -16,7 +16,7 @@ import time
 from urllib.parse import parse_qsl, urlsplit
 
 from durable import COOKIE_AGE, notify_ready
-from hub import market_file, chain, signals, alerts, activity, bridge, markets, updates, dex, pool_orders, live, nodes
+from hub import start, market_file, chain, signals, alerts, activity, bridge, markets, updates, dex, pool_orders, live, nodes
 import journal_server as journal
 from hub.transport import Invalid, Unavailable, RetryLater, Snapshots
 
@@ -35,7 +35,19 @@ STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/ubuntu-license.txt':(WEB/'ubuntu-license.txt','text/plain')}
 for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
-for name in ('dashboard.js','details.css','explore.js','nodes.js','tracking.js','receipt-view.js','prices.js','price-details.js','news.js','dex.js','dex.css','pool-order.js','pool-order.css','pool-math.js','pool-amounts.js','leaf.js','leaf.css','leaf-codec.js','rewards.js','rewards-math.js','rewards-actions.js','rewards.css','compare.js','compare.css','leaf-math.js','journal.js','compose.js','journal.css','forum.js','post-cost.js','forum-list.js','about.js','about.css','signer.js','archive.js','paper.js','paper.css','connect.js','notices.js','widgets.js','wallet.js','market.js','routes.js','bills.css','solana.js','solana.css','verify.js','reference.js','history.js','fingerprint.js','sha256.js','native.js','dashboard.css'):
+for name in (
+    'about.css', 'about.js', 'archive.js', 'bills.css', 'chain-data.js', 'compare.css', 'compare.js', 'compose.js',
+    'connect.js', 'dashboard.css', 'dashboard.js', 'details.css', 'dex.css', 'dex.js', 'explore.js',
+    'finder.css', 'finder.js', 'fingerprint.js', 'forum-list.js', 'forum.js', 'history.js',
+    'journal.css', 'journal.js', 'leaf-codec.js', 'leaf-math.js', 'leaf.css', 'leaf.js', 'market.js',
+    'native.js', 'network-news.css', 'network-news.js', 'news.js', 'nodes.js', 'notices.js',
+    'paper.css', 'paper.js', 'pool-amounts.js', 'pool-math.js', 'pool-order.css', 'pool-order.js',
+    'post-cost.js', 'price-details.js', 'prices-converter.js', 'prices.js', 'receipt-view.js',
+    'reference.js', 'rewards-actions.js', 'rewards-math.js', 'rewards.css', 'rewards.js', 'routes.js',
+    'screens.js', 'sha256.js', 'signer.js', 'solana.css', 'solana.js', 'start.css', 'swap-actions.js',
+    'swap-review.js', 'tracking.js', 'transfer-form.js', 'verify.js', 'wallet-watch.css', 'wallet-watch.js', 'wallet.js',
+    'widgets.js',
+):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
 STATIC['/leaf-study.json']=(APP/'leaf-study.json','application/json')
 LANGUAGES=('en','de','fr','ko','es')
@@ -363,30 +375,35 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'error':'host'},403)
         path,_,qs=self.path.partition('?')
         if len(self.path)>1024:raise Invalid('size')
-        if self.server.preview and (path=='/signer.js' or path.startswith('/live/alerts/')):
+        if self.server.legacy_pool and path.startswith('/journal/rewards/'):
+            return self.reply({'error':'rewards_upgrade'},404)
+        if self.server.preview and (path in ('/signer.js','/transfer-form.js') or path.startswith('/live/alerts/')):
             if not write and path=='/live/alerts/status':
                 return self.reply({'ready':False,'linked':False,'bills':[]})
             return self.reply({'error':'missing'},404)
         if not write and path=='/Portleaf-Markets.html':
             return self.reply(market_download(),mime='text/html; charset=utf-8',asset=True)
-        if not write and path in STATIC:
-            filename,mime=STATIC[path]
+        if not write and (path in STATIC or path=='/start'):
+            filename,mime=STATIC['/' if path=='/start' else path]
             if not filename.is_file():return self.reply({'error':'missing'},404)
-            content=asset_bytes(path)
-            if path=='/':
+            if path in ('/','/start'):
                 # Embed only the selected public dictionary. A preload plus
                 # fetch can transfer it twice on WebKit.
                 browser=preferred_language(self.headers.get('Accept-Language',''))
                 chosen=next((v for k,v in parse_qsl(qs,keep_blank_values=True) if k=='lang'),'')
                 saved=re.search(r'(?:^|;)\s*leaf_lang=([a-z]{2})(?:;|$)',self.headers.get('Cookie',''))
                 lang=chosen if chosen in LANGUAGES else saved[1] if saved and saved[1] in LANGUAGES else browser
-                content=content.replace(b'__LANG__',lang.encode('ascii'))
+                if path=='/start':
+                    return self.reply(start.render(lang),mime=mime,language=lang)
+                content=asset_bytes(path).replace(b'__LANG__',lang.encode('ascii'))
                 content=content.replace(b'__BROWSER__',browser.encode('ascii'))
                 content=content.replace(b'value="'+lang.encode('ascii')+b'"',b'value="'+lang.encode('ascii')+b'" selected',1)
                 content=content.replace(b'__MODE__',b'preview' if self.server.preview else b'private')
+                if self.server.legacy_pool:
+                    content=content.replace(b'data-site="hub"',b'data-site="hub" data-pool="v1"',1)
                 content=content.replace(b'__DICTIONARY__',dictionary_json(asset_bytes('/hub-'+lang+'.json')))
                 return self.reply(content,mime=mime,language=lang)
-            return self.reply(content,mime=mime,asset=not mime.startswith('text/html'))
+            return self.reply(asset_bytes(path),mime=mime,asset=not mime.startswith('text/html'))
         if self.headers.get('Sec-Fetch-Site')=='cross-site' and (write or not journal.journal_reader.PAGE.fullmatch(path)):
             return self.reply({'error':'origin'},403)
         demo=path in ('/api/files','/api/start','/api/swap') if write else LAB.fullmatch(path)
@@ -501,6 +518,8 @@ def make_gateway(port=8188,lab_port=8186,storage=None,origin='',credential=None,
     http.native=native_port
     http.journal=journal_port
     http.preview=preview or origin=='https://portleaf-demo.invalid'
+    # Older persistent ledgers keep their own issued supply and receipt format.
+    http.legacy_pool=(ROOT/'LEAF_V1').is_file()
     http.clients={}
     http.guard=threading.Lock()
     http.jobs=threading.BoundedSemaphore(24)

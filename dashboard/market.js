@@ -1,6 +1,6 @@
-import {$,ui,t,esc,on,icon,btn,sheet,closeSheet,line,nav,title,label,warn,msg,waiting,ext,chainId,networkName,api,err,number,formatTime,value,appName,failure,invoke} from './widgets.js'
-import {openIdentity,renderRows,showReceipt,walletSubmit} from './wallet.js'
-import {checkQuote,plan,units,minimum} from './connect.js'
+import {$,ui,t,esc,on,icon,btn,sheet,line,nav,title,label,warn,msg,waiting,featureCSS,chainId,networkName,api,err,number,formatTime,value,appName,failure,invoke} from './widgets.js'
+import {renderRows,showReceipt} from './wallet.js'
+import {checkQuote,units} from './chain-data.js'
 const now=()=>Math.floor(Date.now()/1000)
 const other=s=>s==='GNS'?'WUGNOT':'GNS'
 const barHeight=(n,max)=>Math.max(2,Math.round(n*94/max))
@@ -29,6 +29,7 @@ function chartEvents(box,p,key){
   if(!output)return
   const initial=output.textContent
   const buttons=[...box.querySelectorAll('.hits button')]
+  const range=slot=>detail(p,key,{slot,failed:box.querySelector('#chartMetric')?.value==='failed'})
   const focus=(i,j)=>{buttons[i].tabIndex=-1;buttons[j].tabIndex=0;buttons[j].focus()}
   for(const [i,button] of buttons.entries()){
     const show=()=>output.textContent=button.title
@@ -44,7 +45,7 @@ function chartEvents(box,p,key){
       focus(i,(jump[e.key]+buttons.length)%buttons.length)
     }
     button.onblur=button.onpointerleave=()=>output.textContent=initial
-    button.onclick=()=>detail(p,key,{slot:Number(button.dataset.slot)})
+    button.onclick=()=>range(Number(button.dataset.slot))
   }
   box.querySelector('#aChoose').onclick=()=>{
     sheet(t('aChoose'),'<div id="periodList">'+buttons.map((b,i)=>{
@@ -52,7 +53,7 @@ function chartEvents(box,p,key){
       return '<button data-period="'+i+'"><span>'+esc(blocks)+'</span><b>'+esc(n)+'</b>'+icon('more',15)+'</button>'
     }).reverse().join('')+'</div>')
     for(const row of document.querySelectorAll('#periodList button')){
-      row.onclick=()=>detail(p,key,{slot:Number(row.dataset.period)})
+      row.onclick=()=>range(Number(row.dataset.period))
     }
   }
 }
@@ -164,7 +165,7 @@ export function switchPair(asset){
   sell=asset
   invoke('swap')
 }
-let sell='WUGNOT',raw='1'
+let sell='WUGNOT',raw='1',preset
 export function swapPanel(){
   const full=ui.view==='swap'
   return '<section id="trade" class="panel">'+title('swap',full?nav('leaf','tryLeaf'):nav('swap','expand'),'swap')+
@@ -174,23 +175,33 @@ export function swapPanel(){
 export function loadSwap(auto=true){
   const key=ui.key,asset=sell,buy=other(asset),box=$('tradeBox')
   if(!box)return
-  const percentage=n=>number(n/100,{maximumFractionDigits:2})+'%'
+  if(preset&&(preset.key!==key||preset.asset!==asset||preset.address!==ui.address)){
+    raw=''
+    preset=null
+  }
+  const practice=t('practice')+' · dev · PORT ↔ TIDE'
   const token=(a,id)=>'<button class="tokenPick" id="'+id+'" title="'+t('chooseToken')+'">'+label(a)+a+'<span class="sr-only"> · '+t('chooseToken')+'</span>'+icon('down',14)+'</button>'
-  box.innerHTML='<div class="trade-fields"><div class="trade-field"><div class="row"><label for="sellAmount">'+t('pay')+'</label><span id="offered"></span></div>'+
-    '<div class="row"><input id="sellAmount" inputmode="decimal" maxlength="19" placeholder="0" autocomplete="off" value="'+esc(raw)+'">'+token(asset,'chooseSell')+'</div></div>'+
+  box.innerHTML='<div id="swapContext" class="origin"><span>GnoSwap · '+networkName()+' · '+chainId()+'</span>'+
+    (ui.preview?msg('previewRead'):'')+'</div>'+
+    '<div class="trade-fields"><div class="trade-field"><div class="row"><label for="sellAmount">'+t('pay')+'</label><span id="offered"></span></div>'+
+    '<div class="row"><input id="sellAmount" aria-describedby="chooseSell swapContext" inputmode="decimal" maxlength="19" placeholder="0" autocomplete="off" value="'+esc(raw)+'">'+token(asset,'chooseSell')+'</div></div>'+
     '<button id="reverse" aria-label="'+t('reverse')+'">'+icon('flip',20)+'</button>'+
-    '<div class="trade-field"><div class="row"><label for="result">'+t('estimatedOut')+'</label><span id="quoteTime"></span></div><div class="row"><output id="result" aria-live="polite">—</output>'+token(buy,'chooseBuy')+'</div></div></div>'+
-    '<div id="quoteTerms" class="quote-meta"></div><div id="tradeError" role="status"></div>'+btn('getQuote','quoteNow','refresh','main wide')+
-    '<div class="origin"><span>GnoSwap · '+networkName()+'</span>'+(ui.view==='swap'?nav('prices','viewPrice'):nav('lab','practice'))+'</div>'
+    '<div class="trade-field"><div class="row"><label for="result">'+t('estimatedOut')+'</label><span id="quoteTime"></span></div><div class="row swapOutput"><output id="result" aria-live="off">—</output>'+token(buy,'chooseBuy')+'</div></div></div>'+
+    '<div id="quoteTerms" class="quote-meta"></div><div id="tradeError" role="status" aria-atomic="true"></div>'+btn('getQuote','quoteNow','refresh','main wide')+
+    '<div class="origin">'+nav('lab',practice)+(ui.view==='swap'?nav('prices','viewPrice'):'')+'</div>'
   const button=$('getQuote'),input=$('sellAmount'),result=$('result'),terms=$('quoteTerms')
-  let seq=0,quote=null,timeout,typing,pausedAt=null
+  const read=()=>input.value.trim().replace(',','.')
+  let seq=0,quote=null,timeout,typing,pausedAt=null,details,reviewSheet
   const dirty=()=>{
+    details?.retireReview(reviewSheet,()=>refresh(),input)
+    reviewSheet=undefined
     pausedAt=null
     clearTimeout(timeout)
     clearTimeout(typing)
     seq++
     quote=null
-    raw=input.value.trim().replace(',','.')
+    raw=read()
+    input.removeAttribute('aria-invalid')
     terms.innerHTML=''
     $('tradeError').textContent=''
     $('quoteTime').textContent=''
@@ -198,69 +209,68 @@ export function loadSwap(auto=true){
     button.disabled=false
     button.textContent=t('quoteNow')
   }
-  const change=()=>{
+  const change=fromBalance=>{
+    preset=fromBalance?{key,asset,address:ui.address}:null
     dirty()
     if(!raw||/^0\.?0*$/.test(raw)){button.disabled=true;button.textContent=t('enterAmount');return}
     try{units(raw)}catch{
       button.disabled=true
+      input.setAttribute('aria-invalid','true')
       $('tradeError').innerHTML=warn('badAmount')
       return
     }
     if(!ui.saver)typing=setTimeout(()=>{if(input.isConnected)refresh()},500)
   }
-  input.oninput=change
+  input.oninput=()=>change(false)
   input.onkeydown=e=>{if(e.key==='Enter'&&!quote)button.click()}
-  const reverse=()=>{dirty();sell=buy;loadSwap()}
+  const reverse=()=>{
+    const control=document.activeElement.id
+    dirty()
+    sell=buy
+    loadSwap(!ui.saver||ui.view==='swap')
+    if(['reverse','chooseSell','chooseBuy'].includes(control))$(control).focus({preventScroll:true})
+  }
   on('reverse',reverse)
-  function choose(current){
-    const pane=sheet(t('chooseToken'),[asset,buy].map(k=>'<button class="pairPick" data-pick="'+k+'">'+label(k)+'<span>'+k+'<small>'+t(k==='GNS'?'gnsToken':'wrappedToken')+'</small></span>'+(current===k?icon('check'):'')+'</button>').join('')+
-      msg('pairScope')+nav('dex','allPools')+(ui.view==='swap'&&!ui.preview?btn('showWrap','wrap','flip','secondary wide'):''))
-    for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{
-      if(pane!==ui.sheet)return
-      closeSheet()
-      if(b.dataset.pick!==current)reverse()
-    }
-    on('showWrap',()=>{closeSheet();$('wrapAmount')?.focus()})
+  async function action(control,open){
+    if(control.hasAttribute('aria-busy'))return
+    control.setAttribute('aria-busy','true')
+    const ticket=ui.sheet
+    const active=()=>input.isConnected&&key===ui.key&&ticket===ui.sheet&&!ui.busy
+    try{
+      const actions=await import('./swap-actions.js')
+      if(active())open(actions)
+    }catch(e){
+      if(!active())return
+      if(e.message==='expired')return expire()
+      $('tradeError').innerHTML=warn(err(e))
+    }finally{control.removeAttribute('aria-busy')}
   }
-  on('chooseSell',()=>choose(asset))
-  on('chooseBuy',()=>choose(buy))
-  const syncBalance=()=>{
-    if(!input.isConnected)return
-    const balance=ui.account?.[asset.toLowerCase()]
-    if(balance==null){$('offered').replaceChildren();return}
-    if($('offered').contains(document.activeElement))return
-    $('offered').innerHTML=t('balance')+' '+value(balance)+(BigInt(balance)>0n?' <button id="sellMax">'+t('maximum')+'</button>':'')
-    on('sellMax',()=>{
-      const val=String(balance).padStart(7,'0')
-      input.value=val.slice(0,-6)+'.'+val.slice(-6)
-      change()
-    })
-  }
-  syncBalance()
-  if(ui.address)$('offered').addEventListener('balance-loaded',syncBalance)
-  function show(q){
-    const rate=Number(q.out)/Number(q.in)
-    const diff=Number(q.poolDifference)
-    const min=minimum(q.out,tolerance)
-    terms.innerHTML='<div class="row rate"><span>1 '+asset+' ≈ '+number(rate,{maximumSignificantDigits:7})+' '+buy+'</span>'+
-      '<button id="renew" class="text-button" title="'+t('refreshPrice')+'">'+icon('refresh',15)+formatTime(q.time)+'<span class="sr-only"> · '+t('refreshPrice')+'</span></button></div>'+
-      line('minOut',value(min)+' '+buy)+
-      '<details class="orderDetail" '+(ui.view==='swap'?'open':'')+'><summary>'+t('swapSettings')+' · '+percentage(tolerance)+'</summary>'+
-      '<div class="kv"><span>'+t('poolSlippage')+'</span><div class="segment">'+[10,50,100].map(n=>'<button aria-pressed="'+(n===tolerance)+'" data-slip="'+n+'">'+percentage(n)+'</button>').join('')+'</div></div>'+
-      (Number.isFinite(diff)?line('poolDiff',number(diff,{maximumFractionDigits:3,signDisplay:'exceptZero'})+'%'):'')+
-      '<p>'+t('minHelp')+' '+t('poolNote')+'</p></details>'
-    on('renew',()=>refresh())
-    for(const el of terms.querySelectorAll('[data-slip]'))el.onclick=()=>{
-      tolerance=Number(el.dataset.slip)
-      show(q)
-      terms.querySelector('details').open=true
-      terms.querySelector('[data-slip="'+tolerance+'"]').focus({preventScroll:true})
+  for(const [id,current] of [['chooseSell',asset],['chooseBuy',buy]])
+    on(id,e=>action(e.currentTarget,m=>m.chooseToken(asset,buy,current,reverse)))
+  if(ui.address){
+    const offered=$('offered')
+    const syncBalance=async()=>{
+      const balance=ui.account?.[asset.toLowerCase()]
+      offered.textContent=balance==null?'':t('balance')+' '+value(balance)
+      if(!balance||balance==='0')return $('sellShares')?.remove()
+      featureCSS('pool-order')
+      try{
+        const {balanceButtons}=await import('./swap-actions.js')
+        if(input.isConnected&&key===ui.key)balanceButtons(input,asset,()=>change(true))
+      }catch{/* The balance and manual amount field still work offline. */}
     }
-    $('tradeError').innerHTML=diff < -3?warn('wideDifference'):''
+    syncBalance()
+    offered.addEventListener('balance-loaded',syncBalance)
   }
   const pause=(attempt=0,delay=0)=>{
     pausedAt={height:ui.live?.height||0,attempt,after:now()+Math.max(delay,attempt*5)}
     $('tradeError').innerHTML=warn('quoteWaiting')
+    button.textContent=t('refreshPrice')
+  }
+  const expire=()=>{
+    dirty()
+    if(ui.live&&now()-ui.live.time>20)return pause()
+    $('tradeError').innerHTML=msg('expired')
     button.textContent=t('refreshPrice')
   }
   // Only retry an unchanged, read-only estimate. Edits, chain switches and
@@ -277,59 +287,39 @@ export function loadSwap(auto=true){
       units(raw)
       button.disabled=true
       button.textContent=t('pricing')
-      const q=await api('quote',{chain:key,asset,amount:raw})
-      if(!input.isConnected||run!==seq)return
+      featureCSS('pool-order')
+      const [q,view]=await Promise.all([api('quote',{chain:key,asset,amount:raw}),import('./swap-review.js')])
+      if(!input.isConnected||run!==seq||key!==ui.key)return
       checkQuote(q,key,asset,raw)
+      details=view
+      details.showShortcut(q,asset,buy,tolerance,n=>{tolerance=n},()=>refresh())
       quote=q
       result.textContent=value(q.out)
       $('quoteTime').textContent='#'+number(q.height)
-      show(q)
       button.textContent=t('reviewSwap')
       button.disabled=false
       timeout=setTimeout(()=>{
-        if(run===seq&&input.isConnected){
-          quote=null
-          result.textContent='—'
-          $('quoteTime').textContent=''
-          if(ui.live&&now()-ui.live.time>20){
-            terms.innerHTML=''
-            pause()
-          }else{
-            terms.innerHTML=msg('expired')
-            button.textContent=t('refreshPrice')
-          }
-        }
+        if(run===seq&&input.isConnected)expire()
       },Math.max(0,(q.time+46)*1000-Date.now()))
     }catch(e){
       if(!input.isConnected||run!==seq)return
       button.disabled=false
       button.textContent=t('quoteNow')
-      if(attempt<3&&['stale','expired','unavailable'].includes(e.message))pause(attempt,e.retryAfter)
+      if(navigator.onLine===false)$('tradeError').innerHTML=warn('noNetwork')
+      else if(attempt<3&&['stale','expired','unavailable'].includes(e.message))pause(attempt,e.retryAfter)
       else $('tradeError').innerHTML=warn(err(e))
     }
   }
   button.onclick=()=>{
     if(!quote)return refresh()
-    const q=quote,amount=raw,who=ui.address,bps=tolerance
-    try{
-      checkQuote(q,key,asset,amount)
-      const details=line('networkLabel',networkName()+' · '+chainId())+
-        line('pay',value(q.in)+' '+asset)+line('estimatedOut',value(q.out)+' '+buy)+line('minOut',value(minimum(q.out,bps))+' '+buy)+
-        line('poolSlippage',percentage(bps))+line('deadline',formatTime(q.time+120))+
-        (Number(q.poolDifference)<-3?warn('wideDifference'):'')+msg('minHelp')
-      if(!ui.connected||ui.preview){
-        sheet(t('reviewSwap'),details+(ui.preview?msg('previewRead'):btn('connectTrade','adena','wallet','main wide'))+
-          '<a class="'+(ui.preview?'main':'secondary')+' wide" href="#lab">'+t('practice')+icon('right')+'</a>')
-        on('connectTrade',openIdentity)
-        return
-      }
-      const builder=()=>plan(q,who,key,asset,amount,now(),bps)
-      const request=builder(),funds=ui.account?.[asset.toLowerCase()]
-      if(funds==null||BigInt(funds)<BigInt(q.in)||!ui.account?.gnot||BigInt(ui.account.gnot)===0n)throw Error('shortBalance')
-      sheet(t('reviewSwap'),details+msg('approval')+'<details class="notes"><summary>'+t('messages')+' · 2</summary><pre>'+esc(JSON.stringify(request.messages,null,2))+'</pre></details>'+
-        warn(key==='main'?'realMoney':'testMoney')+msg('feeReview')+btn('submitSwap','walletReview','wallet','main wide'))
-      on('submitSwap',()=>walletSubmit(builder,()=>window.dispatchEvent(new Event('after-trade'))))
-    }catch(e){$('tradeError').innerHTML=warn(err(e))}
+    const q=quote,amount=raw,who=ui.address,bps=tolerance,run=seq
+    const current=()=>input.isConnected&&run===seq&&key===ui.key&&read()===amount&&quote===q&&bps===tolerance
+    action(button,({reviewSwap})=>{
+      if(!current())return
+      const body=details.shortcutReview(q,asset,buy,bps)
+      reviewSheet=reviewSwap({q,key,asset,amount,bps,who,current,expire,body,practice})
+    })
   }
-  if(auto&&raw)refresh()
+  if(!raw)change(false)
+  else if(auto)refresh()
 }

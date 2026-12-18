@@ -89,7 +89,7 @@
   "gPart_rights": "Publier avec précaution",
   "gBody_rights": "Publiez uniquement ce que vous avez le droit de diffuser. Évitez les données privées et contenus illicites ou nuisibles. Des copies peuvent subsister. Horodatage et empreinte ne prouvent pas la propriété.",
   "gPart_availability": "Conservation et disponibilité",
-  "gBody_availability": "Aucune garantie de permanence, récupération ni continuité. Un réseau de développement peut être réinitialisé ou fermé. L’adresse temporaire peut changer. Gardez des copies.",
+  "gBody_availability": "L’adresse reste la même après un redémarrage du serveur. Le réseau de développement peut être réinitialisé ou fermé. Gardez vos propres copies. La disponibilité et la récupération ne sont pas garanties.",
   "gPart_third": "Sites externes",
   "gBody_third": "Sites externes et portefeuilles ont leurs règles de confidentialité. Liens, référencements et soldes de test ne garantissent ni sécurité ni paiement et ne valent pas recommandation.",
   "gPart_follow": "Retrouver les nouvelles réponses",

@@ -1,5 +1,5 @@
 import {$,ui,t,esc,icon,on,nav,title,panel,cut,btn,msg,warn,waiting,copy,formatTime,number,value,line,invoke,featureCSS,sheet,closeSheet,saveBlob} from './widgets.js'
-import {address,units} from './connect.js'
+import {address,units} from './chain-data.js'
 
 export const encode=s=>new TextEncoder().encode(s)
 export const decode=bytes=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)

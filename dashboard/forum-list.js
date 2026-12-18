@@ -1,8 +1,8 @@
 // Personal reading positions never enter a wallet, post or journal write.
 // A saved topic contains no title, post text, address or signed transaction.
-import {$,t,icon,number,invoke,ui} from './widgets.js'
+import {$,t,icon,number,invoke,ui,cut,on} from './widgets.js'
 import {encode,sha,journal} from './journal.js'
-import {address} from './connect.js'
+import {address} from './chain-data.js'
 
 export const sections=['general','help','builders','markets','governance']
 const key='leaf.following.v1'
@@ -41,6 +41,72 @@ export function menu(mode){
     [['','fBoards'],['recent','fRecent'],['following','fFollowing']].map(([name,label])=>
       '<a href="#forum'+(name?'/'+name:'')+'"'+((mode||'')===name?' aria-current="page"':'')+'>'+
       (name==='following'?icon('bookmark',16):'')+t(label)+'</a>').join('')+'</div>'
+}
+const filterText={
+  en:{label:'Title or author address (first or latest post)',count:'Showing {n} of {total} on this page',unanswered:'Without replies',fresh:'New replies only',reset:'Reset'},
+  ko:{label:'제목 또는 첫 글·최근 글의 작성자 주소',count:'이 페이지에서 {total}개 중 {n}개 표시',unanswered:'답글이 없는 주제만',fresh:'새 답글이 있는 주제만',reset:'초기화'},
+  fr:{label:'Titre ou adresse de l’auteur du premier ou du dernier message',count:'Sur cette page · {n} sur {total}',unanswered:'Sans réponse',fresh:'Avec de nouvelles réponses',reset:'Réinitialiser'},
+  de:{label:'Titel oder Adresse des ersten oder letzten Verfassers',count:'Auf dieser Seite · {n} von {total}',unanswered:'Ohne Antworten',fresh:'Nur mit neuen Antworten',reset:'Zurücksetzen'},
+  es:{label:'Título o dirección del autor del primer o último mensaje',count:'En esta página · {n} de {total}',unanswered:'Sin respuestas',fresh:'Solo con respuestas nuevas',reset:'Restablecer'}
+}
+export function filters(r){
+  const words=filterText[ui.lang]
+  return '<div class="topicSearch"><div class="filterMeta"><label for="subjectFilter">'+words.label+'</label>'+
+    '<span id="filterStatus" role="status" aria-atomic="true"></span></div>'+
+    '<div class="filterBox">'+icon('search')+'<input type="search" id="subjectFilter" title="'+t('fFilter')+'" aria-controls="forumContent" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="128" dir="auto"></div>'+
+    '<label class="filterFlag"><input type="checkbox" id="filterReply" aria-controls="forumContent">'+
+    (r.mode==='following'?words.fresh:words.unanswered)+'</label>'+
+    '<button type="button" class="text-button" id="filterReset">'+words.reset+'</button></div>'
+}
+// Keep one list's filter in memory through a refresh or a visit to a thread.
+// Never put it in history, storage, a request or a shared link.
+let search
+window.addEventListener('hashchange',()=>{
+  if(search&&search.hash!==location.hash&&!location.hash.startsWith('#forum/topic/'))search=null
+})
+// Fold Latin accents for lookup only. Recompose Hangul before matching.
+const fold=s=>String(s??'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1')
+  .normalize('NFC').replace(/ß/g,'ss').replace(/œ/g,'oe')
+export function bindFilters(data,r,hiddenTitle){
+  const input=$('subjectFilter'),flag=$('filterReply'),status=$('filterStatus'),hash=location.hash
+  if(!input)return
+  // Unavailable follows have their own removal controls, outside this list.
+  const rows=$('forumContent').querySelectorAll('[data-topic]')
+  const items=data.topics.filter(row=>row.first).map(({first,latest,count,seen},i)=>{
+    const fields=[first.owner,latest?.owner].filter(Boolean).flatMap(who=>[who,cut(who)])
+    if(!hiddenTitle(first))fields.push(first.title)
+    return {row:rows[i],values:fields.map(fold),matches:r.mode==='following'?count>seen:count===1}
+  })
+  if(search?.hash===hash){
+    input.value=search.value
+    flag.checked=search.checked
+  }
+  function apply(e){
+    if(e?.isComposing)return
+    const value=input.value.slice(0,input.maxLength),checked=flag.checked
+    search=value||checked?{hash,value,checked}:null
+    $('filterReset').disabled=!search
+    const terms=fold(value).trim().split(/\s+/).filter(Boolean)
+    let shown=0
+    for(const {row,values,matches} of items){
+      const hide=(checked&&!matches)||!terms.every(term=>values.some(field=>field.includes(term)))
+      if(row.hidden!==hide)row.hidden=hide
+      if(!hide)shown++
+    }
+    $('filterNone').hidden=shown>0||(!terms.length&&!checked)
+    const text=filterText[ui.lang].count.replace('{n}',number(shown)).replace('{total}',number(items.length))
+    if(status.textContent!==text)status.textContent=text
+  }
+  on('subjectFilter',apply,'input')
+  on('subjectFilter',apply,'compositionend')
+  on('filterReply',apply,'change')
+  on('filterReset',()=>{
+    input.value=''
+    flag.checked=false
+    apply()
+    input.focus()
+  })
+  apply()
 }
 export function controls(){
   return '<div class="topicTools"><button id="followTopic" class="text-button" aria-pressed="false"></button>'+

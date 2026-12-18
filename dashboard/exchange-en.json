@@ -65,5 +65,18 @@
   "dHeld": "Holdings",
   "dHeldHelp": "Pools grouped by the second token. Holdings show the amount of that token in the pool. The amount you can trade depends on the price range.",
   "oHead": "Head at request",
-  "downloadMarket": "Download lightweight market"
+  "downloadMarket": "Download lightweight market",
+  "dCompareTitle": "Compare pools",
+  "dCompareRemove": "Remove",
+  "dCompareClear": "Clear selection",
+  "dCompareMissing": "This pool is missing from the current list.",
+  "dCompareFee": "Pool fee",
+  "dComparePick": "Choose a pool",
+  "dCompareAdd": "Add pool",
+  "dCompareHelp": "Select at least two pools to compare.",
+  "dCompareLimit": "Remove a pool to add another.",
+  "dCompareUnits": "The token paths or decimal places differ. Check the units before comparing.",
+  "dCompareScope": "Prices and amounts use the second token. Quotes check the active pool and up to one alternative, independently of this list.",
+  "dCompareMore": "Select one more pool to compare.",
+  "dCompareOpen": "Choose a pool name to open its details."
 }

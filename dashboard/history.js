@@ -1,8 +1,32 @@
 // Read-only personal activity, one bounded indexer page at a time.
-import {featureCSS,ui,t,btn,on,waiting,icon,esc,api,number,value,msg,saveBlob,chainId,appName,networkName,storageLines,line} from './widgets.js'
+import {featureCSS,ui,t,btn,on,waiting,icon,esc,cut,api,number,value,msg,saveBlob,chainId,appName,networkName,storageLines,line} from './widgets.js'
 import {unpackHash,receiptVersion} from './connect.js'
 
 const filters=['hAll','hIn','hOut','swap','failed']
+const labels={
+  en:{search:'Filter by hash, app, action or #block',reset:'Reset filters',page:'Page',combined:'Combined pages',filtered:'Filtered selection'},
+  ko:{search:'거래 해시, 앱, 동작 또는 #블록 번호로 검색',reset:'필터 초기화',page:'페이지',combined:'합친 페이지',filtered:'필터 적용'},
+  fr:{search:'Empreinte, application, action ou n° de bloc (#)',reset:'Réinitialiser les filtres',page:'Page',combined:'Pages regroupées',filtered:'Sélection filtrée'},
+  de:{search:'Nach Hash, App, Aktion oder #Block suchen',reset:'Filter zurücksetzen',page:'Seite',combined:'Zusammengefasste Seiten',filtered:'Gefilterte Auswahl'},
+  es:{search:'Filtrar por hash, aplicación, acción o n.º de bloque (#)',reset:'Restablecer filtros',page:'Página',combined:'Páginas combinadas',filtered:'Selección filtrada'}
+}
+// Full Base64 hashes are case-sensitive. A 0x prefix narrows even short fragments
+// to hex only. Avoid matching ordinary short action names like Add in every hash.
+function matches(query){
+  if(!query)return ()=>true
+  if(/^[a-zA-Z0-9+/]{43}=$/.test(query))return row=>row.hash===query
+  if(/^[a-zA-Z0-9+/]{6}…[a-zA-Z0-9+/]{3}=$/.test(query))return row=>cut(row.hash,6,4)===query
+  if(query.startsWith('#')){
+    const block=query.slice(1).trim()
+    return row=>String(row.height)===block||number(row.height)===block
+  }
+  const q=query.toLowerCase()
+  if(/^0x[0-9a-f]{1,64}$/.test(q))return row=>hex(row.hash).includes(q.slice(2))
+  if(/^[0-9a-f]{64}$/.test(q))return row=>hex(row.hash)===q
+  const fragment=/^[0-9a-f]{6,63}$/.test(q)
+  return row=>row.action.toLowerCase().includes(q)||row.app.toLowerCase().includes(q)||
+    appName(row.app).toLowerCase().includes(q)||fragment&&hex(row.hash).includes(q)
+}
 function fits(entry,mode){
   if(mode==='hAll')return true
   if(mode==='failed')return !entry.ok
@@ -109,7 +133,7 @@ function direct(kind,amount){
 // The only links are explicit lookups on the same trusted dashboard origin.
 const fees=rows=>rows.reduce((n,e)=>n+BigInt(e.fee),0n).toString()
 const amount=x=>value(x)+' GNOT'
-function exportStatement(rows,who,chain,key,mode,range,delay){
+function exportStatement(rows,who,chain,key,selection,range,delay){
   const style=`
     *{box-sizing:border-box}html{background:#eff4f8;color:#102d47;font:16px/1.5 Ubuntu,system-ui,sans-serif;font-variant-numeric:tabular-nums}
     body{word-break:keep-all;max-width:865px;margin:22px auto;padding:0 18px;overflow-wrap:anywhere}
@@ -152,7 +176,7 @@ function exportStatement(rows,who,chain,key,mode,range,delay){
     '<h1>'+t('hTitle')+'</h1><code>'+esc(who)+'</code><p><small>'+range+' · '+t('hSaved')+' '+saved+'</small></p>'+(delay?'<p><strong>'+esc(delay)+'</strong></p>':'')+'</header>'+
     '<main><dl>'+metric('hIn',sum(rows,'incoming'))+metric('hOut',sum(rows,'outgoing'))+metric('totalGas',fees(rows))+'</dl>'+
     (deposits?'<p class="cost"><strong>'+detail(deposits)+'</strong></p>':'')+
-    '<h2>'+t('transactions')+' · '+number(rows.length)+' / '+t(mode)+'</h2>'+rows.map(entry).join('')+
+    '<h2>'+t('transactions')+' · '+number(rows.length)+' / '+esc(selection)+'</h2>'+rows.map(entry).join('')+
     '</main><footer><p>'+t(deposits?'sScope':'sMissing')+'</p><p>'+t('hNote')+'</p><p>'+t('hSnapshot')+'</p></footer></body></html>'
   saveBlob('Portleaf-'+chain+'-'+rows[0].height+'-'+rows.length+'.html',body,'text/html;charset=utf-8')
 }
@@ -161,37 +185,80 @@ export function statement(target,initial,draw,delay=''){
   featureCSS('details')
   const who=ui.address,chain=chainId(),key=ui.key
   const pages=[validate(initial)],known=new Map()
-  let idx=0,mode='hAll',app=null,combined=false
-  const active=()=>target.isConnected&&ui.address===who&&ui.key===key
+  const text=labels[ui.lang]||labels.en
+  let idx=0,mode='hAll',app=null,combined=false,query='',pending=false
+  // Keep the input, live summary and paging controls mounted through edits.
+  // A query belongs to this view only, never a request, URL, download or saved setting.
+  target.innerHTML='<label class="input-label" for="hSearch">'+text.search+'</label>'+
+    '<input class="entry" id="hSearch" type="search" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="hTransactions" aria-describedby="hRange">'+
+    '<div class="hCaption"><div id="hRange"><small id="hCount" role="status" aria-atomic="true"></small><br><small id="hBlocks"></small></div>'+
+    btn('hReset',text.reset,'','text-button')+'</div>'+
+    (delay?'<p class="warning" id="hLag" role="status">'+esc(delay)+'</p>':'')+
+    '<div id="hResults"></div><div id="hError" role="status"></div><div class="hPage">'+
+    btn('hNew','hNew','','secondary')+'<small id="hNumber"></small>'+btn('hOlder','hOlder','','secondary')+'</div>'
+  const find=id=>target.querySelector('#'+id)
+  const input=find('hSearch'),summary=find('hCount'),blocks=find('hBlocks'),reset=find('hReset')
+  const newer=find('hNew'),older=find('hOlder'),status=find('hError')
+  const active=()=>input.isConnected&&ui.address===who&&ui.key===key
+  function search(e){
+    if(e.isComposing||query===input.value)return
+    query=input.value
+    render()
+  }
+  input.oninput=search
+  input.addEventListener('compositionend',search)
+  input.onkeydown=e=>{
+    if(e.key==='Escape'&&!e.isComposing&&input.value){e.preventDefault();input.value='';search(e)}
+  }
+  reset.onclick=()=>{
+    input.value=query=''
+    app=null
+    mode='hAll'
+    input.focus({preventScroll:true})
+    render()
+  }
   function render(){
     if(!active())return
     const page=pages[idx]
     const scope=combined?pages:[page],last=scope.at(-1)
     const all=scope.flatMap(p=>p.entries)
+    const term=query.trim(),match=matches(term)
     const counts=new Map()
-    for(const row of all)counts.set(row.app,(counts.get(row.app)||0)+1)
+    const found=all.filter(row=>{
+      const keep=match(row)
+      counts.set(row.app,(counts.get(row.app)||0)+Number(keep))
+      return keep
+    })
     const apps=Array.from(counts.keys()).sort((a,b)=>counts.get(b)-counts.get(a))
-    const byApp=app===null?all:all.filter(e=>e.app===app)
+    const byApp=app===null?found:found.filter(e=>e.app===app)
     const rows=byApp.filter(e=>fits(e,mode))
     const floor=last.entries.length===20?last.entries.at(-1).height:last.start
     const range='#'+number(floor)+' – #'+number(scope[0].height)
+    const where=combined?text.combined:ui.lang==='ko'?number(idx+1)+text.page:text.page+' '+number(idx+1)
+    const count=where+' · '+t('transactions')+' '+number(rows.length)+' / '+number(all.length)
+    if(summary.textContent!==count)summary.textContent=count
+    if(blocks.textContent!==range)blocks.textContent=range
+    reset.disabled=!query&&mode==='hAll'&&app===null
     const source=apps.length>1?'<label class="input-label" for="hApp">'+t('application')+'</label>'+
-      '<select id="hApp" class="entry"><option value="">'+t('hApps')+' · '+number(all.length)+'</option>'+
+      '<select id="hApp" class="entry"><option value="">'+t('hApps')+' · '+number(found.length)+'</option>'+
       apps.map((a,i)=>'<option value="'+i+'"'+(a===app?' selected':'')+'>'+esc(appName(a))+' · '+number(counts.get(a))+'</option>').join('')+'</select>'+
       (app!==null?'<code class="hPath">'+esc(app)+'</code>':''):''
-    target.innerHTML='<div class="hCaption"><small id="hRange">'+range+' · '+t('transactions')+' '+number(rows.length)+' / '+number(all.length)+'</small></div>'+
-       (delay?'<p class="warning" id="hLag" role="status">'+esc(delay)+'</p>':'')+
+    // Put matches near the search field on narrow screens, above the export notes.
+    const list='<div id="hTransactions"></div>'
+    find('hResults').innerHTML=
        (pages.length>1?'<label class="choice"><input type="checkbox" id="hJoin"'+(combined?' checked':'')+'>'+t('hJoin')+' · '+number(pages.length)+'</label>':'')+source+
        '<div class="segment hFilter">'+filters.map(k=>'<button data-activity="'+k+'" aria-pressed="'+(mode===k)+'">'+t(k)+' · '+number(byApp.filter(e=>fits(e,k)).length)+'</button>').join('')+'</div>'+
+       (term?list:'')+
        '<div class="hFlow">'+direct('hIn',sum(rows,'incoming'))+direct('hOut',sum(rows,'outgoing'))+'</div>'+
        '<div class="kv"><span>'+t('totalGas')+'</span><b id="hFees">'+amount(fees(rows))+'</b></div>'+
        '<div id="checkDeposits"></div>'+
        '<div class="hCaption">'+btn('exportStatement','hSave','receipt','text-button')+btn('exportPage','hCSV','save','text-button')+'</div>'+
-       msg('hNote')+'<div id="hTransactions"></div><div id="hError" role="status"></div><div class="hPage">'+
-       btn('hNew','hNew','','secondary')+'<small>#'+(combined?'1 – '+number(pages.length):number(idx+1))+'</small>'+btn('hOlder','hOlder','','secondary')+'</div>'
-    target.querySelector('#hNew').disabled=combined||idx===0
-    target.querySelector('#hOlder').disabled=!last.before
-    for(const id of ['exportPage','exportStatement'])target.querySelector('#'+id).disabled=!rows.length
+       msg('hNote')+(term?'':list)
+    find('hNumber').textContent='#'+(combined?'1 – '+number(pages.length):number(idx+1))
+    newer.disabled=pending||combined||idx===0
+    older.disabled=pending||!last.before
+    if(find('hJoin'))find('hJoin').disabled=pending
+    for(const id of ['exportPage','exportStatement'])find(id).disabled=!rows.length
     on('hApp',e=>{
       const id=e.currentTarget.value
       app=id===''?null:apps[Number(id)]
@@ -211,38 +278,45 @@ export function statement(target,initial,draw,delay=''){
       render()
       target.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})
     })
-    const snapshots=prepareStorage(target.querySelector('#checkDeposits'),rows,known,key,chain,active)
+    const snapshots=prepareStorage(find('checkDeposits'),rows,known,key,chain,active)
+    const selection=term||app!==null?text.filtered+(mode==='hAll'?'':' · '+t(mode)):t(mode)
     on('exportPage',()=>{if(rows.length&&active())download(snapshots(),who,chain)})
-    on('exportStatement',()=>{if(rows.length&&active())exportStatement(snapshots(),who,chain,key,mode,range,delay)})
-    draw(target.querySelector('#hTransactions'),rows,key)
+    on('exportStatement',()=>{if(rows.length&&active())exportStatement(snapshots(),who,chain,key,selection,range,delay)})
+    draw(find('hTransactions'),rows,key)
     function visit(i){
       idx=i
       app=null
       mode='hAll'
+      status.replaceChildren()
       render()
-      target.closest('section')?.scrollIntoView({block:'start'})
+      if(document.activeElement!==input)target.closest('section')?.scrollIntoView({block:'start'})
     }
-    on('hNew',()=>{if(!combined&&idx>0)visit(idx-1)})
-    on('hOlder',async e=>{
+    newer.onclick=()=>{if(!pending&&!combined&&idx>0)visit(idx-1)}
+    older.onclick=async()=>{
+      if(pending||!last.before)return
       const nextPage=combined?pages.length:idx+1
       if(pages[nextPage])return visit(nextPage)
-      const b=e.currentTarget
-      const status=target.querySelector('#hError')
-      b.disabled=true
+      pending=true
+      older.disabled=newer.disabled=true
+      if(find('hJoin'))find('hJoin').disabled=true
       status.innerHTML=waiting()
       try{
         const next=validate(await api('history',{chain:key,address:who,before:last.before,times:true}))
-        if(!b.isConnected||!active())return
+        if(!active())return
         const seen=new Set(pages.flatMap(p=>p.entries.map(e=>e.hash)))
         if(next.height!==last.before[0]-(last.before[1]?0:1)||next.entries.some(e=>seen.has(e.hash)||e.height===last.before[0]&&e.index>=last.before[1]))throw Error()
         pages.push(next)
+        pending=false
         visit(nextPage)
       }catch{
-        if(!b.isConnected)return
+        if(!active())return
+        pending=false
         status.innerHTML='<p class="warning">'+esc(t('unavailable'))+'</p>'
-        b.disabled=false
+        older.disabled=false
+        newer.disabled=combined||idx===0
+        if(find('hJoin'))find('hJoin').disabled=false
       }
-    })
+    }
   }
   render()
 }

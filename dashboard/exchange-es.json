@@ -65,5 +65,18 @@
   "dHeld": "Saldo",
   "dHeldHelp": "Pools agrupados por el segundo token. El saldo indica cuánto hay de ese token en el pool. La cantidad negociable depende del rango de precios.",
   "oHead": "Bloque al consultar",
-  "downloadMarket": "Descargar mercado ligero"
+  "downloadMarket": "Descargar mercado ligero",
+  "dCompareTitle": "Comparar pools",
+  "dCompareRemove": "Quitar",
+  "dCompareClear": "Borrar selección",
+  "dCompareMissing": "Este pool no figura en la lista actual.",
+  "dCompareFee": "Comisión del pool",
+  "dComparePick": "Elige un pool",
+  "dCompareAdd": "Añadir pool",
+  "dCompareHelp": "Elige al menos dos pools para comparar.",
+  "dCompareLimit": "Quita un pool para añadir otro.",
+  "dCompareUnits": "Las rutas de los tokens o los decimales son distintos. Comprueba las unidades antes de comparar.",
+  "dCompareScope": "Los precios y las cantidades se expresan en el segundo token. La cotización consulta el pool activo y, como máximo, otro pool, independientemente de esta lista.",
+  "dCompareMore": "Elige otro pool para comparar.",
+  "dCompareOpen": "Elige el nombre de un pool para ver sus detalles."
 }

@@ -1,7 +1,7 @@
 import {historyLimit,planBackup,makeBackup,readBackup} from './backup.js'
 import {isSealed,saveLocal} from './lock.js'
 
-export function backupPanel(box,meta,{valid,t,size,button,icon,esc,request,read,review}){
+export function backupPanel(box,meta,{valid,t,size,button,icon,esc,request,read,review,lang,unlockPanel}){
   const find=id=>box.querySelector('#'+id)
   const label=v=>'<span class="backup-name">'+(isSealed(v.name)?icon('locked',16):'')+esc(v.name)+'</span>'
   const fingerprint=sha=>'<div class="receipt">ZIP · SHA-256<code>'+sha+'</code></div>'
@@ -66,43 +66,56 @@ export function backupPanel(box,meta,{valid,t,size,button,icon,esc,request,read,
   box.innerHTML='<p class="hint">'+t('restoreHelp')+'</p>'+
     '<input type="file" accept=".zip,application/zip" id="zipPicker" hidden aria-label="'+t('backupChoose')+'">'+
     button('zipBrowse',t('backupChoose'),'soft wide','files')+'<small id="zipName"></small>'+
-    '<div id="zipCheck" role="status"></div>'
-  const result=find('zipCheck')
+    '<div id="zipStatus" role="status"></div><div id="zipCheck"></div>'
+  const status=find('zipStatus'),result=find('zipCheck')
   find('zipBrowse').onclick=()=>find('zipPicker').click()
   find('zipPicker').onchange=async e=>{
     const n=++job
     const file=e.target.files[0]
     find('zipName').textContent=file?.name||''
     e.target.value=''
+    status.textContent=''
     result.replaceChildren()
     if(!file)return
-    result.innerHTML=loading()
+    status.textContent=t('loading')
     try{
       const copy=await readBackup(file)
       if(!current(n))return
       const {versions,owner,id}=copy.plan
-      result.innerHTML='<p class="success">'+icon('check')+t('backupChecked')+'</p>'+
-        '<div class="version"><label for="zipVersion">'+t('versions')+'</label><select id="zipVersion">'+
+      status.innerHTML='<p class="success">'+icon('check')+t('backupChecked')+'</p>'
+      result.innerHTML='<div class="version"><label for="zipVersion">'+t('versions')+'</label><select id="zipVersion">'+
         [...versions].reverse().map(v=>'<option value="'+v.revision+'">v'+v.revision+' · '+size(v.size)+'</option>').join('')+
         '</select></div><div id="zipSelection"></div>'
       function show(){
         const rev=Number(find('zipVersion').value),item=versions.find(v=>v.revision===rev)
+        const sealed=isSealed(item.name)
         find('zipSelection').innerHTML='<div class="backup-file">'+label(item)+'<small>'+esc(item.mime)+'</small></div>'+
-          (isSealed(item.name)?'<p class="hint">'+t('backupKey')+'</p>':'')+
+          (sealed?'<p class="hint">'+t('backupKey')+'</p><div id="decryptBox"></div>':'')+
           '<details><summary>'+t('details')+'</summary>'+
           '<div class="receipt">'+t('owner')+'<code>'+esc(owner)+'</code></div>'+
           '<div class="receipt">ID<code>'+id+'</code></div>'+
           '<div class="receipt">v'+rev+' · SHA-256<code>'+item.digest+'</code></div>'+fingerprint(copy.sha256)+'</details>'+
           '<p class="hint">'+t('restoreCopy')+'</p>'+
-          '<div class="group">'+button('zipExtract',t('download'),'secondary','download')+button('zipReview',t('restoreReview'),'main','upload')+'</div>'
+          '<div class="group">'+button('zipExtract',t(sealed?'driveCipherDownload':'download'),'secondary','download')+button('zipReview',t('restoreReview'),'main','upload')+'</div>'
+        // Local decryption is separate from extraction and upload. Neither
+        // action below receives the original file or its key.
+        if(sealed){
+          if(unlockPanel)unlockPanel(find('decryptBox'),copy.version(rev),lang)
+          else find('decryptBox').textContent=t('lockMissing')
+        }
         find('zipExtract').onclick=()=>{
           const part=copy.version(rev)
-          saveLocal(new File([part],isSealed(item.name)?part.name:item.path,{type:'application/octet-stream'}))
+          saveLocal(new File([part],sealed?part.name:item.path,{type:'application/octet-stream'}))
         }
         find('zipReview').onclick=()=>{if(current(n))review(copy.version(rev),rev)}
       }
       find('zipVersion').onchange=show
       show()
-    }catch{if(current(n))result.innerHTML=error('backupInvalid')}
+    }catch{
+      if(current(n)){
+        status.textContent=''
+        result.innerHTML=error('backupInvalid')
+      }
+    }
   }
 }

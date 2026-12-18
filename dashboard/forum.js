@@ -1,6 +1,6 @@
 import {$,ui,t,esc,icon,on,cut,btn,msg,copy,number,invoke,featureCSS,nav,sheet,saveBlob,line,strings} from './widgets.js'
 import {encode,decode,unpack,sha,journal,readState,selectActor,devIdentity,bindIdentity,review,failPage,when,shareURL,badge,resultID} from './journal.js'
-import {address} from './connect.js'
+import {address} from './chain-data.js'
 import * as lists from './forum-list.js'
 
 const {sections}=lists
@@ -12,7 +12,7 @@ const postLink=n=>t('fLinked').replace('{n}',String(n))
 const unsafeChars=s=>/[\p{C}\p{Z}]/u.test(s.replaceAll(' ',''))
 const board=k=>'forum/'+k
 const label=k=>t('f_'+k)
-let tickAt=0,watch=null,success=null
+let watch=null,success=null
 const muted=new Set()
 try{
   const saved=JSON.parse(localStorage.getItem('leaf.muted')||'[]')
@@ -53,8 +53,9 @@ function initial(who){
 function author(who,s){
   return '<span class="forum-name" title="'+esc(who)+'">'+esc(cut(who,7,5))+(s.users.includes(who)?' · '+t('fYou'):'')+'</span>'
 }
+const hiddenTitle=entry=>muted.has(entry.starter||entry.owner)
 function topicName(entry){
-  return muted.has(entry.starter||entry.owner)?t('fHidden'):esc(entry.title)
+  return hiddenTitle(entry)?t('fHidden'):esc(entry.title)
 }
 function latest(r,s){
   if(!r)return '<span class="lastPost noPosts">'+t('fQuiet')+'</span>'
@@ -113,7 +114,8 @@ async function thread(data,state,r){
       '<p dir="auto">'+(hidden?t('fHidden'):message(decode(bytes),r,position))+'</p>'+
       '<div class="post-end"><a href="#record/'+e.id+'">'+icon('check',15)+t('fProof')+' · #'+number(e.height)+'</a>'+
       '<code>SHA-256 '+esc(cut(e.digest,8))+'</code>'+
-      (hidden?'':'<span data-thanks="'+e.id+'"></span><button data-reply-to="'+position+'" class="text-button">'+icon('forum',15)+replyLabel(position)+'</button>')+
+      (hidden?'':'<button type="button" id="copyPost-'+e.id+'" class="text-button" aria-live="polite">'+icon('link',15)+t('fCopyTopic')+' #'+number(position)+'</button>'+
+        '<span data-thanks="'+e.id+'"></span><button data-reply-to="'+position+'" class="text-button">'+icon('forum',15)+replyLabel(position)+'</button>')+
       '</div></div></article>'
   }))
   const pages=Math.ceil(data.count/8)
@@ -216,6 +218,7 @@ function composer(s,r,old,position=0){
 }
 // Optional enrichment. Reading a thread never creates a wallet or depends on the pool.
 async function thanksButtons(s,data){
+  if(ui.legacyPool)return
   const slots=[...$('forumContent').querySelectorAll('[data-thanks]')]
   if(!slots.length)return
   const ids=slots.map(el=>Number(el.dataset.thanks))
@@ -257,19 +260,12 @@ async function thanksButtons(s,data){
 }
 function bindRows(s,r,data){
   const boardRows=$('forumContent')
-  function filter(){
-    const q=$('subjectFilter')?.value.toLocaleLowerCase(ui.lang).trim()||''
-    let count=0
-    for(const row of boardRows.querySelectorAll('[data-topic]')){
-      row.hidden=!row.querySelector('.board').textContent.toLocaleLowerCase(ui.lang).includes(q)
-      if(!row.hidden)count++
-    }
-    if($('filterNone'))$('filterNone').hidden=count!==0
-  }
-  on('subjectFilter',filter,'input')
-  filter()
+  lists.bindFilters(data,r,hiddenTitle)
   if(r.id){
     lists.bindThread(r)
+    for(const {entry} of data.rows){
+      if(!muted.has(entry.owner))copy('copyPost-'+entry.id,shareURL(permalink(r.id,entry.id)))
+    }
     thanksButtons(s,data)
   }
   if(r.mode==='following')lists.bindList(data,r)
@@ -283,9 +279,11 @@ function bindRows(s,r,data){
     if(!el.isConnected)return
     const fragment=await thread(data,s,r)
     if(!el.isConnected)return
+    const focused=document.activeElement===el?el.closest('.post').id:null
     boardRows.innerHTML=fragment
     $('forumTitle').textContent=muted.has(r.first.owner)?t('fHidden'):r.first.title
     bindRows(s,r,data)
+    if(focused)$(focused)?.querySelector('[data-hide]')?.focus({preventScroll:true})
   }
 }
 async function paint(s,r,data,version){
@@ -311,7 +309,7 @@ async function paint(s,r,data,version){
     (r.mode&&data.topics.length?'<p class="listHint">'+t(r.mode==='recent'?'fRecentHint':'fFollowHint')+'</p>':'')+
     '<div id="followError" role="alert"></div>'+
     (data.partial?'<div class="lostTopic">'+t('fPartial')+btn('retryTopics','retry','refresh','text-button')+'</div>':'')+
-    (data.topics?.some(row=>row.first)?'<label class="filterBox">'+icon('search')+'<input type="search" id="subjectFilter" placeholder="'+t('fFilter')+'" aria-label="'+t('fFilter')+'"></label>':'')+
+    (data.topics?.some(row=>row.first)?lists.filters(r):'')+
     '<div id="forumRefresh" hidden>'+btn('loadPosts','fUpdate','refresh','secondary')+'</div>'+
     '<section id="forumContent" aria-labelledby="forumTitle">'+html+'</section>'+
     '<div class="forumFoot">'+(s.active?'<span>'+t('fYou')+' · '+author(s.address,s)+'</span>':'')+
@@ -330,13 +328,15 @@ async function paint(s,r,data,version){
   }
   if(r.last||r.target){
     const post=$('post-'+(r.target||data.rows.at(-1).entry.id))
-    if(post){
+    // Do not scroll an already focused control out of view on a slow read.
+    if(post&&document.activeElement===document.body&&!$('sheet').open){
+      post.tabIndex=-1
+      post.focus({preventScroll:true})
       const rect=post.getBoundingClientRect()
       if(rect.bottom>innerHeight||rect.top<0)post.scrollIntoView({block:rect.height>innerHeight?'start':'center'})
     }
   }
-  watch={version,r,s,stamp:signature(data,r)}
-  tickAt=Date.now()
+  watch={version,r,s,stamp:signature(data,r),tickAt:Date.now(),polling:false}
 }
 // The immutable sequence in each topic is sorted by ledger entry ID. A
 // permalink can jump to a particular reply without loading the whole topic.
@@ -399,18 +399,24 @@ lists.onChange(()=>{
 })
 // Announce new activity without interrupting reading, selection or a reply.
 window.addEventListener('forum-tick',async()=>{
-  if(!watch||watch.version!==ui.version||Date.now()-tickAt<9000||$('sheet').open||document.hidden)return
-  const {version,r,s}=watch
-  tickAt=Date.now()
+  // A slow request can span several ticks. A previous page's read must
+  // neither block a new page nor overwrite a more recent head.
+  const current=watch
+  if(!current||current.polling||current.version!==ui.version||Date.now()-current.tickAt<9000||$('sheet').open||document.hidden)return
+  const {version,r,s,stamp}=current
+  current.tickAt=Date.now()
+  current.polling=true
   try{
     const head=await journal('head')
-    if(version!==ui.version||$('sheet').open)return
+    if(current!==watch||version!==ui.version||$('sheet').open)return
     $('forumLive').textContent='Gno dev · #'+number(head.height)
     if(head.last!==s.last){
       const data=await journal(r.path)
-      if(version!==ui.version)return
-      if(signature(data,r)!==watch?.stamp)$('forumRefresh').hidden=false
+      if(current!==watch||version!==ui.version)return
+      if(signature(data,r)!==stamp)$('forumRefresh').hidden=false
       s.last=head.last
     }
-  }catch{if(version===ui.version)$('forumLive').textContent='Gno dev · '+t('delayed')}
+  }catch{
+    if(current===watch&&version===ui.version)$('forumLive').textContent='Gno dev · '+t('delayed')
+  }finally{current.polling=false}
 })

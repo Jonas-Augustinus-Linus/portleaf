@@ -1,5 +1,5 @@
 import {$,ui,t,esc,on,btn,line,msg,title,waiting,warn,ext,nav,icon,networkName,api,err,formatTime,copy,invoke,failure,currencies,displayCurrency} from './widgets.js'
-import {address} from './connect.js'
+import {address} from './chain-data.js'
 
 export function panelAlerts(){
   return '<section class="panel">'+title('telegram',icon('alerts',21))+'<div id="botView">'+waiting()+'</div></section>'+

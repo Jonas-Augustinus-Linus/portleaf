@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" id="hubStyles" href="/dashboard.css">
 <link rel="modulepreload" href="/widgets.js">
-<link rel="modulepreload" href="/connect.js">
+<link rel="modulepreload" href="/chain-data.js">
 <link rel="modulepreload" href="/wallet.js">
 <script type="module" src="/dashboard.js"></script>
 </head>
@@ -18,11 +18,11 @@
 <header><div class="wrap mast">
  <a class="brand" href="#home" dir="ltr"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><path d="M2 25 19 2v23Z" fill="#0664e3"/><path d="M22 8 34 25H22Z" fill="#00a89c"/><path d="M2 28h32l-5 5H7Z" fill="#102743"/></svg>Portleaf</a>
  <nav id="nav"></nav>
- <div class="actions"><button id="tools" type="button" aria-label="Menu"></button><select id="lang" aria-label="Language"><option value="en">EN</option><option value="ko">한국어</option><option value="de">DE</option><option value="es">ES</option><option value="fr">FR</option><option value="auto">Browser language</option></select>
+ <div class="actions"><button id="tools" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" aria-label="Menu"></button><select id="lang" aria-label="Language"><option value="en">EN</option><option value="ko">한국어</option><option value="de">DE</option><option value="es">ES</option><option value="fr">FR</option><option value="auto">Browser language</option></select>
  <a id="bell" href="#alerts"></a><button id="identity" disabled>…</button></div>
 </div></header>
 <main class="wrap" tabindex="-1">
- <div class="visitor" id="visit" hidden><b id="visitLabel"></b><span id="visitInfo"></span></div>
+ <div class="visitor" id="visit" hidden><b id="visitLabel"></b><span id="visitInfo"></span><a id="start" href="/start"></a></div>
  <div id="context"></div>
  <div id="connectivity" role="status" hidden></div>
  <div id="networkDelay" role="status" hidden></div>

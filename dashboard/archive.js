@@ -101,5 +101,7 @@ export async function archive(record,lang,readAttachment){
   files['Portleaf-offline.html']=tool
   files['README.txt']=encode(['Portleaf · Gno dev · #'+p.id,...notes,'Portleaf-offline.html · SHA-256\n'+checkerDigest].join('\n\n')+'\n')
   const blob=zip(files,p.paid)
-  return {blob,notes,names:Object.keys(files),name:'Portleaf-dev-'+p.id+'-'+p.reference.slice(0,8)+'.zip'}
+  // Record the digest of the bytes actually offered for download, outside the ZIP.
+  const sha256=await sha(await blob.arrayBuffer())
+  return {blob,sha256,notes,names:Object.keys(files),name:'Portleaf-dev-'+p.id+'-'+p.reference.slice(0,8)+'.zip'}
 }

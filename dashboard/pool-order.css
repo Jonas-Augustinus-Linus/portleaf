@@ -9,7 +9,7 @@
 .orderField b{flex:none;font-size:14px;overflow-wrap:anywhere;max-width:46%}
 .orderSlippage{flex-wrap:wrap;margin:9px 0}
 .orderSlippage .dFilters button{padding:6px 10px}
-#orderPane .kv{font-size:13px;align-items:baseline;padding:4px 0;overflow-wrap:anywhere}
+#orderPane .kv{font-size:13px;align-items:baseline;padding:4px 0;margin:0;overflow-wrap:anywhere}
 #orderPane .kv b{font-size:14px}
 #orderTerms small{font-size:12px;display:block;margin:3px 0}
 .orderFees{display:flex;flex-wrap:wrap;gap:5px 15px;margin:4px 0}
@@ -34,3 +34,34 @@
  .orderField input,.orderField output{font-size:20px}
  .orderSlippage .dFilters button{padding-inline:8px}
 }
+/* Verified quote details. Keep the receiving unit visible on narrow cards. */
+#quoteTerms{grid-template-columns:minmax(0,1fr)}
+#tradeBox .trade-field .row:first-child,
+:is(#quoteTerms,#orderTerms,.swapSummary) .kv{flex-wrap:wrap;row-gap:3px}
+:is(#quoteTerms,#orderTerms,.swapSummary) .kv>*{min-width:0;max-width:100%}
+:is(#quoteTerms,#orderTerms,.swapSummary) .kv>b{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+#quoteTerms,#orderTerms,#orderContext,#offered,#quoteTime,.swapSummary{
+  min-width:0;overflow-wrap:anywhere
+}
+:is(#quoteTerms,#orderTerms) .swapRate{
+  text-align:start;max-width:100%;min-height:32px;font-size:14px;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+:is(#quoteTerms,#orderTerms) .swapRate>span:first-child{min-width:0}
+:is(#quoteTerms,#orderTerms,.swapSummary) .swapLimits{
+  padding:7px 10px;background:#edf8f5;border-radius:9px
+}
+:is(#quoteTerms,#orderTerms,.swapSummary) .swapLimits .kv:first-child b{color:#006550}
+:is(#quoteTerms,#orderTerms,.swapSummary) .swapLimits .kv:last-child b{color:#405c70;font-size:13px}
+#sheetBody .swapLimits .kv{margin:4px 0}
+#tradeBox #swapContext{display:block;min-height:0;margin-top:0}
+#tradeBox #swapContext .hint{font-size:13px;margin-top:4px}
+#tradeBox #sellShares{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:9px}
+#tradeBox #sellShares button{
+  min-height:32px;border-radius:7px;color:var(--blue);font-size:13px;background:white
+}
+#tradeBox #sellShares button:hover:enabled{background:#deebff}
+:is(#tradeBox,#orderPane) .swapOutput{flex-wrap:wrap}
+:is(#tradeBox,#orderPane) .swapOutput output{flex:1 1 auto;width:auto;max-width:100%}
+:is(#tradeBox,#orderPane) .swapOutput>:last-child{margin-inline-start:auto}
+#tradeBox #tradeError:has(>.sr-only:only-child){margin:0}

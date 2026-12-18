@@ -1,0 +1,22 @@
+/* Full News only. Keep labels and controls above the replaceable results. */
+.view-news .newsControls{gap:5px 12px}
+.view-news .newsFilters{margin-inline-start:auto}
+.view-news .newsFilters [aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
+.view-news .newsTools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px 16px}
+.view-news .newsTools .input-label{min-width:0;margin:0}
+.view-news .newsTools .entry{margin:5px 0;height:46px}
+.view-news .feedHelp span{white-space:nowrap}
+.view-news .newsSummary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;min-height:44px;margin-top:5px}
+.view-news #newsCount{font-size:14px;font-weight:500;line-height:1.5}
+.view-news #newsReset{flex:none}
+.view-news #reloadNews[aria-busy=true]{cursor:progress;color:var(--muted)}
+.view-news #newsCards>.newsSection:only-child{grid-column:1/-1}
+.view-news .fetched.late{color:#865203}
+@media(max-width:920px){.view-news .newsTools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.view-news .serviceStatus{min-width:0;flex:1;overflow-wrap:anywhere}}
+@media(max-width:670px){.view-news .newsTools{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){
+ .view-news #reloadNews{width:44px;gap:0;font-size:0;border-radius:10px;background:#e5effc}
+ .view-news .newsFilters{gap:2px}
+ .view-news .newsFilters button{flex:auto;min-height:40px;min-width:36px;padding-inline:5px;font-size:13px}
+}

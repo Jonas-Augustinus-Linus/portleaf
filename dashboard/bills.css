@@ -1,6 +1,14 @@
 .nGrid{display:grid;align-items:start;grid-template-columns:minmax(320px,.87fr) minmax(0,1.13fr);grid-template-rows:auto 1fr;grid-template-areas:"desk right" "history right";gap:var(--gutter)}
 .nGrid>*,.nFields>*{min-width:0;overflow-wrap:anywhere}
 .nHistory{grid-area:history}
+.nHistory .nFilters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:6px}
+.hub .nHistory .nFilters>.input-label{flex:1 1 10rem;min-width:0;margin:0;overflow-wrap:anywhere}
+.nHistory .nFilters .entry{min-height:44px;padding:8px 10px;margin:6px 0 0;font-size:16px;text-overflow:ellipsis}
+.nHistory .nFilters+small{color:var(--muted);line-height:1.5}
+.nHistory .nFilters+small+.nRow{margin:4px 0 8px;gap:4px 10px}
+.nHistory .nTicket>span{min-width:0;overflow-wrap:anywhere}
+.nHistory .nTicketHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
+.nHistory .nTicketHead .nBadge{padding:4px 8px}
 #nRight{grid-area:right}
 .nDesk{grid-area:desk;border-radius:15px;padding:24px;background:#122e4f;color:white}
 .nDesk h2{margin-top:24px}.nDesk p{line-height:1.65;color:#eaf1ff;margin:12px 0 21px}

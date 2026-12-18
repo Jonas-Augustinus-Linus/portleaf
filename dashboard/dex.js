@@ -104,11 +104,164 @@ async function loadValues(v){
     }
   }
 }
+// Pool IDs are path hashes, shared across networks. Keep the shortlist in memory
+// per network, independent of stars, market filters, order state and the URL.
+const comparisons=new Map(),compareLimit=4
+const assetKey=p=>[p.path.slice(0,p.path.lastIndexOf(':')),p.inverse,p.baseDecimals,p.quoteDecimals].join('|')
+const quotePath=p=>p.path.split(':')[p.inverse?0:1]
+function comparePanel(){
+  return '<section id="dexCompare" class="panel" aria-labelledby="compareToggle" hidden>'+
+    '<div class="compareTools"><select id="comparePicker" aria-describedby="compareStatus" aria-label="'+t('dComparePick')+'"></select>'+
+    btn('addCompare','dCompareAdd','','soft')+'<p id="compareStatus" role="status" aria-atomic="true"></p>'+
+    btn('clearCompare','dCompareClear','','text-button')+'</div>'+
+    '<p id="compareUnits" class="dLate" hidden>'+t('dCompareUnits')+'</p>'+
+    '<div class="dScroll" id="compareScroll" tabindex="0" role="region" aria-label="'+t('dCompareTitle')+'"></div>'+
+    '<p id="compareStamp"></p><details id="compareSources"><summary>'+t('dSource')+'</summary><div></div></details></section>'
+}
+function compareTable(v,items){
+  const measured=(p,value)=>'<span class="compareValue">'+value+'</span> '+esc(p.quote)
+  function price(p,raw){
+    const n=Number(raw)
+    if(!Number.isFinite(n)||n<=0)return '—'
+    return measured(p,number(n,{maximumSignificantDigits:12,notation:n<1e-6||n>=1e12?'scientific':'standard'}))
+  }
+  const quantity=(p,n)=>n==null?'—':measured(p,atomic(n,p.quoteDecimals))
+  const row=(key,read)=>items.length<2?'':'<tr><th scope="row">'+t(key)+'</th>'+items.map(({p})=>'<td>'+(p&&hasUnits(p)?read(p):'—')+'</td>').join('')+'</tr>'
+  const history=(key,read)=>row(key,p=>usable(v,p)?read(p):'—')
+  return '<table><caption class="sr-only">'+t('dCompareTitle')+'</caption><thead><tr><th scope="col">'+t('dPair')+' · '+t('dCompareFee')+'</th>'+
+    items.map(({p,id,name})=>'<th scope="col" data-compared="'+id+'">'+(p?
+      '<button data-open-pool="'+id+'" aria-label="'+esc(name+' · '+t('details'))+'">'+esc(important(p))+icon('more',14)+'</button>'+
+      (p.unlisted?'<small>'+t('dUnknown')+' · '+id.slice(0,6)+'…'+id.slice(-4)+'</small>':'')+(!hasUnits(p)?'<small>'+t('dPrecision')+'</small>':''):
+      '<small>'+id+' · '+t('dCompareMissing')+'</small>')+'</th>').join('')+'</tr></thead><tbody>'+
+    row('poolSpot',p=>price(p,p.inventory?.spot))+row('dHeld',p=>quantity(p,p.inventory?.quote))+
+    history('dLast',p=>p.time&&p.last?price(p,p.last)+'<small>'+formatTime(p.time,true)+'</small>':'—')+
+    history('dChange',p=>delta(p.change))+history('dVolume',p=>quantity(p,p.volume))+history('dCount',p=>number(p.count))+
+    '</tbody><tfoot><tr><th scope="row">'+t('dCompareRemove')+'</th>'+items.map(({id,name})=>
+      '<td><button data-remove-pool="'+id+'" aria-label="'+esc(t('dCompareRemove')+' '+name)+'">'+icon('close')+'</button></td>').join('')+'</tr></tfoot></table>'
+}
+function compareTime(v){
+  const d=v.data,stamp=$('compareStamp')
+  const late=lateData(d)||v.failed,old=d.directoryTime&&lateData({time:d.directoryTime})
+  const period=d.noTape?t(d.loadingTape?'dCollecting':'dNoHistory'):t(d.partial?'dPartial':'dDay')+
+    (d.partial?' · '+formatTime(d.start,true)+' – '+formatTime(d.time,true):'')
+  const block=d.directory!==false&&d.directoryTime?t('dInventory')+' · '+(old?t('delayed')+' · ':'')+'#'+number(d.directoryHeight)+' · '+formatTime(d.directoryTime,true):''
+  stamp.classList.toggle('dLate',!!(late||old))
+  stamp.textContent=[late?t('delayed'):'',period,block,t('dCompareScope')].filter(Boolean).join(' · ')
+}
+function markComparedPool(id){
+  for(const b of $('compareScroll').querySelectorAll('[data-open-pool]')){
+    b.setAttribute('aria-current',String(b.dataset.openPool===id))
+  }
+}
+function initComparison(v){
+  const view=comparisons.get(v.chain)||{ids:new Set(),open:false,seeded:false}
+  comparisons.set(v.chain,view)
+  const {ids}=view,toggle=$('compareToggle'),picker=$('comparePicker'),scroll=$('compareScroll'),add=$('addCompare')
+  const lookup=id=>v.data.pairs.find(p=>p.id===id)
+  const label=p=>important(p)+(p.unlisted?' · '+p.id:'')
+  const syncAdd=()=>{add.disabled=picker.disabled||!picker.value||ids.has(picker.value)||!lookup(picker.value)}
+  let previous,restoring=false
+  function render(force=false){
+    const d=v.data,n=ids.size,full=n>=compareLimit
+    toggle.hidden=!n&&d.pairs.length<2&&!view.open
+    toggle.setAttribute('aria-expanded',String(view.open))
+    $('compareCount').textContent=n?n+'/'+compareLimit:''
+    $('dexCompare').hidden=!view.open
+    if(!view.open)return
+    $('compareStamp').hidden=n<2
+    if(n>=2)compareTime(v)
+    // Empty block advances change the clock, not the list or its focused controls.
+    if(!force&&previous?.pairs===d.pairs&&previous.noTape===d.noTape)return
+    previous=d
+    const items=[...ids].map(id=>{const p=lookup(id);return {p,id,name:p?label(p):id}})
+    const pools=items.map(x=>x.p).filter(Boolean)
+    const candidates=full?[]:d.pairs.filter(p=>!ids.has(p.id)).sort((a,b)=>a.base.localeCompare(b.base)||a.quote.localeCompare(b.quote)||a.fee-b.fee)
+    const selected=picker.value,field=document.activeElement
+    picker.innerHTML='<option value="">'+t('dComparePick')+'</option>'+candidates.map(p=>'<option value="'+p.id+'">'+esc(label(p))+'</option>').join('')
+    if(candidates.some(p=>p.id===selected))picker.value=selected
+    add.hidden=picker.hidden=picker.disabled=!candidates.length
+    syncAdd()
+    if(!force&&((field===picker&&picker.disabled)||(field===add&&add.disabled))){
+      const next=picker.disabled?toggle:picker
+      next.focus({preventScroll:true})
+    }
+    $('clearCompare').hidden=!n
+    const hint=full?'dCompareLimit':n>=2?'dCompareOpen':!candidates.length?'unavailable':n?'dCompareMore':'dCompareHelp'
+    const status=n+'/'+compareLimit+' · '+t(hint)+(n>pools.length?' · '+t('dCompareMissing'):'')
+    if($('compareStatus').textContent!==status)$('compareStatus').textContent=status
+    $('compareUnits').hidden=new Set(pools.map(assetKey)).size<2
+    $('compareSources').hidden=!pools.length
+    $('compareSources').querySelector('div').innerHTML=pools.map(p=>'<code>'+esc(important(p)+' · '+p.id+' · '+p.path)+'</code>').join('')
+    const focus=scroll.querySelector('button:focus')
+    const column=focus?.closest('td,th').cellIndex,keyboard=focus?.matches(':focus-visible')
+    scroll.hidden=!n
+    scroll.innerHTML=n?compareTable(v,items):''
+    markComparedPool(v.id)
+    if(focus){
+      const target=focus.dataset.openPool&&scroll.querySelector('[data-open-pool="'+focus.dataset.openPool+'"]')
+      const neighbor=scroll.querySelectorAll('[data-remove-pool]')[Math.min(n,column)-1]
+      const next=target||neighbor||(picker.disabled?toggle:picker)
+      restoring=true
+      next.focus({preventScroll:true})
+      restoring=false
+      if(force)next.scrollIntoView({block:'nearest',inline:'nearest'})
+      else if(keyboard&&scroll.contains(next)){
+        // Changed amounts can widen a column. Keep focus visible without moving the page.
+        const bounds=next.getBoundingClientRect()
+        const start=scroll.querySelector('th').getBoundingClientRect().right
+        const end=scroll.getBoundingClientRect().right
+        if(bounds.left<start)scroll.scrollLeft-=Math.ceil(start-bounds.left)
+        else if(bounds.right>end)scroll.scrollLeft+=Math.ceil(bounds.right-end)
+      }
+    }
+  }
+  v.refreshComparison=render
+  on('compareToggle',()=>{
+    view.open=!view.open
+    const active=lookup(v.id)
+    if(view.open&&!view.seeded&&active){
+      view.seeded=true
+      // Only canonical paths and matching scales identify another fee tier.
+      const peers=v.data.pairs.filter(p=>p===active||hasUnits(active)&&assetKey(p)===assetKey(active)).sort((a,b)=>a.fee-b.fee)
+      for(const p of peers.slice(0,compareLimit))ids.add(p.id)
+    }
+    render(true)
+  })
+  on('comparePicker',syncAdd,'change')
+  on('addCompare',()=>{
+    if(ids.size>=compareLimit||!lookup(picker.value))return
+    const id=picker.value
+    view.seeded=true
+    ids.add(id)
+    render(true)
+    const added=scroll.querySelector('[data-open-pool="'+id+'"]')
+    if(picker.disabled)added.focus({preventScroll:true})
+    else picker.focus({preventScroll:true})
+    added.scrollIntoView({block:'nearest',inline:'nearest'})
+  })
+  on('clearCompare',()=>{ids.clear();picker.value='';render(true);(picker.disabled?toggle:picker).focus()})
+  on('compareScroll',e=>{
+    // Tab may leave a partially visible button clipped behind a sticky row label.
+    if(!restoring&&e.target.matches('button:focus-visible'))e.target.scrollIntoView({block:'nearest',inline:'nearest'})
+  },'focusin')
+  on('compareScroll',e=>{
+    const button=e.target.closest('button')
+    if(!button)return
+    const {removePool,openPool}=button.dataset
+    if(removePool){ids.delete(removePool);render(true)}
+    if(openPool&&lookup(openPool)){
+      choose(v,openPool)
+      $('pairName').focus({preventScroll:true})
+      $('detailPool').scrollIntoView({block:'start'})
+    }
+  })
+}
 function heads(v){
+  v.refreshComparison()
   const d=v.data
   const stale=lateData(d)||v.failed
   const fills=d.pairs.reduce((n,p)=>n+p.count,0)
-  const w=d.pairs.filter(p=>usable(v,p)&&p.path.split(':')[p.inverse?0:1]==='gno.land/r/gnoland/wugnot.wugnot')
+  const w=d.pairs.filter(p=>usable(v,p)&&quotePath(p)==='gno.land/r/gnoland/wugnot.wugnot')
   const vol=w.reduce((n,p)=>n+BigInt(p.volume),0n)
   const stat=(key,body)=>'<div><span>'+t(key)+'</span><strong>'+body+'</strong></div>'
   $('dexStats').innerHTML='<div><span>GnoSwap · '+esc(d.chain)+'</span><strong>'+t(d.noTape?'dDirectory':d.partial?'dPartial':'dDay')+'</strong></div>'+
@@ -131,7 +284,7 @@ function toggleWatch(v,id){
 }
 const headers=[['base','dPair'],['last','dLast'],['change','dChange'],['volume','dVolume'],['count','dCount']]
 function table(v){
-  const {data,watch,field,order}=v,box=$('marketBody')
+  const {data,watch,field,direction:order}=v,box=$('marketBody')
   const q=$('dexSearch').value.toUpperCase().trim(),token=$('dexQuote').value
   const rows=data.pairs.filter(p=>(!v.starOnly||watch.has(p.id))&&(!token||token===p.quote)&&
     (important(p)+' '+p.path+' '+p.id).toUpperCase().includes(q)&&
@@ -152,7 +305,7 @@ function table(v){
   const focusing=selected?.dataset.pair
   const starred=selected?.dataset.star
   rows.sort((a,b)=>{
-    if(data.noTape&&v.scan==='active')return Number(b.id===v.id)-Number(a.id===v.id)||a.base.localeCompare(b.base)
+    if(data.noTape&&v.scan==='active'&&field==='count')return Number(b.id===v.id)-Number(a.id===v.id)||a.base.localeCompare(b.base)
     if(field==='base')return order*a.base.localeCompare(b.base)
     if(field==='created')return (b.created?.time||0)-(a.created?.time||0)
     if(field==='cap'){
@@ -163,6 +316,7 @@ function table(v){
       // Each quote unit is its own group. No cross-asset USD fiction.
       if(!hasUnits(a)||!hasUnits(b))return Number(!hasUnits(a))-Number(!hasUnits(b))
       if(a.quote!==b.quote)return b.quote.localeCompare(a.quote)
+      if(quotePath(a)!==quotePath(b))return quotePath(a).localeCompare(quotePath(b))
       const left=depth?a.inventory?.quote:a.volume,right=depth?b.inventory?.quote:b.volume
       if(left==null||right==null)return (left==null)-(right==null)
       const x=BigInt(left)*10n**BigInt(b.quoteDecimals),y=BigInt(right)*10n**BigInt(a.quoteDecimals)
@@ -174,7 +328,7 @@ function table(v){
   })
   for(const b of $('marketTable').querySelectorAll('[data-sort]')){
     const active=b.dataset.sort===field
-    b.closest('th').setAttribute('aria-sort',active?(v.order===1?'ascending':'descending'):'none')
+    b.closest('th').setAttribute('aria-sort',active?(order===1?'ascending':'descending'):'none')
     b.querySelector('span').textContent=active?(order===1?' ↑':' ↓'):''
   }
   $('listCount').textContent=number(rows.length)
@@ -342,7 +496,7 @@ function clearOrder(v){
   $('orderPane').hidden=true
   orderButtons('')
 }
-async function order(v,p,side,amount){
+async function order(v,p,side,amount,bps){
   if(!current(v)||p?.id!==v.id||!hasUnits(p))return
   if(v.order?.side===side&&amount===undefined)return clearOrder(v)
   const pane=$('orderPane'),token=v.order={id:p.id,side}
@@ -354,17 +508,17 @@ async function order(v,p,side,amount){
     featureCSS('pool-order')
     const [{openOrder}]=await Promise.all([import('./pool-order.js'),strings('orders')])
     if(!mounted())return
-    await openOrder({p,side,key:v.chain,pane,mounted,amount,
+    await openOrder({p,side,key:v.chain,pane,mounted,amount,bps,
       close:()=>{if(mounted()){clearOrder(v);$(side+'Pool').focus()}},
       pairs:()=>v.data.pairs,spot:()=>v.reserves,
       costs:()=>v.failed||v.data.noTape||lateData(v.data)?null:v.data.directCosts,
-      switchTo:(id,raw)=>{
+      switchTo:(id,raw,selectedBps)=>{
         if(!mounted()||!v.data.pairs.some(row=>row.id===id))return
         choose(v,id)
-        order(v,v.data.pairs.find(row=>row.id===id),side,raw)
+        order(v,v.data.pairs.find(row=>row.id===id),side,raw,selectedBps)
       }})
   }catch(e){
-    if(mounted()){v.order=null;orderButtons('');failure(pane,e,()=>order(v,p,side,amount))}
+    if(mounted()){v.order=null;orderButtons('');failure(pane,e,()=>order(v,p,side,amount,bps))}
   }
 }
 async function loadTape(v,p){
@@ -427,6 +581,18 @@ function details(v,p){
   if(hasUnits(p)&&(!v.reserves||v.data.time-v.reserves.time>=12||v.lastTape!==p.tapeKey))reserves(v,p)
   v.lastTape=p.tapeKey
 }
+// An explicit detail link can outlive its row or precede the full trade history.
+// Never present a different pool under that URL while the selection is absent.
+function showPool(v,found){
+  const recover=!found&&v.selected&&document.activeElement?.closest('#detailPool,#tape,#poolHelp')
+  markComparedPool(found?v.id:null)
+  $('detailPool').hidden=$('tape').hidden=$('poolHelp').hidden=!found
+  $('dexList').classList.toggle('entire',!found)
+  const missing=$('missingPool')
+  missing.hidden=found||!v.selected
+  if(!missing.hidden)missing.textContent=t(v.data.loadingTape?'dCollecting':'dCompareMissing')+' · '+v.id
+  if(recover)missing.focus()
+}
 function choose(v,id){
   const p=v.data.pairs.find(r=>r.id===id)
   if(!p)return
@@ -435,6 +601,7 @@ function choose(v,id){
   v.side='all'
   v.visible=12
   history.replaceState(null,'','#dex/'+id)
+  showPool(v,true)
   table(v)
   details(v,p)
   if(matchMedia('(max-width: 1130px)').matches)$('detailPool').scrollIntoView({block:'start'})
@@ -458,14 +625,25 @@ function capture(v){
   ui.recordDraft={kind:'snapshot',title:'GnoSwap · '+p.base+' · '+p.quote,text:'Portleaf · '+JSON.stringify(snapshot,null,2)}
   invoke('record')
 }
+function selectScan(v,mode){
+  const leavingDepth=v.scan==='depth'&&mode!=='depth'
+  v.scan=mode
+  v.direction=-1
+  v.field=({active:'count',recent:'time',gainers:'change',new:'created',depth:'volume'})[mode]
+  if(main(v)&&(mode==='depth'||leavingDepth)){
+    $('dexMode').querySelector(mode==='depth'?'[data-summary=volume]':'[data-summary=prices]').click()
+  }
+}
 function init(v){
   const cols=main(v)?[headers[0],['cap','dValue'],...headers.slice(1)]:headers
   const tableHead=cols.map(([field,label])=>'<th scope="col"><button data-sort="'+field+'">'+t(label)+'<span></span></button></th>').join('')
   $('page').innerHTML='<div id="dexStats" class="'+(main(v)?'withValue':'')+'"></div>'+
     '<div id="dexBar">'+(main(v)?'<div class="dexCurrency">'+currencySelect()+
-    '<a href="#prices">1 GNOT <b id="dexFiat"></b></a></div>':'')+'<div id="dexTime"></div><a class="go" id="marketLite" href="/Portleaf-Markets.html" download="Portleaf-Markets.html">'+icon('save',15)+t('downloadMarket')+'</a></div><div class="dexGrid">'+
+    '<a href="#prices">1 GNOT <b id="dexFiat"></b></a></div>':'')+'<div id="dexTime"></div><div class="dexActions"><a class="go" id="marketLite" href="/Portleaf-Markets.html" download="Portleaf-Markets.html">'+icon('save',15)+t('downloadMarket')+'</a>'+
+    '<button id="compareToggle" class="soft" aria-expanded="false" aria-controls="dexCompare">'+icon('signals',16)+t('dCompareTitle')+'<span id="compareCount"></span></button></div></div>'+
+    comparePanel()+'<div class="dexGrid">'+
     panel('dexList',title('dMarket','<button id="watchMarket" class="dFilter">'+star+t('dList')+'</button>')+
-    '<div class="dFilters" id="marketScan">'+[['active','dActive'],['recent','dRecent'],['gainers','dGainers'],['new','dNewPools'],['depth','dInventory']].map(([k,label])=>
+    '<p id="missingPool" tabindex="-1" role="status" class="warning" hidden></p><div class="dFilters" id="marketScan">'+[['active','dActive'],['recent','dRecent'],['gainers','dGainers'],['new','dNewPools'],['depth','dInventory']].map(([k,label])=>
       '<button data-scan="'+k+'">'+t(label)+(k==='new'?' <span id="scanCount"></span>':'')+'</button>').join('')+'<span id="listCount"></span></div>'+
     '<p id="depthNote" class="hint" hidden></p><div class="marketSearch"><label>'+icon('search')+'<input type="search" id="dexSearch" placeholder="'+t('dSearch')+'" aria-label="'+t('dSearch')+'"></label>'+
     '<select id="dexQuote" aria-label="'+t('dAny')+'"></select></div>'+
@@ -476,7 +654,7 @@ function init(v){
     '<p id="dexNoPairs" hidden></p>'+
     (main(v)?'<details id="valueHelp"><summary>'+t('dValue')+' · <span id="dexValueUnit"></span> <span id="valueStatus"></span></summary>'+
       msg('dValueHelp')+msg('dValueTime')+ext('https://gnoswap.io/','GnoSwap')+' · GNOT '+ext('https://www.coingecko.com/en/coins/gno-land','CoinGecko')+'</details>':'')+msg('dRead'))+
-    panel('detailPool','<div class="p-title"><h2 id="pairName"></h2></div>'+
+    panel('detailPool','<div class="p-title"><h2 id="pairName" tabindex="-1"></h2></div>'+
     '<div id="poolActions"><button id="buyPool" data-order="buy" aria-controls="orderPane"></button><button id="sellPool" data-order="sell" aria-controls="orderPane"></button></div>'+
     '<div id="orderPane" hidden></div><button id="createPool" class="text-button" hidden></button>'+
     '<details id="poolSource"><summary id="scopeTitle"></summary><code id="poolScope"></code><small id="marketId"></small> <button id="copyPool" class="text-button">'+t('copy')+'</button></details>'+
@@ -491,6 +669,7 @@ function init(v){
     '<th scope="col" id="dBase"></th><th scope="col" id="dQuote"></th><th scope="col">'+t('dBlock')+'</th></tr></thead><tbody id="dexTrades"></tbody></table></div>'+
     '<p id="tapeBlank">'+t('dQuiet')+'</p>'+btn('moreTrades','more','down','secondary'))+
     '<details id="poolHelp"><summary>'+t('dHow')+'</summary>'+msg('dExplain')+ext('https://gnoswap.io/','GnoSwap')+nav('about/prices','about')+'</details>'
+  initComparison(v)
   on('currency',e=>{
     v.iso=chooseCurrency(e.target.value)
     valueStatus(v)
@@ -500,12 +679,7 @@ function init(v){
   on('marketScan',e=>{
     const mode=e.target.closest('button')?.dataset.scan
     if(!mode)return
-    v.scan=mode
-    v.order=-1
-    v.field=({active:'count',recent:'time',gainers:'change',new:'created',depth:'volume'})[mode]
-    if(main(v)&&mode==='depth')$('dexMode').querySelector('[data-summary=volume]').click()
-    if(main(v)&&v.wasDepth&&mode!=='depth')$('dexMode').querySelector('[data-summary=prices]').click()
-    v.wasDepth=mode==='depth'
+    selectScan(v,mode)
     table(v)
   })
   on('watchMarket',()=>{v.starOnly=!v.starOnly;table(v)})
@@ -526,7 +700,7 @@ function init(v){
     if(row)choose(v,row.dataset.market)
   })
   for(const b of $('marketTable').querySelectorAll('[data-sort]'))b.onclick=()=>{
-    v.order=b.dataset.sort===v.field?-v.order:(b.dataset.sort==='base'?1:-1)
+    v.direction=b.dataset.sort===v.field?-v.direction:(b.dataset.sort==='base'?1:-1)
     v.field=b.dataset.sort
     table(v)
   }
@@ -565,7 +739,9 @@ function advance(v){
     h?.chain!==d.chain||h.delayed||h.cachedStale||h.indexOnly||!h.indexed||lateData(h)||
     !Array.isArray(h.blocks)||!Object.hasOwn(d,'oldest'))return false
   const n=h.indexed-d.height
-  if(n<=0||n>h.blocks.length||h.indexed-d.directoryHeight>=48||!d.pairs.every(hasUnits))return false
+  if(n<0||n>h.blocks.length||h.indexed-d.directoryHeight>=48||!d.pairs.every(hasUnits))return false
+  // First head and initial board race. A fresh complete board at that same block needs no second read.
+  if(n===0)return !lateData(d)&&!d.partial&&!d.omitted&&!d.bounded&&h.blocks[0]?.[0]===d.height&&h.blocks[0][1]===d.time
   const top=h.blocks[0]?.[1]
   if(!Number.isSafeInteger(top)||top<d.time||top>h.time+1||(d.oldest&&top-d.oldest>86400))return false
   for(let i=0;i<n;i++){
@@ -603,30 +779,47 @@ async function update(v){
     if(first)init(v)
     heads(v)
     if(changed){
-      if(d.noTape&&v.scan!=='depth'){v.scan='active';v.field='count';v.order=-1}
-      if(!d.pairs.some(p=>p.id===v.id)||prev?.loadingTape&&!v.selected&&!v.order){
+      // A directory outage can remove every holding while trades remain available.
+      const unavailable=v.scan==='depth'?!d.pairs.some(p=>p.inventory):d.noTape
+      if(unavailable){
+        if(document.activeElement?.dataset.scan===v.scan)$('marketScan').querySelector('[data-scan=active]').focus({preventScroll:true})
+        selectScan(v,'active')
+      }
+      if(!v.selected&&(!d.pairs.some(p=>p.id===v.id)||prev?.loadingTape&&!v.order)){
         const first=d.loadingTape&&d.pairs.find(p=>p.base==='GNS'&&p.quote==='WUGNOT'&&p.fee===3000&&!p.unlisted)
         v.id=first?.id||d.pairs[0]?.id
       }
-      $('detailPool').hidden=$('tape').hidden=$('poolHelp').hidden=!v.id
-      $('dexList').classList.toggle('entire',!v.id)
-      setupTable(v)
       const p=d.pairs.find(r=>r.id===v.id)
-      if(p)details(v,p)
-      else {clearOrder(v);v.displayed=null}
-    }else if(v.id)refreshDetails(v,d.pairs.find(r=>r.id===v.id),d)
+      const restore=document.activeElement===$('missingPool')
+      showPool(v,!!p)
+      setupTable(v)
+      if(p){
+        details(v,p)
+        if(restore)$('pairName').focus()
+      }else {clearOrder(v);v.displayed=null;v.liquidity++;v.requested=null;v.reserves=null}
+    }else if(v.displayed)refreshDetails(v,d.pairs.find(r=>r.id===v.id),d)
     v.minute=Math.floor(d.time/60)
   }catch(e){
     if(!current(v))return
-    if(v.data){v.data.loadingTape=false;v.failed=true;heads(v)}
-    else failure($('page'),e,()=>update(v))
+    if(v.data){
+      const loading=v.data.loadingTape
+      v.data.loadingTape=false
+      v.failed=true
+      heads(v)
+      if(loading){
+        const p=v.data.pairs.find(r=>r.id===v.id)
+        if(p)details(v,p)
+        else showPool(v,false)
+      }
+    }else failure($('page'),e,()=>update(v))
   }finally{v.loading=false}
   if(follow&&current(v))await update(v)
 }
 export async function mount(){
   featureCSS('dex')
-  const v=state={turn:ui.version,chain:ui.key,iso:displayCurrency(),field:'count',order:-1,watch:new Set(),hours:24,id:location.hash.split('/')[1],
-    selected:!!location.hash.split('/')[1],scan:'active',liquidity:0,visible:12,side:'all'}
+  const id=/^#dex\/([a-f0-9]{16})$/.exec(location.hash)?.[1]
+  const v=state={turn:ui.version,chain:ui.key,iso:displayCurrency(),field:'count',direction:-1,order:null,watch:new Set(),hours:24,id,
+    selected:!!id,scan:'active',liquidity:0,visible:12,side:'all'}
   try{
     const a=JSON.parse(localStorage.getItem(keyFor(v.chain))||'[]')
     if(Array.isArray(a))for(const id of a)if(/^[a-f0-9]{16}$/.test(id))v.watch.add(id)
@@ -647,6 +840,7 @@ window.addEventListener('dex-clock',()=>{
     loadValues(state)
   }
   if(lateData(state.data)&&!$('dexTime')?.querySelector('.dLate'))heads(state)
+  if(!$('dexCompare').hidden&&!$('compareStamp').hidden&&state.data.directoryTime&&lateData({time:state.data.directoryTime})&&!$('compareStamp').classList.contains('dLate'))compareTime(state)
   if(state.reserves&&lateData(state.reserves)&&!$('reserveTime')?.classList.contains('dLate'))reserveTime(state.reserves)
 })
 window.addEventListener('dex-tick',()=>{if(state&&!advance(state))update(state)})

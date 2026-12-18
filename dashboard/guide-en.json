@@ -89,7 +89,7 @@
   "gPart_rights": "Share responsibly",
   "gBody_rights": "Publish only content you are entitled to share. Avoid private, illegal or harmful material. Public records and copies may persist after you leave. A timestamp or hash does not establish ownership.",
   "gPart_availability": "Retention and availability",
-  "gBody_availability": "No permanent hosting, recovery or uninterrupted service is promised. A development network may reset or end. A temporary address may change. Keep independent backups.",
+  "gBody_availability": "The address stays the same when the server restarts. The development network can still be reset or discontinued. Keep your own backups. Availability and recovery are not guaranteed.",
   "gPart_third": "External sites",
   "gBody_third": "External sites and wallets have their own rules and privacy practices. A link, listing or test balance is no endorsement, guarantee of safety or promise of payment.",
   "gPart_follow": "Find new replies",

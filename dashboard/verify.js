@@ -27,7 +27,7 @@ function identity(r){
 async function reference(key,format){
   if(key.kind==='public'){
     const row=await api('record',{chain:key.chain,hash:key.lookup})
-    if(row.hash!==key.lookup||row.chain!==chains[key.chain])throw Error()
+    if(row.hash!==key.lookup||row.chain!==chains[key.chain]||typeof row.ok!=='boolean')throw Error()
     return receiptVersion(row,format)
   }
   const path=key.kind==='invoice'?'/native/proof/':'/api/record/'
@@ -68,9 +68,12 @@ export async function inspect(file,out,open){
         return
       }
       result.dataset.result='match'
-      result.innerHTML='<div class="verified">'+icon('check')+t('vMatch')+'</div>'
+      // An exact file match can describe a failed transaction.
+      const failed=key.kind==='public'&&!ref.ok
+      const outcome=key.kind==='public'?line('outcome','<span class="'+(failed?'bad':'ok')+'">'+t(failed?'failed':'confirmed')+'</span>'):''
+      result.innerHTML=outcome+'<div class="verified'+(failed?' receiptFailed':'')+'">'+icon(failed?'info':'check')+t('vMatch')+'</div>'
       if(key.kind==='public'){
-        result.insertAdjacentHTML('beforeend',line('blockNumber','#'+number(ref.height))+line('outcome',t(ref.ok?'confirmed':'failed'))+btn('readVerified','details','receipt','text-button'))
+        result.insertAdjacentHTML('beforeend',line('blockNumber','#'+number(ref.height))+btn('readVerified','details','receipt','text-button'))
         result.querySelector('#readVerified').onclick=()=>open(key.lookup,key.chain)
       }else if(key.kind==='invoice'){
         const row=ref.invoice

@@ -1,18 +1,26 @@
 import {$,ui,t,nav,ext,on,btn,msg,waiting,failure,formatTime,api,chainId,label,number,currencySelect,displayCurrency,chooseCurrency} from './widgets.js'
 
 let nextChart=0
-let iso,renderDetails,range='1',selected=null,history=null,serial=0,auto=0
+let iso,renderDetails,range='1',selected,history,serial=0,auto=0
 const now=()=>Date.now()/1000
 export const fmt=v=>number(Number(v),{maximumSignificantDigits:7})
-const cash=v=>number(v,{style:'currency',currency:iso.toUpperCase(),minimumFractionDigits:2,maximumFractionDigits:iso==='krw'?3:6})
+const cash=(v,d=iso==='krw'?3:6)=>number(v,{style:'currency',currency:iso,minimumFractionDigits:2,
+  maximumFractionDigits:v<10**-d?10:d,notation:v<1e-10?'scientific':undefined})
 const day=time=>new Date(time*1000).toLocaleDateString(ui.lang,{month:'short',day:'numeric'})
 const moneyURL='https://www.coingecko.com/en/coins/gno-land'
 export const poolLabel=n=>number(n*5)+' '+t('minutes')+' · '+t('poolTrend')
 const spinner=()=>'<span class="plotStatus">'+t('loading')+'</span>'
 export const delayed=(x,age)=>!!x.delayed||!!x.cachedStale||Math.abs(now()-x.time)>age
-export const when=(x,age)=>'<span data-price-until="'+(Number(x.time)+age)+'" class="'+(delayed(x,age)?'late':'')+'">'+(delayed(x,age)?t('delayed')+' · ':'')+formatTime(x.time,true)+'</span>'
+export function fiatPrice(m,iso){
+  const row=m?.prices?.[iso]
+  if(!Number.isFinite(row?.price)||row.price<=0||row.price>=1e12||
+     !Number.isSafeInteger(m.time)||m.time<=0||m.time>now()+60)return
+  if((m.provider!==undefined||m.asset!==undefined)&&(m.provider!=='CoinGecko'||m.asset!=='gno-land'))return
+  return row
+}
+export const when=(x,age,late=delayed(x,age))=>'<span data-price-until="'+(Number(x.time)+age)+'" class="'+(late?'late':'')+'">'+(late?t('delayed')+' · ':'')+formatTime(x.time,true)+'</span>'
 export function priceClock(){
-  // No new block or network response is needed to expire a displayed rate.
+  if(selected)renderDetails?.(selected,iso,true)
   for(const el of document.querySelectorAll('[data-price-until]:not(.late)')){
     if(now()>Number(el.dataset.priceUntil)){
       el.classList.add('late')
@@ -24,7 +32,7 @@ export function priceClock(){
 export function pricesPanel(details){
   renderDetails=details
   iso=displayCurrency()
-  selected=null
+  selected=undefined
   history=null
   nextChart=0
   serial++
@@ -38,9 +46,9 @@ export function pricesPanel(details){
 }
 
 function trend(data,place,native=false,late=false){
+  if(!place?.isConnected||!data||data.length<2)return
   const sliderId=place.id==='poolTrend'?'poolCursor':'priceCursor'
   const gradient='fill-'+sliderId
-  if(!place?.isConnected||!data||data.length<2)return
   const values=data.map(x=>Number(x[1]))
   if(!values.every(v=>v>0&&Number.isFinite(v)))return
   const min=Math.min(...values),max=Math.max(...values),span=max-min
@@ -81,6 +89,7 @@ function trend(data,place,native=false,late=false){
   slider.onpointermove=hover
   slider.onpointerleave=()=>{if(document.activeElement!==slider){slider.value=data.length-1;touch()}}
   touch()
+  return true
 }
 
 async function chart(retry=true){
@@ -92,9 +101,9 @@ async function chart(retry=true){
     const v=await api('chart?currency='+unit+'&days='+span)
     if(turn!==serial||!plot.isConnected||iso!==unit||range!==span)return
     if(v.currency!==unit||v.days!==span||v.asset!=='gno-land'||!Array.isArray(v.points)||v.points.length<2)throw Error()
-    history=v
     const late=v.cachedStale||now()-v.time>3600
-    trend(v.points,plot,false,late)
+    if(!trend(v.points,plot,false,late))throw Error()
+    history=v
     nextChart=now()+(late?60:300)
   }catch(e){
     if(turn!==serial||!plot.isConnected)return
@@ -136,15 +145,17 @@ export function showNative(p,place=$('plot')){
   else place.innerHTML=msg('noChart')
 }
 function rows(){
-  const v=selected, p=v.pool,m=v.fiat,price=m?.prices?.[iso]
+  if(!selected)return renderDetails?.(selected,iso)
+  const v=selected,p=v.pool,m=v.fiat,price=fiatPrice(m,iso)
   if(!$('money')||v.chain!==chainId())return
   if(ui.key==='main'){
-    const delta=price?.change
+    const delta=price?.change,source=$('priceSource')
     $('money').innerHTML=price?'<strong>'+cash(price.price)+'</strong>'+
-      (delta==null?'':'<span class="change '+(delta<0?'negative':'positive')+'">'+number(delta,{signDisplay:'exceptZero',maximumFractionDigits:2})+'% <small>· '+t('dayRange')+'</small></span>'):msg('unavailable')
-    $('priceSource').innerHTML='<span>'+t('pricesFrom')+' '+ext(moneyURL,'CoinGecko')+'</span>'+(price?when(m,300):'')
+      (!Number.isFinite(delta)?'':'<span class="change '+(delta<0?'negative':'positive')+'">'+number(delta,{signDisplay:'exceptZero',maximumFractionDigits:2})+'% <small>· '+t('dayRange')+'</small></span>'):msg('unavailable')
+    if(!source.firstChild)source.innerHTML='<span>'+t('pricesFrom')+' '+ext(moneyURL,'CoinGecko')+'</span><span></span>'
+    source.lastElementChild.innerHTML=price?when(m,300):''
     $('marketCap').innerHTML='<span>'+t('marketCap')+' · '+iso.toUpperCase()+'</span><b>'+
-      (price?.marketCap>0?number(price.marketCap,{style:'currency',currency:iso,maximumFractionDigits:0}):'—')+'</b>'
+      (Number.isFinite(price?.marketCap)&&price.marketCap>0?number(price.marketCap,{style:'currency',currency:iso,maximumFractionDigits:0}):'—')+'</b>'
   }else{
     $('money').innerHTML=p?'<strong>'+fmt(p.spot)+'</strong><span>GNS / WUGNOT</span>':msg('unavailable')
     $('priceSource').innerHTML='<span>GnoSwap · '+t('testPrice')+'</span>'+(p?when(p,25):'')
@@ -155,10 +166,15 @@ function rows(){
     }
   }
   const quote=(base,output,other)=>'<a href="#prices" class="priceRow">'+label(base)+'<b>'+base+'</b><strong>'+fmt(output)+' '+other+'</strong></a>'
-  if(!$('feedRows').contains(document.activeElement))$('feedRows').innerHTML=p?'<div class="pricePairs">'+quote('WUGNOT',p.spot,'GNS')+quote('GNS',1/Number(p.spot),'WUGNOT')+'</div>'+
-    '<div class="pricesEnd"><span>GnoSwap · #'+number(p.height)+' · '+when(p,25)+'</span>'+nav(ui.view==='home'?'prices':'dex',ui.view==='home'?'viewPrice':'seePools')+'</div>':
-    '<div class="pricesEnd">'+msg('unavailable')+btn('priceRetry','retry','refresh','text-button')+'</div>'
-  on('priceRetry',()=>loadPrices())
+  const feed=$('feedRows'),focused=feed.contains(document.activeElement),home=ui.view==='home'
+  if(!focused||feed.querySelector('.load-error')||!!p!==!!feed.querySelector('.priceRow')){
+    const action=home?nav('prices','viewPrice'):nav('dex','seePools')
+    feed.innerHTML=(p?'<div class="pricePairs">'+quote('WUGNOT',p.spot,'GNS')+quote('GNS',1/Number(p.spot),'WUGNOT')+'</div>':'')+
+      '<div class="pricesEnd"><span>GnoSwap · '+(p?'#'+number(p.height)+' · '+when(p,25):t('unavailable'))+'</span>'+
+      (p?'':btn('priceRetry','retry','refresh','text-button'))+action+'</div>'
+    on('priceRetry',()=>loadPrices())
+    if(focused)feed.querySelector('a,button')?.focus({preventScroll:true})
+  }
   renderDetails?.(v,iso)
 }
 export async function loadPrices(live=false){
@@ -172,16 +188,18 @@ export async function loadPrices(live=false){
       for(const x of $('timeChoice').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b))
       chart()
     }
-    on('currency',e=>{
+    $('currency').onchange=e=>{
       iso=chooseCurrency(e.target.value)
-      if(selected)rows()
+      rows()
       chart()
-    },'change')
+    }
+    if(!selected)rows()
     chart()
   }else if(live&&key==='main'&&now()>=nextChart&&document.activeElement!==$('priceCursor'))chart()
   try{
     const data=await api('prices?chain='+key)
-    if(version!==ui.version||data.chain!==chainId())return
+    if(version!==ui.version)return
+    if(data.chain!==chainId())throw Error('wrongChain')
     selected=data
     rows()
   }catch(e){
@@ -191,6 +209,8 @@ export async function loadPrices(live=false){
       if(selected.fiat)selected.fiat.cachedStale=true
       rows()
     }else{
+      selected=null
+      rows()
       $('money').textContent='—'
       failure($('feedRows'),e,loadPrices)
       if($('poolRates'))failure($('poolRates'),e,loadPrices)

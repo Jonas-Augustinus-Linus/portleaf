@@ -1,7 +1,7 @@
 // Dedicated devnet. No wallet extension and no RPC/chain parameters in this module.
 import {$,ui,t,esc,cut,on,icon,btn,sheet,closeSheet,line,title,warn,msg,waiting,ext,
         number,formatTime,value,failure,copy,saveBlob,invoke,api,nav,err,printButton} from './widgets.js'
-import {units,address} from './connect.js'
+import {units,address} from './chain-data.js'
 import {isSealed,isRecoveryKey,inputLimit} from './lock.js'
 import {checkRequest,checkLocalReceipt} from './reference.js'
 import {newFingerprint,parseMarker,compareFile} from './fingerprint.js'
@@ -10,6 +10,19 @@ const root='/r/demo/portleaf/v1:'
 const hex=/^[a-f0-9]{64}$/
 const ident=/^[a-f0-9]{32}$/
 const code={paid:'nPaid',open:'nOpen',expired:'nExpired',cancelled:'nCancelled'}
+const filterText={
+  en:{search:'Search this page',hint:'Try #123, a reference, an address or 1.25 GNOT.',page:'Page {n}',reset:'Reset filters',none:'No matches on this page.',
+    changed:'This test request or file is unavailable or has changed. Check the latest details.'},
+  ko:{search:'이 페이지에서 검색',hint:'요청 번호(#123), 참조값, 주소 또는 금액(1.25 GNOT)을 입력하세요.',page:'{n}페이지',reset:'필터 초기화',none:'이 페이지에 일치하는 내역이 없습니다.',
+    changed:'테스트 요청이나 파일을 찾을 수 없거나 내용이 변경되었습니다. 최신 내역을 확인하세요.'},
+  fr:{search:'Chercher sur cette page',hint:'Indiquez un numéro (#123), une référence, une adresse ou un montant (1,25 GNOT).',page:'Page {n}',reset:'Réinitialiser les filtres',none:'Aucun résultat sur cette page.',
+    changed:'Cette demande de test ou ce fichier a changé ou est indisponible. Vérifiez les dernières informations.'},
+  de:{search:'Diese Seite durchsuchen',hint:'Geben Sie eine Nummer (#123), Referenz, Adresse oder einen Betrag (1,25 GNOT) ein.',page:'Seite {n}',reset:'Filter zurücksetzen',none:'Keine Treffer auf dieser Seite.',
+    changed:'Die Testanfrage oder die Datei wurde geändert oder ist nicht verfügbar. Prüfen Sie die aktuellen Angaben.'},
+  es:{search:'Buscar en esta página',hint:'Introduce un número (#123), una referencia, una dirección o un importe (1,25 GNOT).',page:'Página {n}',reset:'Restablecer filtros',none:'Sin resultados en esta página.',
+    changed:'La solicitud de prueba o el archivo ha cambiado o no está disponible. Comprueba los datos actuales.'}
+}
+const local=()=>filterText[ui.lang]||filterText.en
 const params=()=>new URLSearchParams(location.search)
 const link=path=>root+ui.lang+'/'+path
 const key=p=>esc(p.id)+'/'+esc(p.revision)
@@ -22,8 +35,8 @@ const idText=v=>/^[1-9][0-9]{0,11}$/.test(String(v))
 const seat=d=>({actor:d.actor,address:d.address})
 const current=v=>v===ui.version&&ui.view==='native'
 const label=(id,k)=>'<label for="'+id+'" class="input-label">'+t(k)+'</label>'
-const subject=ticket=>'<div class="nBadge '+(ticket.status==='paid'?'complete':'')+'">'+t(code[ticket.status])+'</div>'
-const manual=(k='nMissing')=>'<div class="nWarning" role="alert">'+warn(k)+'</div>'
+const subject=ticket=>'<span class="nBadge '+(ticket.status==='paid'?'complete':'')+'">'+t(code[ticket.status])+'</span>'
+const manual=()=>'<div class="nWarning" role="alert">'+warn(local().changed)+'</div>'
 
 async function data(path,body){
   const opts={redirect:'error',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(body?175000:17000)}
@@ -73,7 +86,7 @@ async function write(path,payload,next){
     else window.dispatchEvent(new Event('hashchange'))
   }catch(e){
     ui.busy=false
-    const key=({balance:'shortBalance',conflict:'nMissing',wallet:'walletChanged',format:'nFileErr',size:'nFileErr',name:'nFileErr',file:'nFileErr',amount:'badAmount',rate:'rate'})[e.message]||'notConfirmed'
+    const key=({balance:'shortBalance',conflict:local().changed,wallet:'walletChanged',format:'nFileErr',size:'nFileErr',name:'nFileErr',file:'nFileErr',amount:'badAmount',rate:'rate'})[e.message]||'notConfirmed'
     sheet(t('nTestTx'),warn(key)+msg('noResend')+btn('readAgain','refresh','refresh','secondary wide'))
     on('readAgain',()=>invoke('native'))
   }
@@ -228,7 +241,10 @@ async function offlineCopy(item,v){
       '<ul class="zip-list">'+kit.names.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul>'+
       kit.notes.map((q,i)=>'<p class="'+(i?'hint':'warning')+'">'+esc(q)+'</p>').join('')+
       '<div class="hint">'+esc(kit.name)+' · '+number(kit.blob.size)+' B</div>'+
-      btn('nZipSave','nZip','save','main wide'))
+      btn('nZipSave','nZip','save','main wide')+
+      '<div class="nRow"><small>ZIP · SHA-256</small><button id="nZipCopy" class="text-button" aria-label="'+t('copy')+' · ZIP SHA-256">'+icon('copy')+t('copy')+'</button></div>'+
+      '<code id="nZipHash">'+esc(kit.sha256)+'</code>')
+    copy('nZipCopy',kit.sha256)
     on('nZipSave',()=>saveBlob(kit.name,kit.blob,'application/zip'))
   }catch(e){
     if(id===ui.sheet&&current(v)){
@@ -359,31 +375,139 @@ function bill(d,p,v){
   on('nVerify',()=>inspect({id:p.file,revision:p.revision,digest:p.sha256,owner:p.recipient}))
   if(p.status==='paid')proof(d,p,v)
 }
-function listing(d,kind,rows,n,v){
+function paymentBody(kind,item){
+  const sent=kind==='sent',peer=sent?item.recipient:item.payer
+  return '<span><span class="nTicketHead"><span>#'+esc(item.id)+' · '+amount(item.ugnot)+'</span>'+subject(item)+'</span>'+
+    '<small>'+formatTime(item.paid||item.created,true)+' · '+t('nRef')+' '+esc(item.reference.slice(0,8))+'</small>'+
+    (peer?'<small>'+t(sent?'recipient':'sender')+' · '+esc(cut(peer,6,4))+'</small>':'')+'</span>'+
+    icon('more',16)
+}
+function paymentFilters(kind){
+  const text=local()
+  const states=['','open','paid','expired','cancelled']
+  return '<div class="nFilters"><label class="input-label" for="'+kind+'Search"><span id="'+kind+'Label">'+text.search+'</span>'+
+    '<input id="'+kind+'Search" class="entry" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" '+
+    'aria-labelledby="'+kind+'Title '+kind+'Label" aria-describedby="'+kind+'Hint"></label>'+
+    (kind==='received'?'<label class="input-label">'+t('outcome')+'<select class="entry" id="receivedStatus">'+
+      states.map(k=>'<option value="'+k+'">'+t(k?code[k]:'hAll')+'</option>').join('')+'</select></label>':'')+'</div>'+
+    '<small id="'+kind+'Hint">'+text.hint.replace(' GNOT','&nbsp;GNOT')+'</small>'+
+    '<div class="nRow"><small id="'+kind+'Matches" role="status" aria-atomic="true"></small>'+
+    btn(kind+'Reset',text.reset,'','text-button')+'</div>'
+}
+function paymentMatch(query){
+  const q=query.trim().toLowerCase()
+  if(!q)return ()=>true
+  if(/^#\d+$/.test(q))return p=>String(p.id)===q.slice(1)
+  // Match the localized amount as displayed. A unit suffix disambiguates whole GNOT
+  // from request numbers. Never round through Number or guess a grouping separator.
+  if(q.endsWith('gnot')){
+    const separator=new Intl.NumberFormat(ui.lang).formatToParts(1.5).find(part=>part.type==='decimal').value
+    const parts=q.slice(0,-4).trim().split(separator)
+    const whole=parts[0].replace(/\D/g,'')
+    if(!whole||parts.length>2||(whole!==parts[0]&&number(BigInt(whole))!==parts[0]))return ()=>false
+    try{
+      const raw=String(units(whole+(parts.length===2?'.'+parts[1]:'')))
+      return p=>p.ugnot===raw
+    }catch{return ()=>false}
+  }
+  // A displayed eight-character reference can itself consist entirely of digits.
+  if(/^\d{1,7}$/.test(q))return p=>String(p.id)===q
+  return p=>String(p.id)===q||p.reference.includes(q)||[p.recipient,p.payer].some(a=>a&&(a.includes(q)||cut(a,6,4)===q))
+}
+function bindPaymentFilters(target,kind,entries,tickets,n,filters){
+  const input=$(kind+'Search'),status=$(kind+'Status'),reset=$(kind+'Reset'),summary=$(kind+'Matches')
+  target.querySelector('h2').id=kind+'Title'
+  input.value=filters.query
+  if(status)status.value=filters.status
+  function render(){
+    const match=paymentMatch(filters.query)
+    let count=0
+    entries.forEach((p,i)=>{
+      const visible=(!filters.status||filters.status===p.status)&&match(p)
+      tickets[i].hidden=!visible
+      if(visible)count++
+    })
+    const info=local().page.replace('{n}',number(n+1))+' · '+number(count)+' / '+number(entries.length)+(count?'':' · '+local().none)
+    if(summary.textContent!==info)summary.textContent=info
+    reset.disabled=!filters.query&&!filters.status
+  }
+  function apply(e){
+    if(e?.isComposing)return
+    filters.query=input.value
+    filters.status=status?.value||''
+    render()
+  }
+  input.oninput=apply
+  input.addEventListener('compositionend',apply)
+  input.onkeydown=e=>{
+    if(e.key==='Escape'&&!e.isComposing&&input.value){e.preventDefault();input.value='';apply()}
+  }
+  if(status)status.onchange=apply
+  reset.onclick=()=>{
+    input.value=''
+    if(status)status.value=''
+    input.focus({preventScroll:true})
+    apply()
+  }
+  render()
+  return render
+}
+// The detail read can observe a payment, cancellation or expiry after the page
+// snapshot. Update only the same open request on the currently mounted page.
+function reconcile(view){
+  const {invoice,entries,tickets,refresh}=view
+  if(!invoice||!entries)return
+  const i=entries.findIndex(p=>p.status==='open'&&p.id===invoice.id&&p.reference===invoice.reference)
+  const ticket=tickets[i]
+  if(!ticket?.isConnected)return
+  const focused=document.activeElement===ticket
+  entries[i]=invoice
+  ticket.innerHTML=paymentBody('received',invoice)
+  refresh?.()
+  if(focused&&ticket.hidden)$('receivedSearch').focus({preventScroll:true})
+}
+// One filter per list, carried only through explicit page changes in this mount.
+function listing(d,kind,rows,n,v,view={query:'',status:''}){
   const target=$('n-'+kind)
   const docs=kind==='files'
   const entries=docs?rows.files:rows.items
   const keyList={sent:'nOutgoing',received:'nCreated',files:'nDocs'}
+  const searchable=!docs&&(entries.length>1||n>0||rows.more||view.query||view.status)
   target.innerHTML=title(keyList[kind],docs?btn('newAttach','nUpload','file','text-button'):'')+
+    (searchable?paymentFilters(kind):'')+
     (entries.length?entries.map((item,i)=>docs?
       '<div class="nItem"><button id="nFile'+i+'" class="nName">'+icon('file')+'<span>'+esc(item.name)+'</span></button><small>v'+item.revision+' · '+number(item.size)+' B</small>'+
       '<div class="nRow">'+btn('nUse'+i,'nSelect','','text-button')+btn('nRev'+i,'nUpdate','','text-button')+'</div></div>':
-      '<button class="nTicket" id="n-'+kind+i+'"><span>#'+item.id+' · '+amount(item.ugnot)+'<small>'+formatTime(item.paid||item.created,true)+'</small></span>'+
-      subject(item)+icon('more',16)+'</button>').join(''):msg('nEmpty'))+
+      '<button class="nTicket" id="n-'+kind+i+'">'+paymentBody(kind,item)+'</button>').join(''):searchable?'':msg('nEmpty'))+
     '<div class="nRow">'+(n>0?btn(kind+'prev','nNewer','','text-button'):'')+(rows.more?btn(kind+'next','nOlder','','text-button'):'')+'</div>'
+  if(!docs){
+    const tickets=target.querySelectorAll('.nTicket')
+    const refresh=searchable?bindPaymentFilters(target,kind,entries,tickets,n,view):null
+    if(kind==='received'){
+      Object.assign(view,{entries,tickets,refresh})
+      reconcile(view)
+    }
+  }
   if(docs)on('newAttach',()=>addDoc(d,'file'))
   entries.forEach((item,i)=>{
     if(docs){
       on('nFile'+i,()=>inspect(item))
       on('nUse'+i,()=>{rememberDraft();choose(d,item)})
       on('nRev'+i,()=>addDoc(d,'file',item))
-    }else on('n-'+kind+i,()=>reroute(valid(item)))
+    }else on('n-'+kind+i,()=>reroute(valid(entries[i])))
   })
   const load=async page=>{
+    const restore=target.contains(document.activeElement)
     target.innerHTML=waiting()
     try{
       const result=await data(kind+'/'+d.actor+'/'+page)
-      if(current(v))listing(d,kind,result,page,v)
+      if(!current(v))return
+      listing(d,kind,result,page,v,view)
+      if(restore&&document.activeElement===document.body){
+        const heading=target.querySelector('h2')
+        heading.tabIndex=-1
+        heading.focus()
+      }
     }catch(e){if(current(v))failure(target,e,()=>load(page))}
   }
   on(kind+'prev',()=>load(n-1))
@@ -407,11 +531,12 @@ export async function mountNative(){
       '<div class="stack nHistory">'+(d.address?['received','sent','files'].map(k=>'<section class="panel" id="n-'+k+'"></section>').join(''):
         '<section class="panel">'+title('nStorage',reader(''),'cube')+msg(scope)+'</section>')+'</div></div>'
     on('nStart',start)
+    const requests={query:'',status:''}
     if(d.address){
       on('seat0',()=>change(0));on('seat1',()=>change(1))
       copy('nCopy',d.address)
       listing(d,'sent',d.paid,0,v)
-      listing(d,'received',d.created,0,v)
+      listing(d,'received',d.created,0,v,requests)
       listing(d,'files',d.owned,0,v)
     }
     const r=$('nRight')
@@ -420,7 +545,11 @@ export async function mountNative(){
         if(!idText(q.get('bill')))throw Error('missing')
         const p=await checkRequest(valid(await data('invoice/'+q.get('bill'))))
         if(!current(v))return
-        if(q.has('ref')&&p.reference!==q.get('ref'))throw Error('mismatch')
+        if(String(p.id)!==q.get('bill')||(q.has('ref')&&p.reference!==q.get('ref')))throw Error('mismatch')
+        if(p.recipient===d.address&&p.status!=='open'){
+          requests.invoice=p
+          reconcile(requests)
+        }
         bill(d,p,v)
         return
       }

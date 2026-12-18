@@ -171,7 +171,9 @@ def curve(currency, days):
             raise Unavailable('chart')
         if points and tick//1000 == points[-1][0]:
             points.pop()
-        points.append([tick//1000,round(value,10)])
+        # Preserve sub-micro prices. Fixed decimal rounding can distort the
+        # curve or even turn a positive provider observation into zero.
+        points.append([tick//1000,value if value < 1e-6 else round(value,10)])
     if (len(points)<2 or not -60<=time.time()-points[-1][0]<=3600 or
             not int(days)*82800<=points[-1][0]-points[0][0]<=int(days)*90000):
         raise Unavailable('history')

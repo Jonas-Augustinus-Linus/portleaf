@@ -2,9 +2,24 @@
 
 **Which version of a file did someone pay for?** A payment hash tells you that money moved. Portleaf connects that payment to a particular document, even after the document changes. A client can check the file before paying and use the same receipt to check it again later.
 
-[Open the Onyx testnet realm](https://onyx.testnets.gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1) · [Watch the 75-second demo](https://portleaf.pages.dev/demo) · [Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Run locally](#try-it-locally)
+[Start without a wallet](https://portleaf.pages.dev/start) · [Open the Onyx testnet realm](https://onyx.testnets.gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1) · [Watch the 75-second demo](https://portleaf.pages.dev/demo) · [Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Run locally](#try-it-locally)
 
 The [Gnome Tavern entry](https://dorahacks.io/build/55100) uses the [native Gno code](native/) published on **Onyx**. Anyone can read it through Gnoweb. Writes require a testnet wallet and test GNOT. The browser walkthrough below uses two practice wallets on a separate development chain. Its files and payments stay on that chain.
+
+## Explore without connecting a wallet
+
+The [public dashboard](https://portleaf.pages.dev/) reads Gno.land and Onyx. Start with [the short guide](https://portleaf.pages.dev/start) or [use less data](https://portleaf.pages.dev/?lite=1#home). The guide works with JavaScript disabled and links to the two Onyx deployment receipts. English is the fallback. A language in the URL takes priority over a saved choice, then the browser preference. Korean, German, French and Spanish are available.
+
+| Goal | How to try it |
+| --- | --- |
+| Find a tool or a transaction | Choose the magnifier or press Ctrl/⌘ + K. Search stays on this device until you explicitly request a public address or transaction lookup. A one-time lookup keeps your previous watch intact. |
+| Follow an address | Open [Wallet](https://portleaf.pages.dev/#wallet). Save up to 12 public addresses per network with optional labels on this browser. Other people using this browser profile can see them. Stop watching to clear the active selection or remove an entry to delete it. |
+| Check a price | Open [Prices](https://portleaf.pages.dev/#prices) and select a currency. Convert between GNOT, µGNOT and 15 currencies. Stale or missing fiat prices disable fiat conversion. The exact GNOT and µGNOT calculation still works. |
+| Check a trade | Open [DEX](https://portleaf.pages.dev/#dex) and compare up to four pools. Check the fee tier, measured activity, minimum output, source block and expiry. Mainnet quotes in the public site are read-only. [Practice](https://portleaf.pages.dev/#lab) uses different assets on a development chain. |
+| Find a file or post | Filter the current [Drive](https://portleaf.pages.dev/#drive) page by name, owner, ID or digest, or open an older item using its full ID. Search loaded [forum](https://portleaf.pages.dev/#forum) topics and copy links to individual replies. |
+| Review activity | Filter receipts before exporting. [Network](https://portleaf.pages.dev/#chain) shows observed activity. [News](https://portleaf.pages.dev/#news) distinguishes current service status from dated notices. |
+
+The hosted practice chain can be reset. Anyone can read unencrypted content and metadata. Use sample data, keep original files and store recovery material separately. For an existing v1-only development pool, an operator can place an empty `LEAF_V1` marker in the dashboard release root before starting that gateway. This selects the existing pool UI and disables v2 requests. It does not change any ledger, deploy code or set a new supply.
 
 ## Try it in a minute
 
@@ -222,6 +237,7 @@ The browser suite uses Node, Chrome, Playwright and axe-core. Start the local la
 npm ci --ignore-scripts
 export BROWSER_CHANNEL=chrome
 npm run test:ui
+npm run test:launch
 npm run test:alerts
 npm run test:bandwidth
 npm run test:accessibility

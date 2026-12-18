@@ -8,6 +8,7 @@
     "test": "node --test tests/connect.mjs tests/pool-order.mjs tests/lock.mjs tests/backup.mjs tests/rewards.mjs tests/media.mjs",
     "test:recovery": "node tests/backup.cjs && node tests/offline-drive.cjs",
     "test:ui": "node tests/languages.cjs && node tests/hub.cjs && node tests/journal.cjs && python3 -B tools/check_rewards.py --browser && node tests/compare.cjs && node tests/post-cost.cjs && node tests/forum-list.cjs && node tests/pool-browser.cjs && node tests/market-cost.cjs && node tests/market-file.cjs && node tests/discovery.cjs && node tests/price-outage.cjs && node tests/currencies.cjs && node tests/market-clock.cjs && node tests/documents.cjs && node tests/fingerprint.cjs && node tests/receipts.cjs && node tests/history.cjs && node tests/watch.cjs && node tests/statement.cjs && node tests/offline.cjs && node tests/bridge.cjs && node tests/private.cjs && node tests/archive-media.cjs",
+    "test:launch": "node tests/start-launch.cjs && node tests/navigation-launch.cjs && node tests/finder-launch.cjs && node tests/wallet-launch.cjs && node tests/dex-launch.cjs && node tests/prices-launch.cjs && node tests/receipts-launch.cjs && node tests/forum-launch.cjs && node tests/network-launch.cjs && node tests/drive-launch.cjs && node tests/swap-launch.cjs",
     "test:accessibility": "node tests/accessibility.cjs && node tests/geometry.cjs",
     "test:alerts": "TEST_LOCAL_DEV=1 node tests/telegram.cjs",
     "test:bandwidth": "THROTTLE=1 node tests/bandwidth.cjs"

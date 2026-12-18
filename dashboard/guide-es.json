@@ -89,7 +89,7 @@
   "gPart_rights": "Compartir con cuidado",
   "gBody_rights": "Publica solo material que tengas derecho a compartir. Evita datos privados y contenido ilegal o dañino. Las copias pueden persistir. La fecha y la huella no acreditan propiedad.",
   "gPart_availability": "Conservación y disponibilidad",
-  "gBody_availability": "No se garantiza alojamiento permanente, recuperación ni continuidad. La red de desarrollo puede reiniciarse o cerrarse. La dirección temporal puede cambiar. Conserva copias.",
+  "gBody_availability": "La dirección se mantiene cuando se reinicia el servidor. La red de desarrollo puede restablecerse o cerrar. Guarda tus propias copias. No se garantizan la disponibilidad ni la recuperación de datos.",
   "gPart_third": "Sitios externos",
   "gBody_third": "Los sitios externos y carteras aplican sus propias reglas. Un enlace, listado o saldo de prueba no implica recomendación ni garantías de seguridad o pago.",
   "gPart_follow": "Encontrar respuestas nuevas",
