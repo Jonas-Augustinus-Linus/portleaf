@@ -36,6 +36,7 @@
   "storeSettings": "Guardar alertas",
   "alertsSaved": "Alertas guardadas.",
   "nDesk": "Carteras de prueba",
+  "nExample": "Probar un recibo",
   "nStart": "Crear dos carteras de prueba",
   "nHint": "Solicita GNOT de prueba con A y paga con B. No hace falta instalar extensiones.",
   "nScope": "Cadena privada de Gno. Los archivos y pagos de prueba se comparten y se borran al reiniciar el nodo.",

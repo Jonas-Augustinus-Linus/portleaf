@@ -24,7 +24,7 @@ const ids=[quiet.id,active.id,tier.id,noSpot.id]
 ;(async()=>{
  const browser=await playwright[engine].launch(engine==='chromium'?{channel:process.env.BROWSER_CHANNEL||'chrome'}:{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH})
  const page=await browser.newPage({viewport:{width:1280,height:930}})
- const errors=[],reads=[]
+ const errors=[],reads=[],markets=[]
  let revision=1,pairs=fixtures,noTape=false,failed=false,directory=true,cold=false,complete=false,releaseHead
  const headGate=new Promise(resolve=>{releaseHead=resolve})
  page.on('pageerror',e=>errors.push(e.message))
@@ -51,6 +51,7 @@ const ids=[quiet.id,active.id,tier.id,noSpot.id]
      if(name==='/live/valuations')return send({chain})
      if(name==='/live/alerts/status')return send({ready:false,linked:false,bills:[]})
      if(name==='/live/dex'){
+       markets.push(u.search)
        if(failed||cold&&u.searchParams.get('layout')==='board')return r.fulfill({status:503,json:{error:'unavailable'}})
        return send({...head,version:String(revision),start:now-86400,directory,directoryHeight:999,directoryTime:now-2,
          noTape:cold||noTape,loadingTape:cold,...(complete?{oldest:trade.time}:{}),
@@ -63,6 +64,83 @@ const ids=[quiet.id,active.id,tier.id,noSpot.id]
      errors.push(name)
      return r.abort()
    })
+   // Exercise the lazy result module independently of tool and wallet search.
+   const openFinder=()=>page.evaluate(async()=>{
+     const {sheet,closeSheet,ui,featureCSS}=await import('/widgets.js')
+     const {findPools}=await import('/find-pools.js')
+     featureCSS('finder')
+     sheet('DEX','<div class="finder"><input id="findInput" aria-label="Search"><div id="findMarket"></div></div>')
+     const box=document.getElementById('findMarket')
+     window.findMarketRows=term=>findPools(box,term,ui.key,closeSheet)
+     document.getElementById('findInput').focus()
+   })
+   const query=term=>page.evaluate(q=>window.findMarketRows(q),term)
+   const matches=()=>page.locator('#findMarket a').evaluateAll(links=>links.map(a=>a.hash.slice(5)))
+   await page.setViewportSize({width:320,height:760})
+   for(const lang of ['en','de','fr','es','ko']){
+     const count=markets.length
+     await page.goto(url.origin+'/?lite=1&chain=onyx&lang='+lang+'#about')
+     await page.waitForSelector('.guideBody')
+     await openFinder()
+     await query('a'.repeat(513))
+     assert.equal(markets.length,count)
+     // The last edit wins even when two queries share an unfinished response.
+     await page.evaluate(id=>Promise.all([window.findMarketRows('GNS'),window.findMarketRows('#dex/'+id)]),tier.id.toUpperCase())
+     assert.deepEqual(await matches(),[tier.id])
+     await query('GNOT')
+     assert.deepEqual(await matches(),fixtures.map(p=>p.id))
+     assert.match(await page.innerText('#findMarket [role=status] strong'),/WUGNOT.*GNOT/)
+     await query('GNS/GNOT 0.30%')
+     assert.deepEqual(await matches(),[tier.id])
+     assert.equal(new URL(page.url()).hash,'#about')
+     await query('WUGNOT / GNS · 0,050%')
+     assert.deepEqual(await matches(),[active.id,other.id])
+     assert.match(await page.innerText('#findMarket'),/onyx-1/)
+     assert.equal(await page.locator('#findMarket a b').count(),1)
+     assert.deepEqual(await page.locator('#findMarket a small').allTextContents(),[active.path,other.path])
+     assert.deepEqual(await page.evaluate(async()=>{
+       const box=document.getElementById('findMarket')
+       const result=await axe.run(box,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})
+       return result.violations.map(v=>v.id)
+     }),[],lang)
+     assert(await page.evaluate(()=>document.getElementById('sheet').scrollWidth<=document.getElementById('sheet').clientWidth+1))
+     for(const [text,ids] of [[g,[active.id,tier.id,noSpot.id,quiet.id]],[g.toLowerCase(),[]],[quiet.path,[quiet.id]],
+       ['GNS/WUGNOT 3000',[tier.id]],['GNS WUGNOT 0.3%',[tier.id]],[other.path,[other.id]],[pending.path,[pending.id]]]){
+       await query(text)
+       assert.deepEqual(await matches(),ids,text)
+     }
+     assert.deepEqual(markets.slice(count),['?chain=onyx&layout=open'])
+     if(lang!=='ko')continue
+     await page.locator('#findMarket a').press('Enter')
+     await page.waitForSelector('#pairName:focus')
+     assert.equal(new URL(page.url()).hash,'#dex/'+pending.id)
+     assert.equal(new URL(page.url()).searchParams.get('chain'),'onyx')
+     assert.equal(await page.textContent('#poolScope'),pending.path)
+     assert(!await page.isVisible('#poolActions'))
+     assert(!await page.isVisible('#orderPane'))
+     await page.goBack()
+     await page.waitForSelector('.guideBody')
+     await page.evaluate(()=>{window.clock+=26})
+     pairs=[{...active,id:tier.id}]
+     await openFinder()
+     await query('GNS')
+     assert.deepEqual(await matches(),[])
+     const long=pool(10000,'21','gno.land/r/other/'+'x'.repeat(60)+'/'+'q'.repeat(55)+'/gns.GNS')
+     pairs=[...fixtures,long]
+     await page.click('#findMarket button')
+     await page.waitForSelector('#findMarket a')
+     assert((await page.innerText('#findMarket')).includes(require('../dashboard/ko.json').delayed))
+     const beforeEdit=markets.length
+     await page.locator('#findMarket button:visible').first().click()
+     assert.equal(await page.getAttribute('#findMarket a:focus','href'),'#dex/'+long.id)
+     await query(long.path)
+     assert.deepEqual(await matches(),[long.id])
+     assert(await page.evaluate(()=>document.getElementById('sheet').scrollWidth<=document.getElementById('sheet').clientWidth+1))
+     assert.equal(markets.length,beforeEdit)
+     await page.keyboard.press('Escape')
+     pairs=fixtures
+   }
+   await page.setViewportSize({width:1280,height:930})
    const goto=async lang=>{
      await page.goto(url.origin+'/?lite=1&lang='+lang+'#dex/'+active.id)
      await page.waitForSelector('#balances .poolStats')
@@ -149,6 +227,10 @@ const ids=[quiet.id,active.id,tier.id,noSpot.id]
    await page.click('[data-sort=count]')
    assert.equal(await page.locator('[data-pair]').first().getAttribute('data-pair'),active.id)
    await page.click('[data-scan=depth]')
+   await page.fill('#dexSearch',quiet.path)
+   assert.equal(await page.locator('[data-pair]').count(),1)
+   await page.locator('#dexSearch').press('ArrowDown')
+   assert.equal(await page.getAttribute('[data-pair]:focus','data-pair'),quiet.id)
    await page.fill('#dexSearch',other.id)
    assert.equal(await page.locator('[data-pair]').count(),1)
    assert.deepEqual(await picked(),ids)
@@ -279,7 +361,9 @@ const ids=[quiet.id,active.id,tier.id,noSpot.id]
    await tick()
    assert.match(await page.innerText('#missingPool'),/missing from the current list/)
    assert(!await page.isVisible('#buyPool'))
-   await page.click('[data-pair="'+tier.id+'"]')
+   await page.fill('#dexSearch',tier.path)
+   await page.locator('#dexSearch').press('Enter')
+   assert(await page.isVisible('#pairName:focus'))
    assert(await page.isVisible('#buyPool'))
    assert.equal(await page.textContent('#marketId'),tier.id)
    assert(!await page.isVisible('#missingPool'))
@@ -301,6 +385,6 @@ const ids=[quiet.id,active.id,tier.id,noSpot.id]
    await tick()
    assert.equal(count(),prior+3)
    assert.deepEqual(errors,[])
-   console.log('PASS',engine,'DEX fee tiers, exact amounts, shortlist, sorting, refresh, 5 locales and 25 layouts')
+   console.log('PASS',engine,'DEX Finder, fee tiers, exact amounts, shortlist, sorting, refresh, 5 locales and 25 layouts')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

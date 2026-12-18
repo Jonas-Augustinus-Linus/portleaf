@@ -36,6 +36,7 @@
   "storeSettings": "Save alerts",
   "alertsSaved": "Alert settings saved.",
   "nDesk": "Test wallets",
+  "nExample": "Try a sample receipt",
   "nStart": "Create two test wallets",
   "nHint": "Request test GNOT from wallet A, then pay from B. No extension needed.",
   "nScope": "Private Gno development chain. Shared test files and payments reset when the ledger restarts.",

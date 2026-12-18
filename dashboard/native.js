@@ -57,6 +57,7 @@ function reroute(p=null,doc=null){
   const url=new URL(location.href)
   for(const k of ['bill','ref','doc','rev','compose','file','v'])url.searchParams.delete(k)
   if(p){
+    ui.nativeForm=null
     url.searchParams.set('bill',p.id)
     url.searchParams.set('ref',p.reference)
   }else if(doc){
@@ -99,7 +100,8 @@ function change(i){
   ui.nativeActor=i
   ui.nativeForm=null
   try{sessionStorage.setItem('leaf.demo.actor',String(i))}catch{}
-  invoke('native')
+  if($('nChoose')&&params().has('doc'))reroute()
+  else invoke('native')
 }
 function desk(d){
   const ready=!!d.address
@@ -107,7 +109,8 @@ function desk(d){
     (ready?'<div class="nSeats">'+d.users.map((who,i)=>'<button id="seat'+i+'" aria-pressed="'+(d.actor===i)+'"><strong>'+('AB'[i])+'</strong><code>'+cut(who,6,4)+'</code></button>').join('')+'</div>'+
       '<div class="nRow"><strong class="nBalance">'+amount(d.balance)+'</strong><button id="nCopy" title="'+t('copy')+'" aria-label="'+t('copy')+'">'+icon('copy')+'</button></div>'+
       '<div class="nRow"><code>'+cut(d.address,12,7)+'</code>'+reader('wallet/'+d.address)+'</div>':
-      '<h2>'+t('nTest')+'</h2><p>'+t('nHint')+'</p>'+(ui.incomingDoc?'<p id="nWaitingDoc">'+esc(ui.incomingDoc.file.name)+' · v'+ui.incomingDoc.revision+'<br>'+t('nPendingDoc')+'</p>':'')+btn('nStart','nStart','wallet','white wide'))+'</section>'
+      '<h2>'+t('nTest')+'</h2><p>'+t('nHint')+'</p>'+(ui.incomingDoc?'<p id="nWaitingDoc">'+esc(ui.incomingDoc.file.name)+' · v'+ui.incomingDoc.revision+'<br>'+t('nPendingDoc')+'</p>':'')+btn('nStart','nStart','wallet','white wide')+
+      (ui.incomingDoc?'':'<a class="nExample" href="/check?lang='+ui.lang+'">'+t('nExample')+'</a>'))+'</section>'
 }
 function choose(d,f){
   if(f&&f.owner!==d.address)return
@@ -137,6 +140,7 @@ function review(d){
   const duration=$('nDuration')
   if(!limits.includes(duration.value))return
   const file=d.owned.files.find(f=>key(f)===$('nChoose').value)
+  if($('nChoose').value&&!file){$('nIssue').innerHTML=warn('mismatch');return}
   const body={...seat(d),ugnot:String(n),minutes:Number(duration.value)}
   if(file)Object.assign(body,{file:file.id,revision:file.revision})
   sheet(t('nReview'),msg('nTest')+line('nAmount',amount(body.ugnot))+line('recipient',d.address)+
@@ -144,8 +148,21 @@ function review(d){
     msg('nReviewNotice')+msg('nShare')+btn('nMake','nMake','check','main wide'))
   on('nMake',()=>write('request',body,r=>{ui.nativeForm=null;reroute(valid(r.invoice))}))
 }
-function rememberDraft(){
-  if($('nAmount'))ui.nativeForm={raw:$('nAmount').value,duration:$('nDuration').value}
+// Preserve only this tab's draft while the same issuer edits the request.
+function rememberDraft(d){
+  if(!$('nAmount'))return
+  const file=d.owned.files.find(f=>key(f)===$('nChoose').value)
+  ui.nativeForm={...seat(d),raw:$('nAmount').value,duration:$('nDuration').value,
+    file:file?{id:file.id,revision:file.revision,digest:file.digest}:null}
+}
+function changeAttachment(d){
+  // Clearing a document also clears the old deep link. A locale change must
+  // never silently attach it again. The replacement stays in memory.
+  const url=new URL(location.href)
+  url.searchParams.delete('doc')
+  url.searchParams.delete('rev')
+  history.replaceState(null,'',url)
+  rememberDraft(d)
 }
 async function toBase64(file){
   const bytes=new Uint8Array(await file.arrayBuffer())
@@ -154,7 +171,7 @@ async function toBase64(file){
   return btoa(raw)
 }
 function makeFingerprint(d){
-  rememberDraft()
+  rememberDraft(d)
   newFingerprint(async result=>{
     const currentSheet=ui.sheet
     const content=await toBase64(result.file)
@@ -166,7 +183,7 @@ function makeFingerprint(d){
   })
 }
 function addDoc(d,mode,old=null,incoming=null){
-  rememberDraft()
+  rememberDraft(d)
   const note=mode==='note'
   const seq=sheet(t(old?'nUpdate':note?'nNote':'nUpload'),warn(d.persistent?'nSaved':'nScope')+
     (old?line('nDoc',esc(old.name)+' · v'+old.revision):'')+
@@ -492,7 +509,7 @@ function listing(d,kind,rows,n,v,view={query:'',status:''}){
   entries.forEach((item,i)=>{
     if(docs){
       on('nFile'+i,()=>inspect(item))
-      on('nUse'+i,()=>{rememberDraft();choose(d,item)})
+      on('nUse'+i,()=>{rememberDraft(d);choose(d,item)})
       on('nRev'+i,()=>addDoc(d,'file',item))
     }else on('n-'+kind+i,()=>reroute(valid(entries[i])))
   })
@@ -525,6 +542,8 @@ export async function mountNative(){
     if(!current(v))return
     if(d.chain!=='dev'||d.realm!=='gno.land/r/demo/portleaf/v1'||d.address&&(!address(d.address)||d.address!==d.users[d.actor]))throw Error('wrongChain')
     const q=params()
+    const draft=ui.nativeForm
+    if(draft&&(draft.actor!==d.actor||draft.address!==d.address||q.has('bill')||!d.address))ui.nativeForm=null
     const scope=d.persistent?'nSaved':'nScope'
     $('foot').textContent=t(d.address?scope:'nTest')
     target.innerHTML='<div class="nGrid">'+desk(d)+'<section id="nRight" class="panel">'+waiting()+'</section>'+
@@ -554,14 +573,23 @@ export async function mountNative(){
         return
       }
       let doc=null
-      if(q.has('doc')&&d.address){
-        if(!ident.test(q.get('doc'))||!/^[1-9][0-9]{0,8}$/.test(q.get('rev')))throw Error('missing')
-        doc=await data('manifest/'+q.get('doc')+'/'+q.get('rev'))
+      const pinned=q.has('doc'),prior=ui.nativeForm?.file
+      if((pinned||prior)&&d.address){
+        const id=pinned?q.get('doc'):prior.id
+        const rev=pinned?q.get('rev'):String(prior.revision)
+        if(!ident.test(id)||!/^[1-9][0-9]{0,8}$/.test(rev))throw Error('missing')
+        const listed=d.owned.files.find(f=>f.id===id&&String(f.revision)===rev)
+        doc=(!pinned&&listed)||await data('manifest/'+id+'/'+rev)
         if(!current(v))return
-        if(!doc||doc.owner!==d.address)throw Error('mismatch')
+        if(!doc||doc.owner!==d.address||doc.id!==id||String(doc.revision)!==rev||
+           !hex.test(doc.digest)||(listed&&doc.digest!==listed.digest)||
+           (prior&&prior.id===id&&prior.revision===doc.revision&&prior.digest!==doc.digest))throw Error('mismatch')
       }
       r.innerHTML=form(d,doc)
       if(d.address){
+        on('nAmount',()=>rememberDraft(d),'input')
+        on('nDuration',()=>rememberDraft(d),'change')
+        on('nChoose',()=>changeAttachment(d),'change')
         on('nUpload',()=>addDoc(d,'file'))
         on('nNote',()=>addDoc(d,'note'))
         on('nHash',()=>makeFingerprint(d))

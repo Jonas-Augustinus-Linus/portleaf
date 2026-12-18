@@ -26,6 +26,8 @@ ROOT=Path(__file__).resolve().parent
 APP=ROOT/'dashboard'
 WEB=ROOT/'web'
 STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
+        '/check':(APP/'check.html','text/html; charset=utf-8'),
+        '/Orbit.mp4':(ROOT/'examples'/'Orbit.mp4','video/mp4'),
         '/native.css':(APP/'native.css','text/css'),
         '/Portleaf-offline.html':(APP/'Portleaf-offline.html','application/octet-stream'),
         '/lab':(WEB/'index.html','text/html; charset=utf-8'),
@@ -37,8 +39,9 @@ for name in ('zip.js','backup.js','backup-ui.js'):
     STATIC['/'+name]=(WEB/name,'text/javascript')
 for name in (
     'about.css', 'about.js', 'archive.js', 'bills.css', 'chain-data.js', 'compare.css', 'compare.js', 'compose.js',
+    'check.css', 'check.js', 'check-data.js',
     'connect.js', 'dashboard.css', 'dashboard.js', 'details.css', 'dex.css', 'dex.js', 'explore.js',
-    'finder.css', 'finder.js', 'fingerprint.js', 'forum-list.js', 'forum.js', 'history.js',
+    'find-pools.css', 'find-pools.js', 'finder.css', 'finder.js', 'fingerprint.js', 'forum-list.js', 'forum.js', 'history.js',
     'journal.css', 'journal.js', 'leaf-codec.js', 'leaf-math.js', 'leaf.css', 'leaf.js', 'market.js',
     'native.js', 'network-news.css', 'network-news.js', 'news.js', 'nodes.js', 'notices.js',
     'paper.css', 'paper.js', 'pool-amounts.js', 'pool-math.js', 'pool-order.css', 'pool-order.js',

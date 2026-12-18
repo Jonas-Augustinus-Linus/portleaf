@@ -106,13 +106,14 @@ async function thread(data,state,r){
   if(!data.rows?.length)throw Error('missing')
   const posts=await Promise.all(data.rows.map(async({entry:e,content},i)=>{
     const bytes=unpack(content)
-    if(e.kind!=='post'||e.topic!==r.id||!address(e.owner)||e.size!==bytes.length||e.size>4096||await sha(bytes)!==e.digest)throw Error('mismatch')
+    if(e.kind!=='post'||e.topic!==r.id||!Number.isSafeInteger(e.id)||e.id<r.id||e.id>=1e12||
+      !address(e.owner)||e.size!==bytes.length||e.size>4096||await sha(bytes)!==e.digest)throw Error('mismatch')
     const hidden=muted.has(e.owner),position=r.page*8+i+1
     return '<article class="post'+(e.id===r.target?' found-post':'')+'" id="post-'+e.id+'"><div class="author">'+initial(e.owner)+author(e.owner,state)+
       '<button data-hide="'+esc(e.owner)+'" class="text-button">'+t(hidden?'fShow':'fHide')+'</button></div>'+
       '<div class="postContent"><div class="postStamp"><a href="#'+permalink(r.id,e.id)+'" title="'+t('fPermalink')+'">#'+number(position)+icon('link',13)+'</a>'+when(e.time)+'</div>'+
       '<p dir="auto">'+(hidden?t('fHidden'):message(decode(bytes),r,position))+'</p>'+
-      '<div class="post-end"><a href="#record/'+e.id+'">'+icon('check',15)+t('fProof')+' · #'+number(e.height)+'</a>'+
+      '<div class="post-end"><a id="proofPost-'+e.id+'" href="#record/'+e.id+'">'+icon('check',15)+t('fProof')+' · #'+number(e.height)+'</a>'+
       '<code>SHA-256 '+esc(cut(e.digest,8))+'</code>'+
       (hidden?'':'<button type="button" id="copyPost-'+e.id+'" class="text-button" aria-live="polite">'+icon('link',15)+t('fCopyTopic')+' #'+number(position)+'</button>'+
         '<span data-thanks="'+e.id+'"></span><button data-reply-to="'+position+'" class="text-button">'+icon('forum',15)+replyLabel(position)+'</button>')+
@@ -228,14 +229,19 @@ async function thanksButtons(s,data){
     if(response.address!==s.address||response.thanks!==1000)throw Error('mismatch')
   }catch(e){
     if(!slots[0].isConnected||['missing','rewards_off','rewards_upgrade'].includes(e.message))return
+    response=null
+  }
+  // Late Thanks controls can wrap earlier posts on a narrow screen. Keep
+  // the focused proof link steady only if the reader still has it in view.
+  const focus=document.activeElement
+  const top=focus?.matches('.post-end a')?focus.getBoundingClientRect().top:-1
+  if(!response){
     slots[0].innerHTML='<button class="text-button" id="rwRetryTips">'+icon('refresh',15)+t('fThanks')+' · '+t('retry')+'</button>'
     $('rwRetryTips').onclick=()=>{
       slots[0].replaceChildren()
       if(slots[0].isConnected)thanksButtons(s,data)
     }
-    return
-  }
-  for(const slot of slots){
+  }else for(const slot of slots){
     const id=Number(slot.dataset.thanks),item=response.posts[id]
     const entry=data.rows.find(row=>row.entry.id===id)?.entry
     if(!slot.isConnected||!item||!entry||!Number.isSafeInteger(item.count)||item.count<0)continue
@@ -257,6 +263,10 @@ async function thanksButtons(s,data){
       finally{b.disabled=false}
     }
   }
+  if(top>=0&&top<innerHeight&&focus===document.activeElement){
+    const shift=focus.getBoundingClientRect().top-top
+    if(shift)window.scrollBy({top:shift,behavior:'instant'})
+  }
 }
 function bindRows(s,r,data){
   const boardRows=$('forumContent')
@@ -264,6 +274,7 @@ function bindRows(s,r,data){
   if(r.id){
     lists.bindThread(r)
     for(const {entry} of data.rows){
+      lists.bindProof($('proofPost-'+entry.id),r,entry)
       if(!muted.has(entry.owner))copy('copyPost-'+entry.id,shareURL(permalink(r.id,entry.id)))
     }
     thanksButtons(s,data)
@@ -326,6 +337,7 @@ async function paint(s,r,data,version){
     url.hash=r.ordinal?permalink(r.id,r.target):topic(r.id)+'/'+r.page
     history.replaceState(null,'',url)
   }
+  if(r.id)lists.resumeProof(r,data)
   if(r.last||r.target){
     const post=$('post-'+(r.target||data.rows.at(-1).entry.id))
     // Do not scroll an already focused control out of view on a slow read.

@@ -217,7 +217,7 @@ function proofBody(p){
     if((r.kind==='youtube'||r.kind==='link')&&/^https:\/\/[a-z0-9.-]+\//.test(text)){
       view+='<a href="'+esc(text)+'" class="ext" rel="noreferrer noopener" target="_blank">'+t('jVisit')+icon('arrow')+'</a>'+msg('jLinkOnly')
     }
-    if(r.kind==='post')view+=nav('forum/topic/'+Number(r.topic)+'/post/'+r.id,'fThread')
+    if(r.kind==='post')view=nav('forum/topic/'+Number(r.topic)+'/post/'+r.id,'fThread')+view
   }
   return '<h2 dir="auto">'+esc(r.title)+'</h2>'+view+line('jBytes',number(r.size)+' B · '+esc(r.mime))+
     line('SHA-256','<code>'+esc(r.digest)+'</code>')+(r.kind==='digest'?msg('jHashOnly'):'')+

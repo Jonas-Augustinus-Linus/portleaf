@@ -329,6 +329,8 @@ class MarketData(TestCase):
             return f'("{vals[k]}" string) (undefined)'
         with patch.object(chain,'tip',return_value=TOP), patch.object(markets,'_read',side_effect=reader):
             result=markets.pool('main')
+            self.assertEqual(result['id'],dex.pair('main',result['path'])['id'])
+            self.assertEqual(result['id'],'f4c29cb54a5328d7')
             self.assertEqual((result['spot'],result['mean'],result['history']),('4',{},[]))
             vals['GetToken0Path']=b
             with self.assertRaisesRegex(Unavailable,'pair'):

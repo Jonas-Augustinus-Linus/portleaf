@@ -22,6 +22,8 @@ const file=(dir,name)=>resolve(__dirname,'..',dir,name)
   const click=s=>p.locator(s).click(),focus=()=>p.evaluate(()=>document.activeElement.id)
   const stored=k=>p.evaluate(k=>localStorage.getItem(k),k)
   const list=async()=>JSON.parse(await stored(key))
+  const find=(term,network=chain)=>p.evaluate(async([term,network])=>
+    (await import('/wallet-watch.js')).findWatches(term,network),[term,network])
   const open=async()=>{
     await click('#identity')
     await p.waitForSelector('#watchBook',{state:'attached'})
@@ -88,6 +90,9 @@ const file=(dir,name)=>resolve(__dirname,'..',dir,name)
   await visit('en')
   await p.waitForSelector('#watchNow')
   assert(!requests.some(s=>s.startsWith('/wallet-watch')))
+  assert.deepEqual(await find('local'),[])
+  assert(!requests.includes('/connect.js'))
+  assert(!requests.includes('/wallet-watch.css'))
   await click('#watchNow')
   assert.equal(await focus(),'address')
   await p.fill('#address','g1')
@@ -99,6 +104,7 @@ const file=(dir,name)=>resolve(__dirname,'..',dir,name)
   await balance(A)
   assert.equal(await stored(key),null)
   assert.equal(await stored(pointer),null)
+  assert.deepEqual(await find(A),[]) // A temporary watch is never a saved search result.
   await open()
   await clear('#forget')
   await watch(A,names[0])
@@ -143,6 +149,19 @@ const file=(dir,name)=>resolve(__dirname,'..',dir,name)
   await p.reload()
   await balance(B)
   assert.deepEqual(await list(),[{address:B,label:names[1]},{address:A,label:names[0]}])
+  const beforeSearch=reads.length,url=p.url(),saved=await stored(key)
+  for(const term of ['',null,' \t ','\u0301\u200b','g1','G',A.slice(0,-1)+'q','x'.repeat(161)]){
+    assert.deepEqual(await find(term),[])
+  }
+  for(const term of ['  OrChId  ','west local',A.slice(0,5),A.slice(-6),A]){
+    assert.deepEqual(await find(term),[{address:A,label:names[0]}])
+  }
+  assert.deepEqual(await find('Local'),await list())
+  assert.deepEqual(await find('Local','onyx'),[])
+  assert.equal(await stored(key),saved)
+  assert.equal(await stored(pointer),B)
+  assert.equal(p.url(),url)
+  assert.equal(reads.length,beforeSearch)
   await expand()
   assert.equal(await p.innerText('#watchList li:last-child bdi'),names[0])
   const beforeEdit=reads.length
@@ -169,6 +188,29 @@ const file=(dir,name)=>resolve(__dirname,'..',dir,name)
   await other.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Local fixture</title>'}))
   await other.goto(origin+'/second-tab')
   await p.bringToFront()
+  // Finder takes a fresh snapshot per query. Duplicate names stay separate,
+  // even when another tab renames entries while this page stays open.
+  const previous=await stored(key)
+  const replace=raw=>other.evaluate(([k,value])=>localStorage.setItem(k,value),[key,raw])
+  for(const [first,last,term,expected] of [
+    ['Café','Cafe\u0301','cafe',[A,B]],
+    ['Ahorros Málaga','Málaga','malaga',[B,A]],
+    ['Épargne d’Été – Cœur','Otro',"coeur d'ete",[A]],
+    ['Müllerstraße','Muellerstrasse','MUELLERSTRASSE',[B,A]],
+    ['Müllerstraße','Muellerstrasse','Müllerstraße',[A,B]],
+    ['서울 지갑','장기저축','서울지갑'.normalize('NFD'),[A]],
+    ['서울 지갑','장기저축','자',[]],
+    [B.slice(0,6),'Other',B.slice(0,6),[B,A]],
+    ['','',B.slice(-6),[B]],
+  ]){
+    await replace(JSON.stringify([{address:A,label:first},{address:B,label:last}]))
+    assert.deepEqual((await find(term)).map(row=>row.address),expected)
+  }
+  await replace(JSON.stringify([{address:A,label:'Café'},{address:A,label:'Other'}]))
+  assert.deepEqual(await find('cafe'),[])
+  await replace(previous)
+  assert.deepEqual(await find('orchid'),[])
+  assert.deepEqual(await find('north'),[{address:A,label:names[2]}])
   await expand()
   active=A
   await click('[data-switch="'+A+'"]')
@@ -202,6 +244,8 @@ const file=(dir,name)=>resolve(__dirname,'..',dir,name)
   assert(await p.isHidden('#watchBook'))
   await p.keyboard.press('Escape')
   await watch(A,names[3])
+  assert.deepEqual(await find(A),[{address:A,label:names[3]}])
+  assert.deepEqual(await find('부산','main'),[])
   active=''
   chain='main'
   await p.selectOption('#chainSelect',chain)
@@ -231,6 +275,9 @@ const file=(dir,name)=>resolve(__dirname,'..',dir,name)
   active=B
   await p.evaluate(async who=>(await import('/widgets.js')).setAddress(who,true,false),B)
   await p.waitForSelector('#pay')
+  assert.deepEqual(await find(A),[])
+  assert.deepEqual(await find('maple'),[{address:B,label:names[1]}])
+  assert.equal(await p.evaluate(async()=>{const {ui}=await import('/widgets.js');return ui.connected&&ui.address}),B)
   await expand()
   await click('[data-edit="'+B+'"]')
   await p.fill('#watchEdit',names[2])
@@ -312,11 +359,17 @@ const file=(dir,name)=>resolve(__dirname,'..',dir,name)
   }
 
   await p.evaluate(k=>localStorage.setItem(k,'invalid'),key)
+  assert.deepEqual(await find('local'),[])
+  assert.deepEqual(await p.evaluate(async()=>{
+    const {findWatches}=await import('/wallet-watch.js'),get=Storage.prototype.getItem
+    Storage.prototype.getItem=()=>{throw new DOMException('Blocked','SecurityError')}
+    try{return findWatches('local','main')}finally{Storage.prototype.getItem=get}
+  }),[])
   await click('#identity')
   await p.waitForSelector('#watchOptions .warning')
   assert(await p.isDisabled('#remember'))
   assert.equal(await stored(key),'invalid')
   assert.deepEqual(errors,[])
-  console.log('PASS saved watches, labels, network isolation, stop/forget, index rollback, cross-tab storage, fallback and deferred reset')
+  console.log('PASS saved watches, local search, labels, network isolation, stop/forget, index rollback, cross-tab storage, fallback and deferred reset')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -11,7 +11,7 @@ const tx='9FA50ECCAE3D993AF7CEC7B724B47091485180D26FBD36FCF4AF3DD9F421D0B9'
   try{
     for(const lang of ['en','fr','es','de','ko']){
       const ctx=await browser.newContext({viewport:{width:320,height:760},reducedMotion:'reduce'})
-      const page=await ctx.newPage(),issues=[],reads=[],assets=[]
+      const page=await ctx.newPage(),issues=[],reads=[],assets=[],directories=[]
       page.setDefaultTimeout(7000)
       await page.addInitScript({path:require.resolve('axe-core/axe.min.js')})
       await page.addInitScript(who=>{localStorage.setItem('leaf.address.onyx',who)},other)
@@ -20,10 +20,18 @@ const tx='9FA50ECCAE3D993AF7CEC7B724B47091485180D26FBD36FCF4AF3DD9F421D0B9'
         const req=r.request(),u=new URL(req.url())
         if(u.origin!==origin.origin||u.href.includes(who)){issues.push('unexpected URL '+u.pathname);return r.abort()}
         if(req.method()==='GET'&&!u.pathname.startsWith('/live/')){assets.push(u.pathname);return r.continue()}
+        if(req.method()==='GET'&&u.pathname==='/live/dex'){
+          directories.push(u.search)
+          const path='gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000'
+          return r.fulfill({json:{chain:'onyx-1',time:Math.floor(Date.now()/1000),directory:true,
+            pairs:[{id:'f4c29cb54a5328d7',path,base:'GNS',quote:'WUGNOT',inverse:true,fee:3000,unlisted:false}]}})
+        }
         if(req.method()==='POST'&&u.pathname==='/live/account'){
           const data=req.postDataJSON()
           reads.push(data)
-          return r.fulfill({json:{address:data.address,chain:'onyx-1',gnot:'9000210',wugnot:'0',gns:null,height:130,time:Math.floor(Date.now()/1000),activity:{entries:[]}}})
+          return r.fulfill({json:{address:data.address,chain:'onyx-1',gnot:'9000210',wugnot:'0',gns:null,height:130,time:Math.floor(Date.now()/1000),activity:{entries:[
+            {app:'bank.send',action:'Transfer',height:129,hash:Buffer.from(tx,'hex').toString('base64'),ok:true,received:false,coins:'2ugnot'}
+          ]}}})
         }
         if(req.method()==='POST'&&u.pathname==='/live/record'){
           reads.push(req.postDataJSON())
@@ -83,9 +91,72 @@ const tx='9FA50ECCAE3D993AF7CEC7B724B47091485180D26FBD36FCF4AF3DD9F421D0B9'
       await page.click('#findResults a[href="#about"]')
       await page.waitForSelector('#sheet',{state:'hidden'})
       assert.equal(await page.evaluate(()=>localStorage.getItem('leaf.address.onyx')),other)
+      // A saved alias never changes the current account or appears in a request.
+      await page.evaluate(([who,other])=>{
+        const saved=[{address:who,label:'Café <local>'},{address:other,label:'Café <active>'}]
+        localStorage.setItem('leaf.watch.v1.onyx',JSON.stringify(saved))
+        localStorage.setItem('leaf.watch.v1.main',JSON.stringify([{address:who,label:'Café <main>'}]))
+      },[who,other])
+      await page.setViewportSize({width:320,height:650})
+      await page.keyboard.press('Control+k')
+      await input.fill('cafe')
+      await page.waitForSelector('#findSaved button')
+      assert.equal(await page.locator('#findSaved button').count(),2)
+      assert.match(await page.innerText('#findSaved'),/<local>/)
+      assert(!await page.locator('#findSaved local').count())
+      assert(!(await page.innerText('#findSaved')).includes('<main>'))
+      await input.press('Enter')
+      assert(await page.locator('#findSaved button:focus').count())
+      assert.equal(await page.evaluate(()=>document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}))),false)
+      assert.equal(reads.length,2)
+      await page.keyboard.press('Enter')
+      await page.waitForSelector('#findRows [data-i]')
+      await page.click('#findRows [data-i]')
+      await page.waitForSelector('#again')
+      await page.click('#toDetail')
+      await page.waitForSelector('#findRows [data-i]:focus')
+      assert.equal(reads.length,4,'return must use the same account snapshot')
+      await page.click('#finderBack')
+      await page.waitForSelector('#findSaved button')
+      await page.locator('#findSaved button').nth(1).click()
+      await page.waitForSelector('#findWallet')
+      assert(!await page.locator('#findFollow').count())
+      await page.click('#finderBack')
+      assert.equal(reads.length,5)
+      const available=await page.locator('#findSaved button').first()
+      await available.waitFor()
+      await page.evaluate(()=>localStorage.removeItem('leaf.watch.v1.onyx'))
+      await available.click()
+      assert(!await page.locator('#findSaved').count())
+      assert.equal(reads.length,5)
+      assert.equal(await page.evaluate(()=>localStorage.getItem('leaf.address.onyx')),other)
+      await input.fill('f4c29cb54a5328d7')
+      assert.equal(await page.locator('#findResults a').first().getAttribute('href'),'#dex/f4c29cb54a5328d7')
+      await input.fill('x'.repeat(513))
+      assert.equal(await page.locator('#findResults a').count(),0)
+      await input.fill('GNS / WUGNOT')
+      assert.deepEqual(directories,[])
+      await page.click('#findPools')
+      await page.waitForSelector('#findMarket a')
+      await input.fill('GNOT')
+      await page.waitForSelector('#findMarket a')
+      assert.match(await page.innerText('#findMarket'),/WUGNOT/)
+      await input.press('ArrowDown')
+      assert.equal(await page.locator('#findMarket a:focus').getAttribute('href'),'#dex/f4c29cb54a5328d7')
+      await page.keyboard.press('ArrowUp')
+      assert(await input.evaluate(i=>document.activeElement===i))
+      assert.deepEqual(directories,['?chain=onyx&layout=open'])
+      assert.equal(reads.length,5)
+      assert.equal(await page.evaluate(()=>document.querySelector('#sheet').scrollWidth<=document.querySelector('#sheet').clientWidth+1),true)
+      await page.click('#findTools')
+      assert.equal(await input.inputValue(),'GNOT')
+      assert.equal(await page.locator('#findMarket').count(),0)
+      await page.click('#dismiss')
+      assert(!/Caf|GNS|WUGNOT|GNOT/.test(page.url()))
       assert.deepEqual(issues,[])
       await ctx.close()
     }
-    console.log('PASS local tool finder, 5 languages × 4 widths, keyboard, axe, isolated one-time lookups, unchanged watched address')
+    console.log('PASS local tool finder, 5 languages × 4 widths, keyboard, axe, label privacy, receipt return, saved account and explicit DEX directory')
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

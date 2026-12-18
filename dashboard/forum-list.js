@@ -58,18 +58,64 @@ export function filters(r){
     (r.mode==='following'?words.fresh:words.unanswered)+'</label>'+
     '<button type="button" class="text-button" id="filterReset">'+words.reset+'</button></div>'
 }
-// Keep one list's filter in memory through a refresh or a visit to a thread.
-// Never put it in history, storage, a request or a shared link.
-let search
-window.addEventListener('hashchange',()=>{
-  if(search&&search.hash!==location.hash&&!location.hash.startsWith('#forum/topic/'))search=null
+// One list and one proof detour, in memory only. Page zero may be omitted.
+let search,proof
+const listKey=()=>location.hash.replace(/\/(\d{1,12})$/,(_,n)=>Number(n)?'/'+Number(n):'')
+function navigate(){
+  if(!proof&&!search)return
+  if(proof&&location.hash==='#record/'+proof.id){
+    proof.away=true
+    if(search)search.value='' // Only the checkbox and list page cross into Records.
+    return
+  }
+  if(location.hash.startsWith('#forum/topic/')){
+    if(proof&&Number(location.hash.split('/')[2])!==proof.topic)proof=null
+    return
+  }
+  proof=null
+  if(search&&search.key!==listKey())search=null
+}
+window.addEventListener('popstate',navigate)
+window.addEventListener('hashchange',navigate)
+
+// A normal click or Enter keeps its native link and browser history behavior.
+const sameTab=e=>!e.defaultPrevented&&!e.button&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey
+document.addEventListener('click',e=>{
+  // Open discussion starts at the post. Back resumes at its proof link.
+  if(proof?.away&&sameTab(e)&&e.target.closest?.('#bookReceipt a[href^="#forum/topic/"]'))proof.away=false
 })
+export function bindProof(anchor,r,entry){
+  anchor.onclick=e=>{
+    if(!sameTab(e))return
+    proof={topic:r.id,page:r.page,target:r.target,tag:r.tag,id:entry.id,digest:entry.digest,
+      height:entry.height,top:anchor.getBoundingClientRect().top}
+  }
+}
+export function resumeProof(r,data){
+  if(!proof?.away)return
+  proof.away=false
+  // An explicit permalink to a different reply has its own focus target.
+  if(r.id!==proof.topic||r.page!==proof.page||r.target!==proof.target)return
+  const entry=data.rows.find(row=>row.entry.id===proof.id)?.entry
+  if(!entry||r.tag!==proof.tag||entry.digest!==proof.digest||entry.height!==proof.height){
+    proof=null
+    search=null
+    return
+  }
+  const anchor=$('proofPost-'+proof.id)
+  if(!anchor||document.activeElement!==document.body||document.querySelector('dialog[open]'))return
+  anchor.focus({preventScroll:true})
+  const rect=anchor.getBoundingClientRect()
+  const top=Math.max(8,Math.min(proof.top,innerHeight-rect.height-8))
+  window.scrollBy({top:rect.top-top,behavior:'instant'})
+}
 // Fold Latin accents for lookup only. Recompose Hangul before matching.
 const fold=s=>String(s??'').normalize('NFKD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1')
   .normalize('NFC').replace(/ß/g,'ss').replace(/œ/g,'oe')
 export function bindFilters(data,r,hiddenTitle){
-  const input=$('subjectFilter'),flag=$('filterReply'),status=$('filterStatus'),hash=location.hash
+  const input=$('subjectFilter'),flag=$('filterReply'),status=$('filterStatus')
   if(!input)return
+  const key=listKey(),following=r.mode==='following'?r.page:0
   // Unavailable follows have their own removal controls, outside this list.
   const rows=$('forumContent').querySelectorAll('[data-topic]')
   const items=data.topics.filter(row=>row.first).map(({first,latest,count,seen},i)=>{
@@ -77,15 +123,15 @@ export function bindFilters(data,r,hiddenTitle){
     if(!hiddenTitle(first))fields.push(first.title)
     return {row:rows[i],values:fields.map(fold),matches:r.mode==='following'?count>seen:count===1}
   })
-  if(search?.hash===hash){
+  if(search?.key===key){
     input.value=search.value
     flag.checked=search.checked
   }
   function apply(e){
     if(e?.isComposing)return
     const value=input.value.slice(0,input.maxLength),checked=flag.checked
-    search=value||checked?{hash,value,checked}:null
-    $('filterReset').disabled=!search
+    search={key,value,checked,following}
+    $('filterReset').disabled=!value&&!checked
     const terms=fold(value).trim().split(/\s+/).filter(Boolean)
     let shown=0
     for(const {row,values,matches} of items){
@@ -110,14 +156,16 @@ export function bindFilters(data,r,hiddenTitle){
 }
 export function controls(){
   return '<div class="topicTools"><button id="followTopic" class="text-button" aria-pressed="false"></button>'+
-    '<span id="followHint" role="status"></span><a class="go" href="#forum/following">'+t('fFollowing')+icon('more',15)+'</a></div>'
+    '<span id="followHint" role="status"></span><a class="go" id="backFollowing" href="#forum/following">'+t('fFollowing')+icon('more',15)+'</a></div>'
 }
-function followed(r){
-  return saved().find(v=>v.id===r.id&&v.tag===r.tag)
+function followed(r,list=saved()){
+  return list.find(v=>v.id===r.id&&v.tag===r.tag)
 }
 function showFollow(r){
-  const current=followed(r),star=$('followTopic')
+  const list=saved(),current=followed(r,list),star=$('followTopic')
   if(!star)return
+  const page=Math.min(search?.following||0,Math.max(0,Math.ceil(list.length/pageSize)-1))
+  $('backFollowing').href='#'+link(page)
   star.setAttribute('aria-pressed',String(!!current))
   star.innerHTML=icon('bookmark',16)+t(current?'fUnfollow':'fFollow')
   $('followHint').textContent=t(current?'fKeptHere':'fHere')

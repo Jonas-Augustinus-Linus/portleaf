@@ -1,0 +1,9 @@
+#findMarket [role=status]{margin:10px 0;font-size:13px;line-height:1.5;color:#39536c}
+#findMarket [role=status] strong{display:block;margin-top:6px;color:#153652}
+#findMarket .poolLinks{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+#findMarket .poolLinks a{display:grid;gap:4px;padding:11px 12px;border-radius:10px;text-decoration:none;line-height:1.4;overflow-wrap:anywhere;background:#f0f5fc;color:#153652;font-size:15px}
+#findMarket .poolLinks a:hover,#findMarket .poolLinks a:focus-visible{background:#e1edff}
+#findMarket .poolLinks span{font-size:13px;color:#245887}
+#findMarket .poolLinks b{color:#834308}
+#findMarket .poolLinks small{font:12px/1.45 ui-monospace,monospace;color:#39536c}
+#findMarket button{min-height:44px}

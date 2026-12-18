@@ -1,16 +1,47 @@
-.finder .input-label{font-size:14px;color:var(--ink)}
-.findField{display:flex;align-items:center;border:1px solid #b4c7dc;border-radius:11px;background:#f7faff;gap:10px;margin-top:8px;padding:0 13px;color:var(--blue)}
-.findField input{background:none;flex:1;border:0;min-width:0;color:var(--ink);height:48px;outline:0;font-size:16px}
-.findField:focus-within{outline:2px solid var(--blue);outline-offset:1px}
-#sheetBody .finder .hint{font-size:13px;line-height:1.55;margin:10px 0 14px}
+/* Keep the query in place when the list gets shorter or the keyboard opens. */
+.hub #sheet[open]:has(.finderSearch){width:min(586px,calc(100vw - 24px));margin:clamp(10px,7dvh,70px) auto auto;max-height:90dvh}
+#sheetBody:has(.finderSearch){padding:20px 22px}
+#sheetBody:has(.finderSearch)>.title{margin-bottom:12px}
+.findModes{display:flex;gap:4px;background:#edf3fa;padding:4px;border-radius:12px}
+.findModes button{flex:1 1 0;min-width:0;padding:7px;min-height:42px;border-radius:9px;font-size:14px;line-height:1.25;color:#425f79}
+.findModes [aria-pressed=true]{color:#104ebe;background:white;box-shadow:0 1px 4px #16366021}
+.findField{display:flex;align-items:center;border:1px solid #b4c7dc;border-radius:11px;background:#f7faff;gap:9px;margin-top:15px;padding:0 12px;color:var(--blue)}
+.findField input{background:none;flex:1;border:0;min-width:0;color:var(--ink);height:48px;font-size:16px;padding:0;text-overflow:ellipsis}
+.findField input::placeholder{color:#506786}
+.hub .findField input:focus-visible{outline:0}
+.findField:focus-within{outline:2px solid #164da5;outline-offset:1px}
+#sheetBody .finder .hint{font-size:13px;line-height:1.5;margin:10px 0 13px}
 #findStatus:not(:empty){font-weight:500;font-size:14px;padding-block:5px 12px}
-.finder .allLinks :is(button,a){text-align:left;justify-content:flex-start;min-height:47px;color:#153652;font-size:14px;min-width:0;gap:9px}
-.finder .allLinks button{background:#f0f5fc;border-radius:9px;padding:12px}
-.finder .allLinks svg:first-child{color:#145fbd}
-.finder .allLinks svg:last-child{color:#62778e;margin-left:auto}
-.finder .allLinks :is(button,a):hover{background:#e4efff}
 .finder code{display:block;overflow-wrap:anywhere;background:#eff5fc;padding:12px;border-radius:10px;font-size:14px}
 .finder h3{font-size:16px;margin:24px 0 12px}
+.findBody{scrollbar-gutter:stable;scroll-padding-block:10px;padding:0 6px 8px;margin:0 -6px}
+#sheetBody .findBody h3{font-size:13px;font-weight:500;letter-spacing:.01em;margin:16px 0 8px;color:#435d77}
+#sheetBody .findBody h3:first-child{margin-top:6px}
+.hub .finder .allLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.hub .finder .allLinks :is(button,a),#findSaved button{display:flex;align-items:center;text-align:left;justify-content:flex-start;min-height:46px;background:#f1f6fc;color:#153652;border-radius:10px;padding:10px 12px;font-size:14px;min-width:0;gap:9px;line-height:1.35}
+.finder .allLinks svg,#findSaved button svg{flex:none;color:#175eb6}
+.hub .finder .allLinks :is(button,a):hover,#findSaved button:hover{background:#e2edfb}
 #findAccount .kv{font-variant-numeric:tabular-nums}
 #findAccount .ledger{grid-template-columns:32px minmax(0,1fr) minmax(0,30%) 14px;gap:7px}
-@media(max-width:460px){.hub .finder .allLinks{grid-template-columns:1fr}.finder .allLinks :is(button,a){min-height:44px}}
+#findAccount .title{margin-top:17px;flex-wrap:wrap}
+#findAccount .title h3{margin:0}
+#findSaved{margin:0 0 16px}
+#findSaved button{width:100%;margin-top:7px}
+#findSaved button>span{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+#findSaved button>span span{font:12px/1.5 ui-monospace,monospace;letter-spacing:-.02em;color:#425d77}
+#findSaved button svg:last-child{margin-left:auto}
+@media(min-height:530px){
+  .hub #sheet[open]:has(.finderSearch){height:min(700px,86dvh)}
+  #sheetBody:has(.finderSearch),.finderSearch{display:flex;flex-direction:column;min-height:0;height:100%}
+  .findBody{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+  .findField,.findModes{flex:none}
+}
+@media(max-width:470px){
+  #sheetBody:has(.finderSearch){padding:13px 15px}
+  #sheetBody:has(.finderSearch)>.title{margin-bottom:8px}
+  #sheetBody:has(.finderSearch) h2{font-size:19px}
+  .hub .finder .allLinks :is(button,a){min-height:48px;font-size:14px;gap:6px;padding:9px 8px}
+  .findModes button{font-size:13px}
+  .findField{margin-top:12px}
+}
+@media(max-width:365px){.hub .finder .allLinks{grid-template-columns:minmax(0,1fr)}}

@@ -2,7 +2,7 @@
 
 **Which version of a file did someone pay for?** A payment hash tells you that money moved. Portleaf connects that payment to a particular document, even after the document changes. A client can check the file before paying and use the same receipt to check it again later.
 
-[Start without a wallet](https://portleaf.pages.dev/start) · [Open the Onyx testnet realm](https://onyx.testnets.gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1) · [Watch the 75-second demo](https://portleaf.pages.dev/demo) · [Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Run locally](#try-it-locally)
+[Try two sample receipts](https://portleaf.pages.dev/check) · [Start without a wallet](https://portleaf.pages.dev/start) · [Open the Onyx testnet realm](https://onyx.testnets.gno.land/r/g1spg9r5dhlk0j7lzd8vr523uvd80ptxrqdt7gtr/portleaf/v1) · [Watch the 75-second demo](https://portleaf.pages.dev/demo) · [Try a payment](https://portleaf.pages.dev/?lang=en&lite=1#native) · [Read live markets](https://portleaf.pages.dev/markets?lang=en) · [Run locally](#try-it-locally)
 
 The [Gnome Tavern entry](https://dorahacks.io/build/55100) uses the [native Gno code](native/) published on **Onyx**. Anyone can read it through Gnoweb. Writes require a testnet wallet and test GNOT. The browser walkthrough below uses two practice wallets on a separate development chain. Its files and payments stay on that chain.
 
@@ -12,12 +12,14 @@ The [public dashboard](https://portleaf.pages.dev/) reads Gno.land and Onyx. Sta
 
 | Goal | How to try it |
 | --- | --- |
-| Find a tool or a transaction | Choose the magnifier or press Ctrl/⌘ + K. Search stays on this device until you explicitly request a public address or transaction lookup. A one-time lookup keeps your previous watch intact. |
+| Match a payment to a file | [Check the sample receipt](https://portleaf.pages.dev/check). Switch between the original and revised order, then try a [video fingerprint](examples/receipts.md). The examples use disposable development records and require no signing. |
+| Find a tool, address or transaction | Choose Search or press Ctrl/⌘ + K. Try a saved label or paste a public address or transaction ID. Use the arrow keys to move through results. A one-time balance lookup leaves your current wallet unchanged. |
+| Open a market | In Search, choose **DEX pools** and try `GNS / WUGNOT 0.3%`. Portleaf fetches a public pool list for the selected network and filters it locally. Compare the full token paths and fee tier before choosing. A 16-character pool ID also opens the pool from the default search. |
 | Follow an address | Open [Wallet](https://portleaf.pages.dev/#wallet). Save up to 12 public addresses per network with optional labels on this browser. Other people using this browser profile can see them. Stop watching to clear the active selection or remove an entry to delete it. |
-| Check a price | Open [Prices](https://portleaf.pages.dev/#prices) and select a currency. Convert between GNOT, µGNOT and 15 currencies. Stale or missing fiat prices disable fiat conversion. The exact GNOT and µGNOT calculation still works. |
+| Check a price | Open [Prices](https://portleaf.pages.dev/#prices) and select a currency. Convert between GNOT, µGNOT and 15 currencies. Stale or missing fiat prices disable fiat conversion. The exact GNOT and µGNOT calculation still works. Request a fresh WUGNOT → GNS quote for the same number of units without wrapping or spending GNOT. |
 | Check a trade | Open [DEX](https://portleaf.pages.dev/#dex) and compare up to four pools. Check the fee tier, measured activity, minimum output, source block and expiry. Mainnet quotes in the public site are read-only. [Practice](https://portleaf.pages.dev/#lab) uses different assets on a development chain. |
-| Find a file or post | Filter the current [Drive](https://portleaf.pages.dev/#drive) page by name, owner, ID or digest, or open an older item using its full ID. Search loaded [forum](https://portleaf.pages.dev/#forum) topics and copy links to individual replies. |
-| Review activity | Filter receipts before exporting. [Network](https://portleaf.pages.dev/#chain) shows observed activity. [News](https://portleaf.pages.dev/#news) distinguishes current service status from dated notices. |
+| Find a file or post | Filter the current [Drive](https://portleaf.pages.dev/#drive) page by name, owner, ID or digest, or open an older item using its full ID. Return from payment review to the same list in this tab. Open the proof of a [forum](https://portleaf.pages.dev/#forum) post and go back to the original reply. |
+| Review activity | Filter receipts before exporting. [Network](https://portleaf.pages.dev/#chain) shows observed activity. Copy a transaction ID directly or open a receipt, check a participant’s balance and return to the same filtered list. [News](https://portleaf.pages.dev/#news) distinguishes current service status from dated notices. |
 
 The hosted practice chain can be reset. Anyone can read unencrypted content and metadata. Use sample data, keep original files and store recovery material separately. For an existing v1-only development pool, an operator can place an empty `LEAF_V1` marker in the dashboard release root before starting that gateway. This selects the existing pool UI and disables v2 requests. It does not change any ledger, deploy code or set a new supply.
 

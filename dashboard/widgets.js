@@ -171,10 +171,29 @@ export function sheet(title,body,lock=false,dismiss=closeSheet){
   modal.scrollTop=0
   return seq
 }
+// Preserve native modified clicks. An existing pool may have an unfinished order.
+export function followPool(event,id,key,close){
+  if(event.defaultPrevented||event.button||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
+  if(key!==ui.key){event.preventDefault();return}
+  close?.()
+  if(location.hash==='#dex/'+id){
+    event.preventDefault()
+    const target=$('missingPool')?.hidden?$('pairName'):$('missingPool')
+    target?.focus()
+  }else ui.poolJump={id,key,turn:ui.version+1}
+}
 export function copy(id,text){
+  // Keep the visible confirmation in the accessible name. Capture the
+  // original label once so repeat copies retain the row identity.
+  const label=$(id)?.getAttribute('aria-label')
   on(id,async e=>{
     const el=e.currentTarget
-    try{await navigator.clipboard.writeText(text);el.textContent=t('copied')}
+    try{
+      await navigator.clipboard.writeText(text)
+      const done=t('copied')
+      el.textContent=done
+      if(label)el.setAttribute('aria-label',done+' · '+label)
+    }
     catch{window.prompt(t('copy'),text)}
   })
 }

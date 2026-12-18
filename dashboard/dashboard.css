@@ -353,8 +353,13 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
 .hub #identity{background:#e9f2ff;color:#0b51ba;border-color:transparent;font-weight:500;font-size:14px;min-height:40px;max-width:164px;line-height:1.22;min-width:40px;padding:9px 12px;border-radius:10px}
 .hub #identity[data-mode=watch]{background:#dbf5ef;color:#08615c}
 .hub #identity:hover{background:#daebff;color:#103e96}
-#tools{display:inline-flex;min-width:37px;min-height:38px;color:#214461;background:#f0f5fb;border-radius:10px}
+#tools{display:inline-flex;min-width:42px;min-height:42px;color:#214461;background:#f0f5fb;border-radius:10px}
 .hub #tools:hover{background:#dfecff}
+#tools span{display:none}
+@media(min-width:350px) and (max-width:1040px){
+  [data-mode=preview] .hub #tools{padding:0 10px;gap:6px}
+  [data-mode=preview] .hub #tools span{display:inline;font-size:14px}
+}
 .hub header :is(button,a,select):focus-visible{outline-color:#1265cc}
 .hub .mast a:focus-visible{outline-offset:-3px}
 .visitor{display:flex;align-items:center;gap:8px 12px;color:#344d69;font-size:13px;line-height:1.5;margin-top:14px;padding:8px 13px;background:#e9f1fc;border-radius:10px}
@@ -551,7 +556,7 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
  .hub #lang{font-size:13px;max-width:60px}
  .hub #identity{font-size:12px;min-height:36px;max-width:119px;padding:6px 10px}
  .hub #bell{min-width:31px}
- .hub #tools{min-width:34px}
+ .hub #tools{min-width:42px}
  .visitor{font-size:12px;line-height:1.42;gap:2px 7px;padding:7px 10px;margin-top:10px}
  #context{padding:14px 0;flex-wrap:wrap}
  .hub h1{font-size:22px}
@@ -598,10 +603,10 @@ html[data-site=hub]:not([data-saver=off]){font-family:Ubuntu,system-ui,sans-seri
  .newsFilters button{font-size:13px;padding:7px 9px}
 }
 @media(max-width:440px){
- .hub #identity{font-size:0;width:37px;min-width:37px;gap:0;overflow:hidden}
+ .hub #identity{font-size:0;width:41px;min-width:41px;min-height:42px;gap:0;overflow:hidden}
  .hub #identity svg{display:inline-block;width:19px;height:19px}
  .hub .actions{gap:3px}
- .hub #tools{min-width:30px}
+ .hub #tools{min-width:42px}
  .hub #lang{max-width:55px}
  #timeChoice .segment button{padding-inline:6px}
  .hub .mast{column-gap:4px}

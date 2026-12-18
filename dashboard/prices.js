@@ -1,4 +1,4 @@
-import {$,ui,t,nav,ext,on,btn,msg,waiting,failure,formatTime,api,chainId,label,number,currencySelect,displayCurrency,chooseCurrency} from './widgets.js'
+import {$,ui,t,nav,ext,on,btn,msg,waiting,failure,formatTime,api,chainId,label,number,currencySelect,displayCurrency,chooseCurrency,followPool} from './widgets.js'
 
 let nextChart=0
 let iso,renderDetails,range='1',selected,history,serial=0,auto=0
@@ -165,14 +165,19 @@ function rows(){
       $('plot').dataset.height=String(p?.observationHeight)
     }
   }
-  const quote=(base,output,other)=>'<a href="#prices" class="priceRow">'+label(base)+'<b>'+base+'</b><strong>'+fmt(output)+' '+other+'</strong></a>'
+  const id=/^[0-9a-f]{16}$/.test(p?.id)?p.id:''
+  const quote=(base,output,other)=>'<a href="#dex'+(id?'/'+id:'')+'" class="priceRow" title="'+t('dex')+'">'+label(base)+'<b>'+base+'</b><strong>'+fmt(output)+' '+other+'</strong></a>'
   const feed=$('feedRows'),focused=feed.contains(document.activeElement),home=ui.view==='home'
   if(!focused||feed.querySelector('.load-error')||!!p!==!!feed.querySelector('.priceRow')){
     const action=home?nav('prices','viewPrice'):nav('dex','seePools')
     feed.innerHTML=(p?'<div class="pricePairs">'+quote('WUGNOT',p.spot,'GNS')+quote('GNS',1/Number(p.spot),'WUGNOT')+'</div>':'')+
       '<div class="pricesEnd"><span>GnoSwap · '+(p?'#'+number(p.height)+' · '+when(p,25):t('unavailable'))+'</span>'+
       (p?'':btn('priceRetry','retry','refresh','text-button'))+action+'</div>'
-    on('priceRetry',()=>loadPrices())
+    if(id){
+      const key=ui.key
+      for(const a of feed.querySelectorAll('.priceRow'))a.onclick=e=>followPool(e,id,key)
+    }
+    on('priceRetry',()=>loadPrices(true))
     if(focused)feed.querySelector('a,button')?.focus({preventScroll:true})
   }
   renderDetails?.(v,iso)

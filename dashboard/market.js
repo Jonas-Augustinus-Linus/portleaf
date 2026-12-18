@@ -165,7 +165,7 @@ export function switchPair(asset){
   sell=asset
   invoke('swap')
 }
-let sell='WUGNOT',raw='1',preset
+let sell='WUGNOT',saved='1',preset
 export function swapPanel(){
   const full=ui.view==='swap'
   return '<section id="trade" class="panel">'+title('swap',full?nav('leaf','tryLeaf'):nav('swap','expand'),'swap')+
@@ -173,18 +173,26 @@ export function swapPanel(){
 }
 
 export function loadSwap(auto=true){
+  const intent=ui.view==='swap'?ui.quoteIntent:undefined
+  if(intent!==undefined){
+    delete ui.quoteIntent
+    saved=''
+    preset=null
+    sell='WUGNOT'
+  }
   const key=ui.key,asset=sell,buy=other(asset),box=$('tradeBox')
   if(!box)return
   if(preset&&(preset.key!==key||preset.asset!==asset||preset.address!==ui.address)){
-    raw=''
+    saved=''
     preset=null
   }
+  let raw=saved
   const practice=t('practice')+' · dev · PORT ↔ TIDE'
   const token=(a,id)=>'<button class="tokenPick" id="'+id+'" title="'+t('chooseToken')+'">'+label(a)+a+'<span class="sr-only"> · '+t('chooseToken')+'</span>'+icon('down',14)+'</button>'
   box.innerHTML='<div id="swapContext" class="origin"><span>GnoSwap · '+networkName()+' · '+chainId()+'</span>'+
     (ui.preview?msg('previewRead'):'')+'</div>'+
     '<div class="trade-fields"><div class="trade-field"><div class="row"><label for="sellAmount">'+t('pay')+'</label><span id="offered"></span></div>'+
-    '<div class="row"><input id="sellAmount" aria-describedby="chooseSell swapContext" inputmode="decimal" maxlength="19" placeholder="0" autocomplete="off" value="'+esc(raw)+'">'+token(asset,'chooseSell')+'</div></div>'+
+    '<div class="row"><input id="sellAmount" aria-describedby="chooseSell swapContext offered" inputmode="decimal" placeholder="0" autocomplete="off" value="'+esc(raw)+'">'+token(asset,'chooseSell')+'</div></div>'+
     '<button id="reverse" aria-label="'+t('reverse')+'">'+icon('flip',20)+'</button>'+
     '<div class="trade-field"><div class="row"><label for="result">'+t('estimatedOut')+'</label><span id="quoteTime"></span></div><div class="row swapOutput"><output id="result" aria-live="off">—</output>'+token(buy,'chooseBuy')+'</div></div></div>'+
     '<div id="quoteTerms" class="quote-meta"></div><div id="tradeError" role="status" aria-atomic="true"></div>'+btn('getQuote','quoteNow','refresh','main wide')+
@@ -210,8 +218,10 @@ export function loadSwap(auto=true){
     button.textContent=t('quoteNow')
   }
   const change=fromBalance=>{
+    $('swapSource')?.remove()
     preset=fromBalance?{key,asset,address:ui.address}:null
     dirty()
+    saved=raw.length<=19?raw:''
     if(!raw||/^0\.?0*$/.test(raw)){button.disabled=true;button.textContent=t('enterAmount');return}
     try{units(raw)}catch{
       button.disabled=true
@@ -231,19 +241,26 @@ export function loadSwap(auto=true){
     if(['reverse','chooseSell','chooseBuy'].includes(control))$(control).focus({preventScroll:true})
   }
   on('reverse',reverse)
-  async function action(control,open){
-    if(control.hasAttribute('aria-busy'))return
+  const pending=new WeakMap()
+  async function action(control,open,estimate=false){
+    const ticket=ui.sheet,run=seq
+    if(pending.get(control)===run)return
+    pending.set(control,run)
     control.setAttribute('aria-busy','true')
-    const ticket=ui.sheet
-    const active=()=>input.isConnected&&key===ui.key&&ticket===ui.sheet&&!ui.busy
+    const active=()=>input.isConnected&&key===ui.key&&ticket===ui.sheet&&!ui.busy&&seq===run
     try{
-      const actions=await import('./swap-actions.js')
+      const actions=await (estimate?import('./swap-review.js'):import('./swap-actions.js'))
       if(active())open(actions)
     }catch(e){
       if(!active())return
       if(e.message==='expired')return expire()
       $('tradeError').innerHTML=warn(err(e))
-    }finally{control.removeAttribute('aria-busy')}
+    }finally{
+      if(pending.get(control)===run){
+        pending.delete(control)
+        control.removeAttribute('aria-busy')
+      }
+    }
   }
   for(const [id,current] of [['chooseSell',asset],['chooseBuy',buy]])
     on(id,e=>action(e.currentTarget,m=>m.chooseToken(asset,buy,current,reverse)))
@@ -322,4 +339,5 @@ export function loadSwap(auto=true){
   }
   if(!raw)change(false)
   else if(auto)refresh()
+  if(intent!==undefined)action(input,m=>{if(m.fromConverter(input,intent))refresh()},true)
 }

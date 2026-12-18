@@ -1,5 +1,5 @@
 // Mirrors native/payments.gno reference(). This binds the *request*, never proof of payment.
-import {address,unpackHash} from './connect.js'
+import {address,unpackHash} from './chain-data.js'
 export const realm='gno.land/r/demo/portleaf/v1'
 const validHex=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s)
 const positive=x=>Number.isSafeInteger(x)&&x>0

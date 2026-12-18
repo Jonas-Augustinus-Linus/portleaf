@@ -70,3 +70,4 @@
 #nRight .kv b code{white-space:normal;word-break:break-all}
 .nDesk .nRow code{font-size:13px}
 @media(max-width:500px){.nDesk .nRow code{font-size:12px}.nSeats{gap:8px}}
+.nDesk .nExample{display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;margin-top:4px;text-decoration:underline}

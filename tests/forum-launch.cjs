@@ -30,6 +30,29 @@ const pins=topics.slice(0,3).map(({first:f,count})=>({
 }))
 pins[2].tag='0'.repeat(64) // A replaced topic must remain removable but unsearchable.
 
+async function inspectProof(page,id){
+  const proof=page.locator('#proofPost-'+id)
+  if(id!==81)await page.waitForSelector('#post-'+id+' [data-tip]')
+  await proof.evaluate(a=>a.scrollIntoView({block:'center'}))
+  const top=await proof.evaluate(a=>a.getBoundingClientRect().top)
+  await proof.press('Enter')
+  await page.waitForSelector('#bookReceipt')
+  assert.equal(new URL(page.url()).hash,'#record/'+id)
+  assert.equal(await page.innerText('#bookReceipt .entryText'),'Apricot '+id)
+  assert.equal(await page.getAttribute('#bookReceipt a[href^="#forum/"]','href'),'#forum/topic/42/post/'+id)
+  return top
+}
+
+async function checkProofBack(page,id,top){
+  await page.goBack()
+  await page.waitForSelector('#proofPost-'+id+':focus')
+  if(id!==81)await page.waitForSelector('#post-'+id+' [data-tip]')
+  const y=await page.evaluate(()=>document.activeElement.getBoundingClientRect().top)
+  assert(Math.abs(y-top)<3,'Return to the same link position: '+top+' → '+y)
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'copyPost-'+id)
+}
+
 async function checkSlowPoll(page){
   // Hold the first head read across two ticks, then check recovery after a failure.
   let release,cycle=0
@@ -62,7 +85,7 @@ async function checkSlowPoll(page){
 }
 
 async function run(browser,lang){
-  const context=await browser.newContext({locale:lang,serviceWorkers:'block',viewport:{width:320,height:820}})
+  const context=await browser.newContext({locale:lang,serviceWorkers:'block',reducedMotion:'reduce',viewport:{width:320,height:820}})
   const page=await context.newPage(),issues=[],calls=[]
   let down=false,focusDuringRead=false
   page.setDefaultTimeout(8000)
@@ -97,7 +120,12 @@ async function run(browser,lang){
         if(index<0)return route.fulfill({status:404,json:{error:'missing'}})
         return route.fulfill({json:{topics:topics.slice(index,index+8),next:topics[index+8]?.first.id||0,total:topics.length}})
       }
-      if(path==='/journal/entry/42')return route.fulfill({json:posts[0]})
+      if(path.startsWith('/journal/entry/')){
+        const post=posts.find(p=>p.entry.id===Number(path.split('/').at(-1)))
+        if(!post)return route.fulfill({status:404,json:{error:'missing'}})
+        return route.fulfill({json:{...post,entry:{...post.entry,mime:'text/plain'},
+          format:'portleaf.journal.v1',network:'dev',realm:state.realm,transaction:sha('tx'+post.entry.id)}})
+      }
       if(/^\/journal\/thread\/42\/[01]$/.test(path)){
         const index=Number(path.at(-1))
         if(focusDuringRead&&index){
@@ -106,7 +134,12 @@ async function run(browser,lang){
         }
         return route.fulfill({json:{page:index,more:!index,count:posts.length,rows:posts.slice(8*index,8*index+8)}})
       }
-      if(path.startsWith('/journal/rewards/posts/'))return route.fulfill({status:404,json:{error:'rewards_off'}})
+      if(path.startsWith('/journal/rewards/posts/')){
+        // Page one wraps late controls on phones. Page two has no rewards.
+        const ids=path.split('/').at(-1).split(',')
+        if(!ids.includes('75'))return route.fulfill({status:404,json:{error:'rewards_off'}})
+        return route.fulfill({json:{thanks:1000,posts:Object.fromEntries(ids.map(id=>[id,{count:3,mine:false}]))}})
+      }
     }
     issues.push(req.method()+' '+url.href)
     return route.abort()
@@ -173,6 +206,29 @@ async function run(browser,lang){
   await page.goBack()
   assert.equal(await input.inputValue(),latest.slice(0,7)+'…'+latest.slice(-5))
   await check(1)
+  // A plain thread URL has no post target to help the browser find its place.
+  await visible.press('Enter')
+  await page.waitForSelector('#post-75')
+  await page.setViewportSize({width:320,height:440})
+  const requests=calls.length
+  const savedTop=await inspectProof(page,75)
+  const entries=()=>calls.slice(requests).filter(p=>p.startsWith('/journal/entry/'))
+  assert.deepEqual(entries(),['/journal/entry/75'])
+  if(lang==='fr'){
+    await page.selectOption('#lang','de')
+    await page.waitForSelector('html[lang="de"] #bookReceipt')
+  }
+  const beforeBack=entries() // Switching language remounts the receipt.
+  await checkProofBack(page,75,savedTop)
+  assert.equal(await page.getAttribute('html','lang'),lang)
+  assert.equal(new URL(page.url()).hash,'#forum/topic/42')
+  assert.deepEqual(entries(),beforeBack)
+  assert.deepEqual(await storage(),before)
+  await page.goBack()
+  await input.waitFor()
+  assert.equal(await input.inputValue(),'')
+  await check(8)
+  await page.setViewportSize({width:320,height:820})
   if(lang==='en'){
     const go=async(hash,ready)=>{
       await page.evaluate(h=>{location.hash=h},hash)
@@ -186,7 +242,25 @@ async function run(browser,lang){
     await check(0,1)
     await input.fill('Archive')
     await check(1,1)
-    await go('forum/following','[data-drop]')
+    // Proof for a different reply must not rewrite the selected permalink.
+    await go('forum/topic/42/post/45','#post-45.found-post')
+    await checkProofBack(page,72,await inspectProof(page,72))
+    assert.equal(new URL(page.url()).hash,'#forum/topic/42/post/45')
+    assert(await page.isVisible('#post-45.found-post'))
+    await page.goForward()
+    await page.click('#bookReceipt a[href="#forum/topic/42/post/72"]')
+    await page.waitForSelector('#post-72.found-post:focus')
+    // Reusing a ledger ID after a reset must not restore the old proof focus.
+    await inspectProof(page,75)
+    await page.route(origin+'/journal/thread/42/0',route=>{
+      const rows=posts.slice(0,8)
+      rows[7]={...rows[7],entry:{...rows[7].entry,height:76}}
+      return route.fulfill({json:{rows,page:0,more:true,count:posts.length}})
+    },{times:1})
+    await page.goBack()
+    await page.waitForSelector('#post-72.found-post:focus')
+    assert((await page.innerText('#proofPost-75')).includes('#76'))
+    await go('forum/following/0','[data-drop]')
     assert.equal(await input.inputValue(),'')
     await check(2,2)
     await flag.check()
@@ -199,6 +273,18 @@ async function run(browser,lang){
     await page.waitForSelector('#post-81.found-post')
     assert.equal(await page.evaluate(()=>document.activeElement.id),'post-81')
     await copy(81,9)
+    await checkProofBack(page,81,await inspectProof(page,81))
+    await page.goBack()
+    await input.waitFor()
+    assert.equal(await input.inputValue(),'')
+    assert(await flag.isChecked())
+    await check(1,2)
+    assert.deepEqual(await storage(),before)
+    await page.press('.jumpNew','Enter')
+    await page.waitForSelector('#post-81.found-post')
+    await inspectProof(page,81)
+    await page.click('#bookReceipt a[href="#forum/topic/42/post/81"]')
+    await page.waitForSelector('#post-81.found-post:focus')
     await page.press('#post-81 [data-hide]','Enter')
     await page.waitForSelector('#copyPost-81',{state:'detached'})
     assert(await page.isVisible('#post-81 [data-hide]:focus'))
@@ -210,6 +296,38 @@ async function run(browser,lang){
     })
     await page.click('#copyPost-81')
     assert.equal(await page.evaluate(()=>window.fallbackLink),origin+'/?lang=en#forum/topic/42/post/81')
+    await page.click('#readToHere')
+    await page.click('.topicTools a[href="#forum/following"]')
+    await input.waitFor()
+    assert(await flag.isChecked())
+    await check(0,2)
+    await reset.click()
+    await check(2,2)
+
+    // A return shortcut should preserve page two even through an unavailable receipt.
+    const second=[...Array.from({length:8},(_,i)=>({...pins[0],id:900+i})),pins[0]]
+    await page.evaluate(list=>localStorage.setItem('leaf.following.v1',JSON.stringify(list)),second)
+    await go('forum/following/1','.pager a[href="#forum/following"]')
+    await flag.check()
+    await check(1,1)
+    await page.click('.jumpNew')
+    await page.waitForSelector('#post-81')
+    await page.route(origin+'/journal/entry/81',r=>r.fulfill({status:503,json:{error:'unavailable'}}),{times:1})
+    await page.press('#proofPost-81','Enter')
+    await page.waitForSelector('#bookError')
+    await page.goBack()
+    await page.waitForSelector('#proofPost-81:focus')
+    await page.click('.topicTools a[href="#forum/following/1"]')
+    await input.waitFor()
+    assert(await flag.isChecked())
+    await check(1,1)
+    // Entering an unrelated record must clear the page and filter.
+    await go('record/45','#bookReceipt')
+    await page.goBack()
+    await input.waitFor()
+    assert(!await flag.isChecked())
+    await check(1,1)
+    await page.evaluate(list=>localStorage.setItem('leaf.following.v1',JSON.stringify(list)),pins)
     await go('forum/topic/42','#post-42')
     await page.setViewportSize({width:320,height:440})
     focusDuringRead=true // Move to the header while the second page is loading.
@@ -245,6 +363,6 @@ async function run(browser,lang){
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
   try{
     for(const lang of ['en','ko','fr','de','es'])await run(browser,lang)
-    console.log('PASS five-language local forum filters, muted and missing topics, following, per-post links and navigation')
+    console.log('PASS five-language forum filters, proof return, keyboard focus, following, per-post links and navigation')
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

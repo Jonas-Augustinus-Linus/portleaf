@@ -1,22 +1,47 @@
 // Shared by verified GnoSwap quotes only. The dev practice pool has its own UI.
 import {$,ui,t,esc,on,icon,btn,sheet,closeSheet,line,warn,msg,number,scaled,formatTime,networkName} from './widgets.js'
-import {minimum} from './chain-data.js'
+import {chains,minimum} from './chain-data.js'
 
 const labels={
   en:{gap:'Estimate − minimum',expires:'Quote expires',deadline:'Swap deadline',invert:'Invert average rate',
+    source:'From the converter',wrapped:'No GNOT was wrapped.',retry:'Couldn’t use the converter amount. Enter a new amount.',
     separate:'Gas and any storage deposit are paid separately in GNOT.'},
   ko:{gap:'예상 수령량 − 최소 수령량',expires:'견적 만료',deadline:'거래 만료',invert:'평균 교환 비율 뒤집기',
+    source:'환산기에서 가져온 수량',wrapped:'GNOT을 래핑하지 않았어요.',retry:'환산기 수량을 가져올 수 없어요. 수량을 다시 입력해 주세요.',
     separate:'가스비는 GNOT으로 따로 내며 저장 보증금도 필요할 수 있어요.'},
   fr:{gap:'Estimation − minimum',expires:'Estimation valable jusqu’à',deadline:'Échéance de l’échange',invert:'Inverser le taux moyen',
+    source:'Depuis le convertisseur',wrapped:'Aucun GNOT n’a été converti.',retry:'Montant du convertisseur indisponible. Saisissez un nouveau montant.',
     separate:'Les frais de gaz et le dépôt de stockage éventuel se paient à part, en GNOT.'},
   de:{gap:'Schätzung − Minimum',expires:'Kurs gültig bis',deadline:'Tauschfrist',invert:'Durchschnittskurs umkehren',
+    source:'Aus dem Umrechner',wrapped:'Es wurden keine GNOT umgewandelt.',retry:'Betrag aus dem Umrechner nicht verfügbar. Bitte neu eingeben.',
     separate:'Gasgebühren und eine mögliche Speicherkaution fallen separat in GNOT an.'},
   es:{gap:'Estimación − mínimo',expires:'Vence la cotización',deadline:'Plazo del intercambio',invert:'Invertir el tipo medio',
+    source:'Del conversor',wrapped:'No se ha convertido ningún GNOT.',retry:'Importe del conversor no disponible. Introduce un nuevo importe.',
     separate:'El gas y el posible depósito de almacenamiento se pagan aparte en GNOT.'}
 }
 const text=()=>labels[ui.lang]||labels.en
 const percent=bps=>scaled(bps,2)+'%'
 export const cash=(amount,token)=>scaled(amount,token.d)+' '+esc(token.label)
+
+// Keep the converter's micro-units exact through the editable, localized field.
+export function fromConverter(input,intent){
+  const {key,units,at}=intent||{}
+  const now=Date.now(),copy=text()
+  const valid=key===ui.key&&Object.hasOwn(chains,key)&&Number.isSafeInteger(at)&&at<=now&&now-at<=60000&&
+    typeof units==='string'&&/^[1-9]\d{0,17}$/.test(units)
+  if(valid){
+    const digits=units.padStart(7,'0')
+    const fraction=digits.slice(-6).replace(/0+$/,'')
+    input.value=digits.slice(0,-6)+(fraction?number(1.1)[1]+fraction:'')
+  }
+  const source=document.createElement(valid?'b':'span')
+  source.id='swapSource'
+  source.textContent=valid?copy.source+' · '+input.value+' WUGNOT · '+copy.wrapped:copy.retry
+  $('swapContext').append(source)
+  input.focus()
+  input.select()
+  return valid
+}
 
 // Round only the displayed ratio. Keep the original units for both directions,
 // and use a bound if even 18 places would hide a positive amount.

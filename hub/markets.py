@@ -1,6 +1,7 @@
 """Display-only prices. Never import this module in an order or signing path."""
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal, localcontext
+import hashlib
 import re
 import time
 
@@ -17,6 +18,11 @@ COINGECKO = ('https://api.coingecko.com/api/v3/simple/price?ids=gno-land&vs_curr
 BUCKET = 300
 STEPS = 12
 ERRORS = (Unavailable, TypeError, IndexError, ValueError, KeyError, ArithmeticError)
+
+
+def pool_id(path):
+    # Same compact key for the price chart, pool directory and share links.
+    return hashlib.sha256(path.encode()).hexdigest()[:16]
 
 
 def fiat():
@@ -153,7 +159,7 @@ def pool(key):
             series = shorter_history(key,head) if '[GNOSWAP-POOL-025]' in raw else observe(raw)
         except ERRORS:
             pass
-    return {**head, 'path': PATH, 'realm': POOL, 'spot': spot,
+    return {**head, 'id': pool_id(PATH), 'path': PATH, 'realm': POOL, 'spot': spot,
             'mean': means, 'window': BUCKET, 'history': series}
 
 

@@ -7,7 +7,7 @@ const {join}=require('node:path')
 const root=join(__dirname,'..'),base='https://portleaf.invalid'
 const time=1800000000,asset='gno-land',height=9001
 const read=name=>readFileSync(join(root,'dashboard',name),'utf8')
-const prefs={viewport:{width:320,height:860},serviceWorkers:'block'}
+const prefs={viewport:{width:320,height:860},serviceWorkers:'block',reducedMotion:'reduce'}
 
 async function check(browser,lang){
   const p=await browser.newPage({...prefs,locale:lang})
@@ -19,7 +19,13 @@ async function check(browser,lang){
   const html=read('index.html').replaceAll('__LANG__',lang).replaceAll('__BROWSER__',lang)
     .replace('__MODE__','preview').replace('__DICTIONARY__',()=>read(lang+'.json').replaceAll('<','\\u003c'))
   p.on('pageerror',e=>errors.push(e.message))
-  await p.addInitScript(t=>{window.clock=t;Date.now=()=>window.clock*1000},time)
+  await p.addInitScript(t=>{
+    window.clock=t
+    Date.now=()=>window.clock*1000
+    // Inspect the one-shot intent before the receiving route can consume it.
+    const stop=e=>{if(window.captureIntent&&location.hash==='#swap')e.stopImmediatePropagation()}
+    for(const type of ['popstate','hashchange'])window.addEventListener(type,stop,true)
+  },time)
   await p.route('**/*',route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
     const reject=()=>{errors.push(req.method()+' '+req.url());return route.abort()}
@@ -47,13 +53,20 @@ async function check(browser,lang){
     }
     if(path!=='/live/prices')return reject()
     if(fail)return route.fulfill({status:503,json:{error:'unavailable'}})
-    const pool=missingPool?null:{...head,path:'pool',observed:time,observationHeight:height,
+    const pool=missingPool?null:{...head,id:'f4c29cb54a5328d7',path:'gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000',observed:time,observationHeight:height,
       window:300,history:['3.9','4'],mean:{},spot:'4.00'}
     return route.fulfill({json:{chain,pool,fiat:chain==='gnoland-1'?fiat:null}})
   })
 
   const amount=p.locator('#convertAmount'),unit=p.locator('#convertUnit')
   const result=p.locator('#convertResult'),status=p.locator('#convertStatus')
+  const offer=p.locator('#convertQuote')
+  const blocked=async()=>assert.ok(await offer.isHidden()&&await offer.isDisabled())
+  const offered=async value=>{
+    assert.ok(await offer.isVisible()&&await offer.isEnabled())
+    assert.ok((await offer.textContent()).includes(value+' WUGNOT → GNS'))
+    assert.match(await p.innerText('#convertQuoteNote'),/WUGNOT.*GNOT/)
+  }
   const local=n=>new Intl.NumberFormat(lang,{useGrouping:false,maximumFractionDigits:18}).format(n)
   const expect=async(value,code='USD')=>assert.equal(await result.textContent(),'≈ '+local(value)+' '+code)
   const unavailable=async()=>{
@@ -71,23 +84,41 @@ async function check(browser,lang){
     await p.locator(hook).waitFor()
   for(const field of [unit,amount])assert.equal(await field.and(p.getByLabel(/\S/)).count(),1)
   assert.equal(await p.inputValue('#currency'),'usd')
+  assert.equal(await p.locator('#feedRows a.priceRow[href="#dex/f4c29cb54a5328d7"]').count(),2)
   assert.ok((await p.innerText('#convertHint')).includes(local(1234.56)))
   const before=rates()
+  for(const raw of ['', '0','-1','1e2','1,',local(.0000001),'1000000000000',local(1.2)==='1.2'?'1,234':'1.234']){
+    await amount.fill(raw)
+    await blocked()
+  }
   await amount.fill(local(1.25))
   await expect(.05)
+  await offered(local(1.25))
   await p.keyboard.press('Tab')
   assert.ok(await unit.evaluate(el=>el===document.activeElement))
+  await p.keyboard.press('Tab')
+  assert.ok(await offer.evaluate(el=>el===document.activeElement))
+  await p.keyboard.press('Shift+Tab')
   await p.keyboard.press('ArrowDown')
   assert.equal(await unit.inputValue(),'ugnot')
+  await amount.fill('1000000000000000000')
+  await blocked()
+  await amount.fill('999999999999999999')
+  await offered('999999999999'+local(1.5)[1]+'999999')
+  assert.ok(await offer.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   await amount.fill('1')
+  await offered(local(.000001))
   assert.equal(await amount.getAttribute('inputmode'),'numeric')
   await expect(.00000004)
   await unit.selectOption('fiat')
+  await blocked()
   assert.equal(await amount.getAttribute('inputmode'),'decimal')
   await amount.fill(local(.00000004))
   await expect(.000001,'GNOT')
   await amount.fill(local(.1))
   await expect(2.5,'GNOT')
+  await blocked()
   // Copy only the numeric part, as a user might do in the wallet or pool.
   await amount.fill(local(49.36))
   await expect(1234,'GNOT')
@@ -95,7 +126,9 @@ async function check(browser,lang){
   assert.equal(await amount.inputValue(),'1234')
   await unit.selectOption('gnot')
   await expect(49.36)
+  await blocked()
   await amount.fill(local(1234.5))
+  await offered(local(1234.5))
   assert.equal(await p.innerText('#convertUnits'),local(1234.5)+' GNOT = 1234500000 µGNOT')
   const roundtrip=await p.evaluate(async()=>{
     const {units}=await import('/connect.js')
@@ -138,6 +171,18 @@ async function check(browser,lang){
   assert.deepEqual(await amount.evaluate(el=>[el===document.activeElement,el.selectionStart,el.selectionEnd,el.value]),
     [true,1,3,local(1.25)])
   await expect(.15)
+  await offer.focus()
+  await setPrice(.12)
+  assert.ok(await offer.evaluate(el=>el===document.activeElement))
+  await offer.click({modifiers:['Control']})
+  await p.evaluate(()=>{
+    document.getElementById('convertAmount').value='2'
+    document.getElementById('convertQuote').click()
+  })
+  assert.equal(new URL(p.url()).hash,'#prices')
+  assert.ok(!await p.evaluate(async()=>(await import('/widgets.js')).ui.quoteIntent))
+  await offered('2')
+  await amount.fill(local(1.25))
   await p.evaluate(()=>document.fonts.ready)
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
 
@@ -146,6 +191,7 @@ async function check(browser,lang){
     await p.selectOption('#lang','de')
     await p.waitForSelector('html[lang="de"] #money strong')
     assert.equal(await unit.inputValue(),'fiat')
+    await blocked()
     assert.equal(await amount.inputValue(),'1,25')
     assert.equal(await result.textContent(),'≈ 10,416667 GNOT')
     await p.selectOption('#lang','en')
@@ -153,6 +199,7 @@ async function check(browser,lang){
     assert.equal(await amount.inputValue(),'1.25')
     await expect(10.416667,'GNOT')
     await unit.selectOption('ugnot')
+    await blocked()
     await amount.fill('1.5')
     await unavailable()
     await amount.fill('1')
@@ -227,6 +274,7 @@ async function check(browser,lang){
     assert.equal(await amount.getAttribute('aria-invalid'),null)
     await amount.fill('175')
     await unavailable()
+    await offered('0.000175')
     assert.equal(await p.innerText('#convertUnits'),'175 µGNOT = 0.000175 GNOT')
     await unit.selectOption('gnot')
     await amount.fill('1')
@@ -283,6 +331,7 @@ async function check(browser,lang){
   await p.locator('#priceSource .late').waitFor()
   await unavailable()
   assert.ok(await amount.evaluate(el=>el===document.activeElement))
+  await offered(await amount.inputValue())
   if(lang==='en'){
     await p.goto(base+'/?lang=en&lite=1&chain=onyx#prices')
     await p.waitForSelector('#priceCursor')
@@ -296,6 +345,52 @@ async function check(browser,lang){
     await p.waitForSelector('#money strong')
     await expect(.036,'EUR')
   }
+  // Keep the same input exact in both native denominations and all locales.
+  const micro=lang==='en'||lang==='ko'
+  await unit.selectOption(micro?'ugnot':'gnot')
+  await amount.fill(micro?'1234567':local(1.234567))
+  await offered(local(1.234567))
+  const storage=()=>p.evaluate(()=>[JSON.stringify(localStorage),JSON.stringify(sessionStorage)])
+  const stored=await storage(),url=p.url().split('#')[0]
+  const at=await p.evaluate(()=>{window.captureIntent=true;return Date.now()})
+  await offer.focus()
+  await p.keyboard.press('Enter')
+  await p.waitForURL(target=>target.hash==='#swap')
+  assert.equal(p.url(),url+'#swap')
+  assert.deepEqual(await p.evaluate(async()=>(await import('/widgets.js')).ui.quoteIntent),
+    {key:'main',units:'1234567',at})
+  assert.deepEqual(await storage(),stored)
+  // Up to this point every POST was blocked. Now let Swap consume the
+  // one-time intent. Only its first read-only quote is allowed.
+  assert.deepEqual(errors,[])
+  const orders=[]
+  await p.route('**/live/quote',route=>{
+    orders.push(route.request().postDataJSON())
+    return route.fulfill({json:{chain:'gnoland-1',time:at/1000,height,asset:'WUGNOT',method:'DrySwapRoute',
+      router:'gno.land/r/gnoswap/router',path:'gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000',
+      in:'1234567',out:'4000000',minimum:'3980000'}})
+  },{times:1})
+  await p.evaluate(()=>{
+    window.captureIntent=false
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+  await p.waitForSelector('#swapSource')
+  await p.waitForSelector('.swapLimits')
+  assert.equal(await p.inputValue('#sellAmount'),local(1.234567))
+  assert.deepEqual(orders,[{chain:'main',asset:'WUGNOT',amount:'1.234567'}])
+  await p.goBack()
+  await offer.waitFor()
+  assert.equal(await amount.inputValue(),micro?'1234567':local(1.234567))
+  assert.equal(await unit.inputValue(),micro?'ugnot':'gnot')
+  await p.goForward()
+  await p.waitForSelector('#sellAmount')
+  assert.equal(await p.inputValue('#sellAmount'),'')
+  await p.goBack()
+  await offer.waitFor()
+  assert.equal(await amount.inputValue(),'1')
+  assert.equal(await unit.inputValue(),'gnot')
+  assert.equal(orders.length,1)
+  assert.deepEqual(await storage(),stored)
   assert.deepEqual(errors,[])
   await p.close()
 }
@@ -304,6 +399,6 @@ async function check(browser,lang){
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
   try{
     for(const lang of ['en','fr','de','es','ko'])await check(browser,lang)
-    console.log('PASS local GNOT, µGNOT, fiat, decimal precision, focus, missing rates, stale data, retry, Onyx')
+    console.log('PASS local GNOT, µGNOT, fiat, decimal precision, focus, missing rates, stale data, retry, Onyx, one quote, converter return and no replay')
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

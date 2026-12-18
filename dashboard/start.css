@@ -77,3 +77,4 @@ footer b{margin-right:auto}
   .links{grid-template-columns:minmax(0,1fr)}
 }
 @media(forced-colors:active){nav [aria-current],.button{outline:1px solid}}
+.sample-link{display:inline-flex;gap:8px;align-items:center;min-height:44px;margin-top:6px;font-weight:650;color:#065b58}

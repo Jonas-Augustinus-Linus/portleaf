@@ -58,9 +58,9 @@ function frame(){
       ext('https://github.com/Jonas-Augustinus-Linus/portleaf','GitHub'))
   }
   $('terms').textContent=t('disclaimer')
-  $('tools').innerHTML=icon('search',19)
+  $('tools').innerHTML=icon('search',19)+'<span>'+t('toolSearch')+'</span>'
   $('tools').title=t('findHub')+' (Ctrl K)'
-  $('tools').setAttribute('aria-label',t('findHub'))
+  $('tools').setAttribute('aria-label',t('toolSearch')+' · '+t('findHub'))
   $('tools').onclick=()=>finder()
   $('nav').innerHTML=routes.map(k=>'<a href="#'+k+'" '+(ui.view===k?'class="active" aria-current="page"':'')+'>'+icon(k,16)+'<span>'+t(k)+'</span></a>').join('')
   $('lang').value=ui.lang
@@ -163,6 +163,7 @@ async function render(){
   const version=++ui.version
   ui.watchHead=null
   ui.view=view()
+  if(ui.view!=='swap')delete ui.quoteIntent
   frame()
   const page=$('page')
   page.className='view-'+ui.view
@@ -200,7 +201,7 @@ async function render(){
           ui.dictionary.nScope=ui.dictionary.nShare=t('visitInfo')
         }
       }
-    }catch(e){if(version===ui.version)failure(page,e,render);return}
+    }catch(e){if(version===ui.version){delete ui.quoteIntent;failure(page,e,render)}return}
   }
   switch(ui.view){
     case 'home':
@@ -210,11 +211,12 @@ async function render(){
       activity?.loadPulse()
       loadWallet()
       pricing?.loadPrices()
-      if(ui.saver&&'IntersectionObserver' in window){
+      if('IntersectionObserver' in window){
         observer=new IntersectionObserver(entries=>{
           if(entries.some(e=>e.isIntersecting)&&ui.version===version){
             observer?.disconnect()
             observer=null
+            previousNews=Date.now()
             startNews()
           }
         },{rootMargin:'180px'})
@@ -225,7 +227,7 @@ async function render(){
     default:
       try{
         await screens.mount(page,version,{activity,pricing,routesModule,priceDetails,first,shortcuts,chooseSend,nativePanel,startNews,render})
-      }catch(e){if(version===ui.version)failure(page,e,render)}
+      }catch(e){if(version===ui.version){delete ui.quoteIntent;failure(page,e,render)}}
   }
   first=false
 }
@@ -286,6 +288,7 @@ function navigate(event){
   if(screen!=='native'){
     for(const k of ['bill','ref','doc','rev','compose'])url.searchParams.delete(k)
     ui.incomingDoc=null
+    ui.nativeForm=null
   }
   if(screen!=='drive'){
     url.searchParams.delete('file')

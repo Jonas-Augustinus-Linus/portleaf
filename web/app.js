@@ -37,7 +37,15 @@ const square=(id,symbol,title)=>'<button id="'+id+'" class="icon" aria-label="'+
 const coin=asset=>'<div class="asset"><span class="coin '+asset.toLowerCase()+'">'+icon(asset)+'</span>'+asset+'</div>'
 const pair=(k,value)=>'<div class="row"><span class="dim">'+k+'</span><strong>'+value+'</strong></div>'
 const busy=label=>'<div class="spinner"></div><p class="dim">'+label+'</p>'
-let embedded=null
+let embedded=null,driveReturn=null
+// The payment screen replaces Drive's DOM. Keep a single return point in this
+// tab, never in the link or storage, and drop it if the user goes elsewhere.
+if(document.documentElement.dataset.site){
+  const leave=()=>{if(!['#native','#drive','#files'].includes(location.hash))driveReturn=null}
+  window.addEventListener('popstate',leave)
+  window.addEventListener('hashchange',leave)
+}
+const sameDrive=(a,b)=>a&&a.address===b.address&&a.chain===b.chain&&a.realm===b.realm
 const route=()=>embedded?embedded.kind:['files','swap','activity'].includes(location.hash.slice(1))?location.hash.slice(1):'workspace'
 const type=m=>['video','image'].includes(m.split('/')[0])?m.split('/')[0]:'other'
 const receiptSummary=evt=>evt.kind==='swap'?amountFmt(evt.amount)+' '+evt.asset+' → '+amountFmt(evt.out)+' '+(evt.asset==='PORT'?'TIDE':'PORT'):esc(evt.name)
@@ -77,13 +85,23 @@ async function refresh(){
   try{
     const now=await request('state')
     if(id!==refreshId||(embedded&&!embedded.target.isConnected))return
-    const sameWallet=state?.address===now.address
+    const sameWallet=sameDrive(state,now)
     const search=$('driveSearch')
-    const criteria=sameWallet&&search?{query:search.value,order:$('driveSort').value}:null
+    let criteria=sameWallet&&search?{query:search.value,order:$('driveSort').value}:null
     if(criteria&&document.activeElement===search){
       criteria.selection=[search.selectionStart,search.selectionEnd,search.selectionDirection]
     }
     if(!sameWallet)pageNumber=0
+    if(!state&&driveReturn){
+      const prior=driveReturn
+      driveReturn=null
+      if(sameDrive(prior,now)&&now.height>=prior.height){
+        filter=prior.filter
+        pageNumber=prior.page
+        layout=prior.layout
+        criteria=prior
+      }
+    }
     state=now
     $('error').textContent=''
     render(criteria)
@@ -231,7 +249,7 @@ const fold=s=>s.normalize().toLowerCase().toUpperCase()
 
 // Keep the source order and card bindings intact. Searching only changes which
 // buttons are visible, so the caret, loaded previews and page controls survive.
-function fileList(items,box,search,sort,status){
+function fileList(items,box,search,sort,status,prior){
   const slim=document.documentElement.dataset.saver==='on'||(!document.documentElement.dataset.saver&&(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType)))
   const dates=new Intl.DateTimeFormat(lang,{dateStyle:'short',timeStyle:'short'})
   box.innerHTML=items.map(f=>'<button class="file" data-file="'+esc(f.id)+'"><div class="preview">'+icon(fileIcon(f),30)+versionBadge(f)+'</div>'+
@@ -249,11 +267,12 @@ function fileList(items,box,search,sort,status){
   const apply=()=>{
     const raw=search.value.trim().toLowerCase(),term=fold(raw)
     let count=0,bytes=0
-    for(const {node,file,names} of cards){
+    for(const {node,file,names,wrapper} of cards){
       // Avoid matching single characters buried in long, undisplayed IDs.
       const matches=names.some(s=>s.includes(term))||raw===file.digest||
         (raw.length>=4&&(file.id.includes(raw)||file.owner.includes(raw)))
       node.hidden=!matches
+      if(wrapper)wrapper.hidden=node.hidden
       if(matches){count++;bytes+=file.size}
     }
     // A name containing an ID can match even when that file is elsewhere.
@@ -277,11 +296,14 @@ function fileList(items,box,search,sort,status){
     }else if(sort.value==='size')sorted.sort((a,b)=>b.file.size-a.file.size)
     else if(sort.value==='updated')sorted.sort((a,b)=>b.file.created-a.file.created)
     box.dataset.order=sort.value
-    box.replaceChildren(...sorted.map(c=>c.node),empty)
+    box.replaceChildren(...sorted.map(c=>c.wrapper||c.node),empty)
   }
   sort.onchange=order
   if(sort.value!=='default')order()
   apply()
+  if(prior?.id&&search.value===prior.query&&sort.value===prior.order&&layout===prior.layout){
+    resumeDrive(prior,cards,status)
+  }
   if(!slim)for(const {node,file} of cards){
     if(type(file.mime)==='other')continue
     const slot=node.querySelector('.preview')
@@ -295,6 +317,48 @@ function fileList(items,box,search,sort,status){
     }else load()
   }
   return apply
+}
+
+function rememberDrive(meta){
+  const search=$('driveSearch')
+  if(!search)return
+  const card=[...$('items').querySelectorAll('[data-file]')].find(b=>!b.hidden&&b.dataset.file===meta.id)
+  const {address,chain,realm,height}=state
+  driveReturn={address,chain,realm,height,filter,page:pageNumber,layout,
+    query:search.value,order:$('driveSort').value,offset:card?.getBoundingClientRect().top,
+    id:meta.id,revision:meta.revision,digest:meta.digest,name:fileLabel(meta)}
+  // A direct file link can omit its hash. The shell clears file/v before
+  // opening payment review, so retain a Drive history entry for Back.
+  if(!['#drive','#files'].includes(location.hash))history.replaceState(history.state,'','#drive')
+}
+
+function resumeDrive(prior,cards,status){
+  const current=cards.find(c=>!c.node.hidden&&c.file.id===prior.id)
+  const card=current?.node
+  // The owner page may have shifted or the file may have a newer revision.
+  // Never scan pages or silently substitute the latest version for the original.
+  let target=card
+  if(!current||current.file.revision!==prior.revision||current.file.digest!==prior.digest){
+    target=document.createElement('button')
+    target.id='driveReopen'
+    target.className='backup-link'
+    target.textContent=t('driveReopen').replace('{version}','v'+prior.revision)+' · '+prior.name
+    target.onclick=()=>byId(prior.id,prior.revision,prior.digest)
+    if(card){
+      // A separate button, kept next to its card through sorting and filtering.
+      current.wrapper=document.createElement('div')
+      current.wrapper.className='drive-source'
+      card.replaceWith(current.wrapper)
+      current.wrapper.append(card,target)
+    }else status.parentElement.after(target)
+  }
+  if(modal.open||document.activeElement!==document.body)return
+  target.focus({preventScroll:true})
+  if(card&&prior.offset!==undefined){
+    window.scrollBy({top:card.getBoundingClientRect().top-prior.offset,behavior:'instant'})
+  }
+  const rect=target.getBoundingClientRect()
+  if(rect.top<0||rect.bottom>innerHeight)target.scrollIntoView({block:'nearest',behavior:'instant'})
 }
 
 let pageNumber=0,libraryId=0
@@ -375,7 +439,7 @@ async function library(criteria){
       return
     }
   }
-  apply=fileList(items,box,search,sort,status)
+  apply=fileList(items,box,search,sort,status,criteria)
 }
 function completed(result){
   const evt=result.state.activity[0]
@@ -466,7 +530,8 @@ function swap(){
   $('amount').oninput=calc
   calc()
 }
-async function byId(id,rev=0){
+async function byId(id,rev=0,digest){
+  const choosing=document.activeElement===$('revision')
   const stamp=dialog(t('files'),busy(t('load')))
   try{
     const latest=await request('manifest/'+id+'/0')
@@ -475,8 +540,11 @@ async function byId(id,rev=0){
       return
     }
     const meta=!rev||rev===latest.revision?latest:await request('manifest/'+id+'/'+rev)
-    if(!meta)throw Error()
-    if(stamp===dialogId)details(meta,latest)
+    if(!meta||meta.id!==id||(rev&&meta.revision!==rev)||(digest&&meta.digest!==digest))throw Error()
+    if(stamp!==dialogId)return
+    const restore=choosing&&(document.activeElement===document.body||document.activeElement===modal)
+    details(meta,latest)
+    if(restore)$('revision').focus({preventScroll:true})
   }catch{
     if(stamp===dialogId)dialog(t('files'),'<p class="warning">'+t('invalid')+'</p>')
   }
@@ -532,13 +600,16 @@ async function details(meta,latest=meta){
     $('driveBackup').onclick=()=>backups(meta)
     if(embedded?.invoice){
       const invoice=embedded.invoice
-      link.parentElement.insertAdjacentHTML('afterend','<div class="group">'+button('attachRequest',t('attachRequest'),'secondary wide','wallet')+'</div>')
+      const label=t('attachRequest').replace('{version}','v'+meta.revision)
+      link.parentElement.insertAdjacentHTML('afterend','<div class="group">'+button('attachRequest',label,'secondary wide','wallet')+'</div>')
       $('attachRequest').onclick=async()=>{
         const {blob}=await read(meta)
         if(stamp!==dialogId||!modal.open||!embedded?.target.isConnected)return
         const file=new File([blob],meta.name,{type:meta.mime})
+        rememberDrive(meta)
         modal.close()
         invoice({file,digest:meta.digest,revision:meta.revision})
+        if(location.hash!=='#native')driveReturn=null
       }
     }
   }catch{
@@ -726,9 +797,14 @@ export async function mountDrive(target,kind,language,provided,showLink,invoice)
   embedded=ref
   pageNumber=0
   filter='all'
-  const response=await fetch('/'+language+'.json')
-  if(embedded!==ref||!target.isConnected)return
-  const languageText=await response.json()
+  if(kind!=='files'||provided||new URLSearchParams(location.search).has('file'))driveReturn=null
+  let languageText=lang===language&&text
+  if(!languageText){
+    const response=await fetch('/'+language+'.json')
+    if(embedded!==ref||!target.isConnected)return
+    if(!response.ok)throw Error()
+    languageText=await response.json()
+  }
   if(pending)await pending
   if(embedded!==ref||!target.isConnected)return
   lang=language

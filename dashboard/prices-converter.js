@@ -2,39 +2,50 @@
 // the rounded headline, chart, pool, market cap or a previous conversion.
 import {$,ui,t,chainId,featureCSS,number} from './widgets.js'
 import {delayed,fiatPrice} from './prices.js'
+import {units as swapUnits} from './chain-data.js'
 
 const copy={
   en:{
     title:'GNOT converter',unit:'Direction',amount:'Amount',estimate:'Estimated value',
-    hint:'No trade is placed. Omit thousands separators (e.g. {n}).',
+    action:'Quote {n} WUGNOT → GNS',wrapped:'WUGNOT is wrapped GNOT. This quote won’t wrap or spend funds.',
+    enter:'Enter a GNOT or µGNOT amount for a WUGNOT quote.',
+    hint:'Omit thousands separators (e.g. {n}).',
     invalid:'Enter zero or more, with up to {n} decimal places.',
     integer:'Enter a whole number of zero or more.',large:'Amount too large.',
     missing:'No GNOT price in {n}.',late:'Price delayed. Conversion paused.',under:'Less than {n}'
   },
   ko:{
     title:'GNOT 환산기',unit:'환산 방향',amount:'수량',money:'금액',estimate:'예상 환산값',
-    hint:'실제 거래는 이루어지지 않아요. {n}처럼 자릿수 구분 없이 입력하세요.',
+    action:'{n} WUGNOT → GNS 견적 보기',wrapped:'WUGNOT은 래핑된 GNOT입니다. 견적을 조회해도 래핑이나 결제는 이루어지지 않아요.',
+    enter:'WUGNOT 견적을 보려면 GNOT 또는 µGNOT 수량을 입력하세요.',
+    hint:'{n}처럼 자릿수 구분 없이 입력하세요.',
     invalid:'0 이상의 값을 소수점 아래 {n}자리까지 입력하세요.',
     integer:'0 이상의 정수를 입력하세요.',large:'입력한 값이 너무 커요.',
     missing:'{n} 기준 GNOT 시세를 불러올 수 없어요.',late:'시세 갱신이 늦어져 환산을 잠시 멈췄어요.',under:'{n} 미만'
   },
   fr:{
     title:'Convertisseur GNOT',unit:'Sens',amount:'Montant',estimate:'Estimation',
-    hint:'Aucune transaction. Saisissez le nombre sans séparateur de milliers, par exemple {n}.',
+    action:'Estimer {n} WUGNOT → GNS',wrapped:'Le WUGNOT est la version enveloppée du GNOT. Aucun fonds n’est converti ni dépensé.',
+    enter:'Pour une estimation en WUGNOT, saisissez un montant en GNOT ou en µGNOT.',
+    hint:'Saisissez le nombre sans séparateur de milliers, par exemple {n}.',
     invalid:'Saisissez un montant positif ou nul avec au plus {n} décimales.',
     integer:'Saisissez un entier positif ou nul.',large:'Montant trop élevé.',
     missing:'Cours du GNOT en {n} indisponible.',late:'Cours en retard. Conversion suspendue.',under:'Moins de {n}'
   },
   de:{
     title:'GNOT-Rechner',unit:'Richtung',amount:'Betrag',estimate:'Schätzwert',
-    hint:'Keine Transaktion. Zahl ohne Tausendertrennzeichen eingeben, z. B. {n}.',
+    action:'Kurs für {n} WUGNOT → GNS',wrapped:'WUGNOT ist die verpackte Form von GNOT. Es wird nichts umgewandelt oder ausgegeben.',
+    enter:'Für eine WUGNOT-Kursabfrage einen Betrag in GNOT oder µGNOT eingeben.',
+    hint:'Zahl ohne Tausendertrennzeichen eingeben, z. B. {n}.',
     invalid:'Betrag ab null mit höchstens {n} Nachkommastellen eingeben.',
     integer:'Ganze Zahl ab null eingeben.',large:'Betrag zu hoch.',
     missing:'Kein GNOT-Kurs in {n} verfügbar.',late:'Kurs verzögert. Umrechnung pausiert.',under:'Weniger als {n}'
   },
   es:{
     title:'Conversor de GNOT',unit:'Dirección',amount:'Importe',estimate:'Valor estimado',
-    hint:'No se realiza ninguna transacción. Escribe el importe sin separar los miles, por ejemplo {n}.',
+    action:'Cotizar {n} WUGNOT → GNS',wrapped:'WUGNOT es la versión envuelta de GNOT. La consulta no convierte ni gasta fondos.',
+    enter:'Para cotizar en WUGNOT, introduce un importe en GNOT o µGNOT.',
+    hint:'Escribe el importe sin separar los miles, por ejemplo {n}.',
     invalid:'Indica un importe igual o superior a cero con un máximo de {n} decimales.',
     integer:'Indica un número entero igual o superior a cero.',large:'Importe demasiado alto.',
     missing:'Precio de GNOT en {n} no disponible.',late:'Precio retrasado. Conversión en pausa.',under:'Menos de {n}'
@@ -58,6 +69,16 @@ function plain(value,scale,decimal){
   const digits=String(value).padStart(scale+1,'0')
   const fraction=digits.slice(-scale).replace(/0+$/,'')
   return digits.slice(0,-scale)+(fraction?decimal+fraction:'')
+}
+
+// A native quantity is independent of the display price. The shortcut has
+// a stricter input range than the converter. Never quote a rounded result.
+function quoteAmount(key,n){
+  if(!['gnot','ugnot'].includes(key)||!n||n>maxMicro)return ''
+  try{
+    if(swapUnits(plain(n,6,'.'))===n)return String(n)
+  }catch{}
+  return ''
 }
 
 function estimate(amount,price,reverse,code,words,decimal){
@@ -91,14 +112,14 @@ function quote(board,iso,words){
 
 const write=(el,text)=>{if(el.textContent!==text)el.textContent=text}
 const mounted=new WeakMap()
-// The shell rebuilds the page on a language change. Carry only this edit
-// into the immediately following render, without transferring a quote.
-let languageDraft
+// Keep only input text for the next language render or a direct trip through
+// Swap. The screen version excludes intervening routes and network changes.
+let editDraft
 $('lang')?.addEventListener('change',event=>{
   const input=$('convertAmount')
   const lang=event.target.value==='auto'?document.documentElement.dataset.browser:event.target.value
-  languageDraft=input&&lang!==ui.lang&&!input.hasAttribute('aria-invalid')&&input.value.length<=44?
-    {lang,version:ui.version+1,raw:input.value,unit:$('convertUnit').value}:null
+  editDraft=input&&lang!==ui.lang&&!input.hasAttribute('aria-invalid')&&input.value.length<=44?
+    {lang,version:ui.version+1,raw:input.value,unit:$('convertUnit').value,needsEdit:input.hasAttribute('data-needs-edit')}:null
 },true)
 function mount(source){
   featureCSS('details')
@@ -115,14 +136,16 @@ function mount(source){
       '<div><label for="convertOutput">'+words.estimate+'</label>'+
         '<output id="convertOutput" for="convertAmount convertUnit currency" aria-live="polite" aria-atomic="true">'+
           '<span id="convertResult"></span><small id="convertStatus"></small></output></div>'+
-    '</div><small id="convertHint"></small></section>')
-  const input=$('convertAmount'),unit=$('convertUnit')
-  if(languageDraft?.version===ui.version&&languageDraft.lang===ui.lang){
-    unit.value=languageDraft.unit
-    input.value=languageDraft.raw.replace(/[.,]/,decimal)
+    '</div><div class="convertNext"><div><small id="convertHint"></small><small id="convertQuoteNote"></small></div>'+
+    '<button type="button" id="convertQuote" class="secondary" aria-describedby="convertQuoteNote" hidden disabled></button></div></section>')
+  const input=$('convertAmount'),unit=$('convertUnit'),button=$('convertQuote'),version=ui.version
+  if(editDraft?.version===ui.version&&editDraft.lang===ui.lang&&ui.key==='main'){
+    unit.value=editDraft.unit
+    input.value=editDraft.raw.replace(/[.,]/,decimal)
+    input.toggleAttribute('data-needs-edit',editDraft.needsEdit)
   }
-  languageDraft=null
-  let board,iso
+  editDraft=null
+  let board,iso,shown=''
   function refresh(){
     const key=unit.value,reverse=key==='fiat',code=iso.toUpperCase()
     const raw=input.value.trim(),n=parse(raw,key,decimal)
@@ -149,6 +172,12 @@ function mount(source){
     write($('convertUnits'),equivalent)
     write($('convertResult'),result||(!error&&!note?'—':''))
     write($('convertStatus'),error||note||'')
+    const needsEdit=input.hasAttribute('data-needs-edit')
+    shown=needsEdit?'':quoteAmount(key,n)
+    button.hidden=!shown
+    button.disabled=!shown
+    write(button,shown?words.action.replace('{n}',plain(n,6,decimal)):'')
+    write($('convertQuoteNote'),shown?words.wrapped:reverse||needsEdit?words.enter:'')
   }
   function labels(){
     const micro=unit.value==='ugnot'
@@ -159,8 +188,29 @@ function mount(source){
     write($('convertHint'),words.hint.replace('{n}',number(micro?1234:1234.56,{useGrouping:false})))
     refresh()
   }
-  input.oninput=input.onblur=refresh
-  unit.onchange=labels
+  input.oninput=()=>{
+    input.toggleAttribute('data-needs-edit',unit.value==='fiat')
+    refresh()
+  }
+  input.onblur=refresh
+  unit.onchange=()=>{
+    // A fiat draft never becomes a native quote by changing its label.
+    if(unit.value==='fiat')input.setAttribute('data-needs-edit','')
+    labels()
+  }
+  button.onclick=event=>{
+    if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.button!==0||
+       button.disabled||!button.isConnected||ui.busy||ui.key!=='main'||ui.view!=='prices'||
+       ui.version!==version||!['#prices','#signals'].includes(location.hash))return
+    const current=quoteAmount(unit.value,parse(input.value.trim(),unit.value,decimal))
+    if(!current||current!==shown||input.hasAttribute('data-needs-edit'))return refresh()
+    button.disabled=true
+    // The return visit restores the original denomination, never a trading
+    // instruction. Neither value is placed in the URL or browser storage.
+    editDraft={lang:ui.lang,version:version+2,raw:input.value.trim(),unit:unit.value,needsEdit:false}
+    ui.quoteIntent={key:ui.key,units:current,at:Date.now()}
+    location.hash='swap'
+  }
   return (latest,currency)=>{
     board=latest
     if(iso===currency)return refresh()

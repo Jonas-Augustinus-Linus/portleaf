@@ -50,8 +50,9 @@ async function fixture(browser,{lang='en',pool=false,preview=false,home=false,wa
       if(opts.method!=='POST'||url!==(pool?'/live/pool-quote':'/live/quote'))throw Error('Unexpected API '+url)
       const body=JSON.parse(opts.body)
       model.calls.push(body)
+      if(model.outage)return {ok:false,headers:new Headers({'Retry-After':'7'}),json:async()=>({error:'unavailable'})}
       const input=pool?body.amount:String((await import('/connect.js')).units(body.amount))
-      const quote={chain:'gnoland-1',time:Math.floor(Date.now()/1000)-model.age,height:900,method:'DrySwapRoute',router,
+      const quote={chain:body.chain==='onyx'?'onyx-1':'gnoland-1',time:Math.floor(Date.now()/1000)-model.age,height:900,method:'DrySwapRoute',router,
         in:input,out:model.out}
       if(pool)Object.assign(quote,{id,side:'buy',fee:500,routerBps:15,implementation:router+'/v2',path:wug+':'+asset+':500',
         observedHead:true,alternatives:model.alternatives||[]})
@@ -74,6 +75,14 @@ async function fixture(browser,{lang='en',pool=false,preview=false,home=false,wa
       }
       const market=await import('/market.js')
       model.reload=market.loadSwap
+      model.transfer=(units,key=ui.key,age=0)=>{
+        ui.quoteIntent={key,units,at:Date.now()-age}
+        history.replaceState(null,'','#swap')
+        ui.view='swap'
+        $('page').innerHTML=market.swapPanel()
+        model.reload()
+        return !('quoteIntent' in ui)
+      }
       $('page').innerHTML=market.swapPanel()
       market.loadSwap(false)
     }
@@ -160,6 +169,109 @@ async function estimate(browser,lang,pool){
   await p.evaluate(()=>{model.edit('3')})
   assert.equal(await p.textContent(output),'—')
   assert.equal(await p.locator('.swapLimits').count(),0)
+  await done()
+}
+
+async function transfer(browser,lang){
+  const {page:p,wait,click,calls,assets,done}=await fixture(browser,{lang,home:true,preview:lang!=='en'})
+  await click('#reverse')
+  assert.match(await p.innerText('#chooseSell'),/GNS/)
+  const [units,amount]={
+    en:['1234567','1.234567'],ko:['1','0.000001'],fr:['999999999999999999','999999999999.999999'],
+    de:['1500000','1.5'],es:['9007199254740999','9007199254.740999']
+  }[lang]
+  const local=['fr','de','es'].includes(lang)?amount.replace('.',','):amount
+  const chain=lang==='ko'?'onyx':'main'
+  assert(await p.evaluate(({units,chain})=>{
+    model.ui.key=chain
+    return model.transfer(units,chain,60000)
+  },{units,chain}))
+  await wait('.swapLimits')
+  assert.deepEqual(await calls(),[{chain,asset:'WUGNOT',amount}])
+  assert.equal(await p.inputValue('#sellAmount'),local)
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'sellAmount')
+  assert((await p.innerText('#swapSource')).includes(local+' WUGNOT'))
+  assert.match(await p.innerText('#chooseBuy'),/GNS/)
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&
+    location.hash==='#swap'&&!localStorage.length&&!sessionStorage.length))
+  await p.keyboard.press('Enter')
+  assert(!await p.isVisible('#sheet'))
+  assert(!assets.includes('/swap-actions.js'))
+  await p.evaluate(()=>model.reload())
+  assert.equal(await p.inputValue('#sellAmount'),'')
+  assert.equal(await p.locator('#swapSource').count(),0)
+  assert.equal((await calls()).length,1)
+  await done()
+}
+
+async function transferBounds(browser){
+  const {page:p,wait,click,calls,done}=await fixture(browser,{home:true,watch:true})
+  await wait('#sellMax')
+  await click('#sellMax')
+  assert(await p.evaluate(()=>model.transfer('2000000')))
+  await wait('.swapLimits')
+  assert.equal(await p.inputValue('#sellAmount'),'2')
+  await p.evaluate(()=>{model.ui.address='';model.ui.account=null;model.reload()})
+  assert.equal(await p.inputValue('#sellAmount'),'')
+  for(const args of [['1','onyx'],['1','main',60001],['1','main',-1],['1','main',0.5],
+    ['0'],['01'],[''],[1],[null],['1.1'],['-1'],['1e6'],['1000000000000000000']]){
+    assert(await p.evaluate(args=>{model.edit('9');return model.transfer(...args)},args))
+    await wait('#swapSource')
+    assert.match(await p.innerText('#swapSource'),/Enter a new amount/)
+    assert.equal(await p.inputValue('#sellAmount'),'')
+    assert(await p.isDisabled('#getQuote'))
+  }
+  await p.evaluate(()=>model.edit('123456789012.3456789'))
+  assert.equal(await p.locator('#swapSource').count(),0)
+  assert(await p.isDisabled('#getQuote'))
+  await p.locator('#sellAmount').fill(' 123456789012.345678')
+  await p.locator('#sellAmount').press('Enter')
+  await wait('.swapLimits')
+  assert.deepEqual((await calls()).map(row=>row.amount),['2','123456789012.345678'])
+  await done()
+}
+
+async function delayedTransfer(browser){
+  const {page:p,wait,calls,done}=await fixture(browser)
+  let release
+  const gate=new Promise(resolve=>{release=resolve})
+  await p.route('**/swap-review.js',async r=>{await gate;await r.fallback()})
+  const started=p.waitForRequest('**/swap-review.js')
+  assert(await p.evaluate(()=>model.transfer('1234567')))
+  await started
+  await p.evaluate(()=>model.edit('2.3'))
+  release()
+  await wait('#sellAmount:not([aria-busy])')
+  assert.equal(await p.inputValue('#sellAmount'),'2.3')
+  assert.equal(await p.locator('#swapSource').count(),0)
+  assert.deepEqual(await calls(),[])
+  await done()
+}
+
+async function retryTransfer(browser){
+  const {page:p,wait,calls,done,dictionary:t}=await fixture(browser)
+  const resume=()=>p.evaluate(()=>{
+    model.outage=false
+    model.ui.live={height:(model.ui.live?.height||0)+1}
+    document.getElementById('getQuote').dispatchEvent(new Event('market-resumed'))
+  })
+  await p.evaluate(()=>{model.outage=true;model.transfer('123')})
+  await wait('#tradeError .warning')
+  assert.equal(await p.innerText('#tradeError .warning'),t.quoteWaiting)
+  await p.clock.runFor(6000)
+  await resume()
+  assert.equal((await calls()).length,1)
+  await p.clock.runFor(1000)
+  await resume()
+  await wait('.swapLimits')
+  assert.match(await p.innerText('#swapSource'),/0\.000123 WUGNOT/)
+  await p.evaluate(()=>{model.outage=true;model.transfer('456')})
+  await wait('#tradeError .warning')
+  await p.evaluate(()=>model.edit('8'))
+  await p.clock.runFor(7000)
+  await resume()
+  assert.deepEqual((await calls()).map(row=>row.amount),['0.000123','0.000123','0.000456'])
+  assert.equal(await p.locator('#swapSource,.swapLimits,#sheet[open]').count(),0)
   await done()
 }
 
@@ -296,7 +408,7 @@ async function activityFilter(browser){
   await done()
 }
 
-async function delayedReview(browser){
+async function delayedReview(browser,requote=false){
   const {page:p,wait,done}=await fixture(browser)
   let release
   const gate=new Promise(resolve=>{release=resolve})
@@ -307,10 +419,20 @@ async function delayedReview(browser){
   await p.evaluate(()=>model.act())
   await started
   await p.evaluate(()=>model.edit('2'))
+  if(requote){
+    await p.evaluate(()=>model.act())
+    await wait('.swapLimits')
+    await p.evaluate(()=>model.act())
+  }
   release()
   await wait('#getQuote:not([aria-busy])')
-  assert(!await p.isVisible('#sheet'))
-  assert.equal(await p.textContent('#result'),'—')
+  if(requote){
+    await wait('#sheet .swapSummary')
+    assert.match(await p.innerText('#sheet .swapSummary'),/2 WUGNOT/)
+  }else{
+    assert(!await p.isVisible('#sheet'))
+    assert.equal(await p.textContent('#result'),'—')
+  }
   await done()
 }
 
@@ -350,13 +472,18 @@ async function unrelatedSheet(browser){
 ;(async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
   try{
+    for(const lang of locales)await transfer(browser,lang)
+    await transferBounds(browser)
+    await delayedTransfer(browser)
+    await retryTransfer(browser)
     await boundaries(browser)
     await orderReview(browser)
     await activityFilter(browser)
     await delayedReview(browser)
+    await delayedReview(browser,true)
     await connectedReview(browser)
     await unrelatedSheet(browser)
     for(const lang of locales)for(const pool of [false,true])await estimate(browser,lang,pool)
-    console.log('PASS offline swaps · 5 languages, 2 routes, balance presets, tier and refresh limits, fees, expiry, focus and failed activity filters')
+    console.log('PASS offline swaps · 5 languages, exact one-use converter amounts, 2 routes, balance presets, tier and refresh limits, fees, expiry, focus and failed activity filters')
   }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1})

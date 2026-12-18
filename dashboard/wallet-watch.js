@@ -1,7 +1,7 @@
-// Only the selected address goes through setAddress. This per-network list is
-// never a source of account requests, signing identity or automatic selection.
+// The saved list stays local. Searching it never requests an account or
+// changes identity. Only explicit Watch actions can select an address.
 import {$,ui,t,esc,on,icon,networkName,featureCSS} from './widgets.js'
-import {address} from './connect.js'
+import {address} from './chain-data.js'
 
 const copy={
   en:{
@@ -86,6 +86,39 @@ function read(key){
     return {address:item.address,label:clean(item.label)}
   })
 }
+
+// Fold only labels. Recompose Hangul after removing Latin accents so that
+// substrings never match half a syllable, even during keyboard composition.
+function searchName(s,expand=false){
+  if(expand)s=s.replace(/[äöü]/g,c=>({ä:'ae',ö:'oe',ü:'ue'})[c])
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC')
+    .replace(/ß/g,'ss').replace(/œ/g,'oe').replace(/\p{Default_Ignorable_Code_Point}/gu,'')
+    .replace(/[\s\p{P}\p{Cc}]+/gu,' ').trim()
+}
+
+// Read a fresh snapshot of explicit saves, never the current account or
+// restore pointer. A short "g1" query remains the Watch tool shortcut.
+export function findWatches(term,key){
+  if(key!==ui.key||(key!=='main'&&key!=='onyx')||typeof term!=='string'||term.length>160)return []
+  const raw=term.trim(),text=raw.normalize('NFC').toLowerCase(),name=searchName(text)
+  if(!name||text==='g1'||(/^g1/i.test(raw)&&raw.length>=40&&!address(raw)))return []
+  const fragment=text.length>=3&&/^[a-z0-9]+$/.test(text)
+  const expanded=searchName(text,true),words=name.split(' '),variants=expanded.split(' '),matches=[]
+  let list
+  try{list=read('leaf.watch.v1.'+key)}catch{return []}
+  for(const row of list){
+    const label=row.label.toLowerCase(),target=searchName(label)
+    const alternate=searchName(label,true),joined=target.replace(/ /g,'')
+    const literal=fragment&&row.address.includes(text)
+    if(!literal&&!words.every((w,i)=>target.includes(w)||alternate.includes(variants[i])||
+      (/[가-힣]/.test(w)&&joined.includes(w))))continue
+    const exact=target===name||alternate===expanded
+    const rank=literal&&row.address.startsWith(text)?0:label===text?1:exact?2:3
+    matches.push({row,rank})
+  }
+  return matches.sort((a,b)=>a.rank-b.rank).map(m=>m.row)
+}
+
 function write(key,list){
   if(list.length)localStorage.setItem(key,JSON.stringify(list))
   else localStorage.removeItem(key)

@@ -36,6 +36,7 @@
   "storeSettings": "Enregistrer les alertes",
   "alertsSaved": "Alertes enregistrées.",
   "nDesk": "Portefeuilles de test",
+  "nExample": "Tester un reçu",
   "nStart": "Créer deux portefeuilles",
   "nHint": "Demandez des GNOT de test avec A, puis payez avec B. Aucune extension requise.",
   "nScope": "Chaîne Gno de développement privée. Fichiers et paiements partagés sont effacés au redémarrage.",

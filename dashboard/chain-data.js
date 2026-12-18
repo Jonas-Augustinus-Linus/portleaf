@@ -1,7 +1,7 @@
 // Validation and integer conversions shared by read-only screens and wallet actions.
-export const chains=Object.freeze({main:'gnoland-1',onyx:'onyx-1'})
-export const origins=Object.freeze({main:'https://rpc.gno.land',onyx:'https://rpc.onyx.testnets.gno.land'})
-export const tokens=Object.freeze({WUGNOT:'gno.land/r/gnoland/wugnot.wugnot',GNS:'gno.land/r/gnoswap/gns.GNS'})
+export const chains=/* @__PURE__ */ Object.freeze({main:'gnoland-1',onyx:'onyx-1'})
+export const origins=/* @__PURE__ */ Object.freeze({main:'https://rpc.gno.land',onyx:'https://rpc.onyx.testnets.gno.land'})
+export const tokens=/* @__PURE__ */ Object.freeze({WUGNOT:'gno.land/r/gnoland/wugnot.wugnot',GNS:'gno.land/r/gnoswap/gns.GNS'})
 export const router='gno.land/r/gnoswap/router'
 // Derived by chain.PackageAddress(router), independently of the quote server.
 export const spender='g1vc883gshu5z7ytk5cdynhc8c2dh67pdp4cszkp'

@@ -8,7 +8,7 @@ import unittest
 import urllib.error
 import urllib.request
 
-from gateway import LANGUAGES, make_gateway
+from gateway import LANGUAGES, STATIC, make_gateway
 from hub import start
 
 
@@ -28,6 +28,29 @@ class EntryPage(unittest.TestCase):
                 self.assertIn(f'lang="{lang}" aria-current="page"', html)
                 self.assertEqual(tuple(re.findall(r'chain=onyx#tx/([0-9a-f]{64})', html)), start.TRANSACTIONS)
                 self.assertNotIn('localhost', html)
+                self.assertIn(f'href="/check?lang={lang}"', html)
+                self.assertNotIn('/Orbit.mp4', html)
+
+    def test_sample_routes(self):
+        with tempfile.TemporaryDirectory() as root:
+            app = make_gateway(0, storage=root, preview=True)
+            server = threading.Thread(target=app.serve_forever, daemon=True)
+            server.start()
+            try:
+                for path in ('/check', '/check.css', '/check.js', '/check-data.js', '/Orbit.mp4'):
+                    with self.subTest(path=path):
+                        source, mime = STATIC[path]
+                        url = f'http://127.0.0.1:{app.server_port}' + path
+                        with urllib.request.urlopen(url) as res:
+                            self.assertEqual(res.status, 200)
+                            self.assertEqual(res.headers['Content-Type'], mime)
+                            self.assertIsNone(res.headers['Set-Cookie'])
+                            self.assertEqual(res.read(), source.read_bytes())
+            finally:
+                app.shutdown()
+                app.server_close()
+                app.alerts.close()
+                server.join(3)
 
     def test_hosted_profile(self):
         with tempfile.TemporaryDirectory() as root:

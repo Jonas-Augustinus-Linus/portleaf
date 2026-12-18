@@ -37,7 +37,24 @@ const shell=lang=>`<!doctype html><html lang="${lang}" data-site="hub" data-save
   <body class="hub"><main class="wrap"><div id="error"></div><div id="workspace"></div></main>
   <dialog id="modal" aria-labelledby="title"><div id="inside"></div></dialog><div id="snack" hidden></div>
   <script type="module">import {mountDrive} from '/app.js'
-    await mountDrive(document.getElementById('workspace'),'files',document.documentElement.lang,null,true)
+    // Mirror the shell's document handoff and fresh workspace on navigation.
+    function review({file,revision,digest}){
+      window.reviews=(window.reviews||0)+1
+      window.selection={file,revision,digest}
+      const url=new URL(location.href)
+      for(const key of ['file','v'])url.searchParams.delete(key)
+      history.replaceState(null,'',url)
+      location.hash='native'
+    }
+    const mount=first=>mountDrive(document.getElementById('workspace'),'files',document.documentElement.lang,null,first,review)
+    window.addEventListener('hashchange',()=>{
+      const old=document.getElementById('workspace'),target=old.cloneNode(false)
+      old.replaceWith(target)
+      window.scrollTo(0,0)
+      if(location.hash==='#drive')mount(false)
+      else target.textContent=location.hash
+    })
+    await mount(true)
   </script></body></html>`
 
 async function recovery(page){
@@ -136,7 +153,6 @@ async function uploadChecks(page){
     const attempted=page.waitForRequest(base+'/api/files')
     await page.click('#save')
     await attempted
-    const localization=page.waitForResponse(base+'/en.json')
     await page.evaluate(async()=>{
       document.getElementById('modal').close()
       const prior=document.getElementById('workspace')
@@ -145,7 +161,7 @@ async function uploadChecks(page){
       const drive=await import('/app.js')
       window.nextDrive=drive.mountDrive(target,'files','en')
     })
-    await (await localization).finished()
+    // The same language is already loaded. Mount is now waiting on the write.
     release()
     await page.evaluate(()=>window.nextDrive)
     await page.waitForSelector('#driveSearch')
@@ -161,7 +177,7 @@ async function testDrive(browser){
   page.setDefaultTimeout(10000)
   page.on('pageerror',error=>errors.push(error.message))
   await page.addInitScript({path:require.resolve('axe-core/axe.min.js')})
-  let hold,resume,wrongOwner=false
+  let hold,resume,wrongOwner=false,pageTwo=older,labels=0
   const content='/api/content/'+report.id+'/2'
   const archived='/api/manifest/'+older[0].id+'/0',download='/api/content/'+older[0].id+'/1'
   const missing='0'.repeat(32)
@@ -173,6 +189,7 @@ async function testDrive(browser){
     if(req.method()==='GET'&&req.url()===oldLink)return route.fulfill({contentType:'text/html',body:shell('ko')})
     if(req.method()==='GET'&&url.origin===base&&!url.search){
       if(/^\/(en|ko|fr|de|es)$/.test(p))return route.fulfill({contentType:'text/html',body:shell(p.slice(1))})
+      if(p.endsWith('.json'))labels++
       if(assets.has(p))return route.fulfill({path:assets.get(p)})
       calls.push(p)
       if(p==='/api/state')return route.fulfill({json:state()})
@@ -184,7 +201,7 @@ async function testDrive(browser){
         const files=wrongOwner?[{...report,owner:'g1'+'w'.repeat(38)}]:mine
         return route.fulfill({json:{files,more:true}})
       }
-      if(p==='/api/mine/1')return route.fulfill({json:{files:older,more:false}})
+      if(p==='/api/mine/1')return route.fulfill({json:{files:pageTwo,more:false}})
       if(p===content)return route.fulfill({body:raw})
       if(p===archived)return route.fulfill({json:older[0]})
       if(p===download)return route.fulfill({body:Buffer.alloc(150,66)})
@@ -335,6 +352,138 @@ async function testDrive(browser){
   await rows([large,report])
   await clear.click()
   await uploadChecks(page)
+
+  // A filtered second page should survive a round trip, even if a new
+  // publication changes the selected file's position while reviewing.
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:320,height:540})
+  await page.reload()
+  await page.waitForSelector('#driveSearch')
+  const review=async expected=>{
+    await page.waitForSelector('#attachRequest')
+    assert.match(await page.innerText('#attachRequest'),new RegExp('v'+expected.revision))
+    await page.click('#attachRequest')
+    await page.waitForFunction(()=>document.querySelector('#workspace').textContent==='#native')
+    const handoff=await page.evaluate(async()=>{
+      const {file,revision,digest}=window.selection
+      return {name:file.name,revision,digest,bytes:[...new Uint8Array(await file.arrayBuffer())]}
+    })
+    assert.equal(handoff.name,expected.name)
+    assert.equal(handoff.revision,expected.revision)
+    assert.equal(handoff.digest,expected.digest)
+    assert.equal(sha(Buffer.from(handoff.bytes)),expected.digest)
+    assert.deepEqual(await page.evaluate(()=>[location.search,history.state,localStorage.length,sessionStorage.length]),['',null,0,0])
+  }
+  const back=async selector=>{
+    const from=calls.length,loaded=labels
+    await page.goBack()
+    await page.waitForSelector(selector)
+    assert.equal(new URL(page.url()).hash,'#drive')
+    assert.equal(labels,loaded)
+    assert(!await page.isVisible('#modal'))
+    return calls.slice(from)
+  }
+  pageTwo=[...older,...Array.from({length:8},(_,i)=>meta('Archive '+(i+3)+'.txt',raw,i+100))]
+  await page.click('[data-filter=mine]')
+  await page.click('#nextPage')
+  await page.waitForSelector('#prevPage')
+  await search.fill('archive')
+  await sort.selectOption('name')
+  await page.click('#list')
+  const selected=page.locator('[data-file="'+older[0].id+'"]')
+  await selected.evaluate(el=>el.scrollIntoView({block:'center'}))
+  await selected.press('Enter')
+  const position=()=>selected.evaluate(el=>el.getBoundingClientRect().top)
+  const origin=await position()
+  await review(older[0])
+  pageTwo.unshift(meta('Archive 0.txt',raw,120))
+  assert.deepEqual(await back('#prevPage'),['/api/state','/api/mine/1'])
+  assert.equal(await search.inputValue(),'archive')
+  assert.equal(await sort.inputValue(),'name')
+  assert.equal(await page.getAttribute('#list','aria-pressed'),'true')
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.file),older[0].id)
+  assert.ok(Math.abs(await position()-origin)<=1)
+  assert.equal(await page.locator('#driveReopen').count(),0)
+
+  // No scan when the source has moved to another page. The explicit link
+  // still opens the pinned version, and does not issue another handoff.
+  await page.keyboard.press('Enter')
+  await review(older[0])
+  pageTwo=[]
+  assert.deepEqual(await back('#driveReopen'),['/api/state','/api/mine/1'])
+  await focus('driveReopen')
+  assert(await page.isVisible('#prevPage'))
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#attachRequest')
+  assert.equal(await page.innerText('#title'),older[0].name)
+  assert.equal(await page.evaluate(()=>window.reviews),2)
+  await review(older[0])
+  await page.route(base+'/api/state',r=>r.fulfill({json:{...state(),address:'g1'+'w'.repeat(38)}}),{times:1})
+  await back('#driveSearch')
+  assert.equal(await search.inputValue(),'')
+  assert.equal(await sort.inputValue(),'default')
+  assert.equal(await page.getAttribute('[data-filter=all]','aria-pressed'),'true')
+  assert.equal(await page.locator('#driveReopen').count(),0)
+  await rows(recent)
+
+  // A hashless link must return to Drive, not Home. Newer cards keep
+  // their real revision. Only the explicit action reopens the original.
+  await page.goto(oldLink)
+  await page.waitForSelector('#verified .success')
+  await review(priorVersion)
+  assert.deepEqual(await back('#driveReopen'),['/api/state'])
+  assert.match(await page.innerText('#driveReopen'),/v1.*Old report/)
+  assert.equal(await page.innerText('[data-file="'+report.id+'"] .stamp'),'v2')
+  await focus('driveReopen')
+  await scan(page,'#library')
+  await sort.selectOption('name')
+  await search.fill('horizon')
+  assert(!await page.isVisible('#driveReopen'))
+  await clear.click()
+  assert.equal(await page.getAttribute('.drive-source [data-file]','data-file'),report.id)
+  await page.click('#driveReopen')
+  await page.waitForSelector('#attachRequest')
+  assert.equal(await page.inputValue('#revision'),'1')
+  assert.equal(await page.innerText('#visual pre'),firstBytes.toString())
+  await page.keyboard.press('Escape')
+  await page.route(base+'/api/manifest/'+report.id+'/1',r=>r.fulfill({json:{...priorVersion,digest:report.digest}}),{times:1})
+  await page.click('#driveReopen')
+  await page.waitForSelector('#modal .warning')
+  assert.equal(await page.locator('#attachRequest').count(),0)
+  await page.keyboard.press('Escape')
+  await page.goForward()
+  await page.waitForFunction(()=>document.querySelector('#workspace').textContent==='#native')
+  assert.deepEqual(await back('#driveSearch'),['/api/state'])
+  assert.equal(await page.locator('#driveReopen').count(),0)
+  assert.equal(await page.evaluate(()=>window.reviews),1)
+
+  // A returning page may arrive late. User input takes precedence over
+  // saved focus, and navigating elsewhere drops the one-use return point.
+  await page.click('[data-filter=mine]')
+  await page.waitForSelector('#nextPage')
+  await search.fill('report')
+  await page.click('[data-file="'+report.id+'"]')
+  await page.focus('#revision')
+  await page.selectOption('#revision','1')
+  await page.waitForSelector('#attachRequest')
+  await focus('revision')
+  await review(priorVersion)
+  hold=new Promise(resolve=>{resume=resolve})
+  await back('#driveSearch')
+  await search.fill('Report 2')
+  resume()
+  await page.waitForSelector('#nextPage')
+  await focus('driveSearch')
+  assert.equal(await search.inputValue(),'Report 2')
+  assert.equal(await page.locator('#driveReopen').count(),0)
+  await page.click('[data-file="'+report.id+'"]')
+  await review(report)
+  await page.evaluate(()=>{location.hash='about'})
+  await page.waitForFunction(()=>document.querySelector('#workspace').textContent==='#about')
+  await page.evaluate(()=>{location.hash='drive'})
+  await page.waitForSelector('#driveSearch')
+  assert.equal(await search.inputValue(),'')
+  assert.equal(await page.getAttribute('[data-filter=all]','aria-pressed'),'true')
   await page.goto(oldLink+'#drive')
   await page.waitForSelector('#verified .success')
   assert.equal(await page.inputValue('#revision'),'1')
@@ -347,7 +496,7 @@ async function testDrive(browser){
   await rows(recent)
   assert.equal(calls.at(-1),'/api/content/'+photo.id+'/1')
   assert.deepEqual(errors,[])
-  console.log('PASS Drive search, sorting, page scope, low data, five languages, ZIP recovery, upload lifecycle, version links and standalone previews')
+  console.log('PASS Drive search, sorting, page scope, low data, five languages, ZIP recovery, upload lifecycle, payment return, version links and standalone previews')
 }
 ;(async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})

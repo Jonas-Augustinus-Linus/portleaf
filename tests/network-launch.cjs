@@ -38,6 +38,126 @@ function bridgeReport(){
   }))
   return {chain:'gnoland-1',asOf:now,height:500,time:now,cachedStale:false,solana:null,routes}
 }
+function activity(){
+  // Same block, amount, action, timestamp and abbreviated hash. The index and
+  // full hash are the only reliable differences between these transfers.
+  const entries=Array.from({length:20},(_,i)=>{
+    const bytes=Buffer.alloc(32)
+    bytes[13]=i
+    return {index:19-i,hash:bytes.toString('base64'),app:'bank.send',action:'Send',height:739,
+      time:now,coins:'1000000ugnot',ok:i>17,gas:1,fee:'0',messages:1}
+  })
+  const pulse={chain:'gnoland-1',height:739,start:500,blocks:240,began:now-300,ended:now,total:20,
+    wallets:2,failed:18,peak:20,peakHeight:739,bins:[...Array(23).fill(0),20]}
+  const details=[],records=[]
+  return {pulse,entries,details,records,expired:false,read(route,path){
+    const input=route.request().postDataJSON()
+    if(path==='live/detail'){
+      details.push(input)
+      if(this.expired)return route.fulfill({status:503,json:{error:'stale'}})
+      const count=input.failed?18:20,offset=input.page*8
+      return route.fulfill({json:{chain:pulse.chain,height:739,slot:23,start:730,end:739,first:now,last:now,
+        size:20,count,failed:18,gas:String(count),wallets:2,fees:'0',bankSent:'0',page:input.page,
+        app:input.app===0?'bank.send':null,apps:[{name:'bank.send',count,key:0}],actions:[{name:'Send',count}],
+        entries:entries.slice(offset,Math.min(offset+8,count)),more:offset+8<count}})
+    }
+    records.push(input)
+    const row=entries.find(entry=>entry.hash===input.hash)
+    if(!row||row===entries[15])return route.fulfill({status:503,json:{error:'unavailable'}})
+    return route.fulfill({json:{...row,chain:pulse.chain,format:'portleaf.gno.v3',blockTime:new Date(now*1000).toISOString(),
+      checks:{txHashMatch:true,executionMatch:true,gasMatch:true,storage:null}}})
+  }}
+}
+async function trace(p,chart,dict,requests){
+  await p.setViewportSize({width:320,height:690})
+  await p.evaluate(async()=>{
+    const {ui,closeSheet}=await import('/widgets.js')
+    closeSheet()
+    ui.view='chain'
+    ui.blocks=240
+    ui.version++
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copied=text}}})
+    document.querySelector('#page').innerHTML='<section id="pulseChart"></section>'
+    await (await import('/market.js')).loadPulse()
+  })
+  await p.focus('#aChoose')
+  await p.keyboard.press('Enter')
+  await p.click('[data-period="23"]')
+  await p.click('#aFailed')
+  await p.click('[data-filter="0"]')
+  await p.click('#aOlder')
+  await p.waitForSelector('#aNewer')
+  assert.deepEqual(chart.details[3],{chain:'main',height:739,blocks:240,slot:23,app:0,page:1,failed:true})
+  assert.match(await p.innerText('#sheet'),/9–16 \/ 18/)
+  assert.equal(await p.locator('#detailRows .ledger').count(),8)
+  const selected='#detailRows [data-i="6"]',next='#detailRows [data-i="7"]'
+  assert.match(await p.innerText(selected),/#739:5/)
+  assert.match(await p.innerText(next),/#739:4/)
+  assert.equal(await p.innerText('#aCopy6'),await p.innerText('#aCopy7'))
+  // A voice-control user should be able to say the visible text. These
+  // abbreviated hashes collide, so the name must still identify each row.
+  const copyName=id=>p.getAttribute(id,'aria-label')
+  const originalName=await copyName('#aCopy6')
+  assert.ok(originalName.includes(dict.paperHash))
+  assert.notEqual(originalName,await copyName('#aCopy7'))
+  assert.ok(await p.locator('.aCopy').evaluateAll(items=>items.every(el=>
+    el.innerText.trim()&&el.getAttribute('aria-label').includes(el.innerText.trim()))))
+  for(const width of [1000,320]){
+    await p.setViewportSize({width,height:690})
+    assert.ok(await p.locator('#sheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    assert.ok(await p.locator('#aCopy6').evaluate(el=>el.offsetWidth>=44&&el.offsetHeight>=44))
+  }
+  const before=requests.length
+  await p.click('#aCopy6')
+  assert.equal(await p.evaluate(()=>window.copied),chart.entries[14].hash)
+  assert.equal(await p.innerText('#aCopy6'),dict.copied)
+  const confirmation=await copyName('#aCopy6')
+  assert.ok(confirmation.startsWith(dict.copied)&&confirmation.includes(originalName))
+  await p.click('#aCopy6')
+  assert.equal(await copyName('#aCopy6'),confirmation)
+  assert.equal(requests.length,before)
+  for(const [i,selector] of [[14,selected],[15,next]]){
+    await p.focus(selector)
+    const top=await p.locator('#sheet').evaluate(el=>el.scrollTop)
+    assert.ok(top>0)
+    await p.keyboard.press('Enter')
+    await p.waitForSelector('#toDetail')
+    assert.deepEqual(chart.records.at(-1),{chain:'main',hash:chart.entries[i].hash})
+    if(i===14){
+      await p.click('#rLink')
+      const hex=Buffer.from(chart.entries[i].hash,'base64').toString('hex')
+      assert.ok((await p.evaluate(()=>window.copied)).endsWith('&chain=main#tx/'+hex))
+      await p.click('#copyHash')
+      assert.ok((await copyName('#copyHash')).startsWith(dict.copied))
+      assert.equal(await p.evaluate(()=>window.copied),chart.entries[i].hash)
+      await p.evaluate(()=>{window.clock+=421})
+      chart.expired=true
+    }else{
+      await p.click('#again')
+      await p.waitForSelector('#again')
+    }
+    await p.press('#toDetail','Enter')
+    assert.ok(await p.locator(selector).evaluate(e=>e===document.activeElement))
+    assert.equal(await p.locator('#sheet').evaluate(el=>el.scrollTop),top)
+    assert.equal(await p.getAttribute('#aFailed','aria-pressed'),'true')
+    assert.equal(await p.innerText('.aPath code'),'bank.send')
+    assert.match(await p.innerText('#sheet'),/9–16 \/ 18/)
+    assert.equal(chart.details.length,4)
+    if(i===14){
+      await p.keyboard.press('Tab')
+      assert.ok(await p.locator('#aCopy6').evaluate(e=>e===document.activeElement))
+      await p.keyboard.press('Tab')
+      assert.ok(await p.locator(next).evaluate(e=>e===document.activeElement))
+    }
+  }
+  await p.click('#aNewer')
+  await p.waitForSelector('#aRefresh')
+  assert.ok((await p.innerText('#sheet')).includes(dict.aExpired))
+  assert.deepEqual(chart.details[4],{...chart.details[3],page:0})
+  await p.keyboard.press('Escape')
+  assert.ok(await p.locator('#aChoose').evaluate(e=>e===document.activeElement))
+  await p.evaluate(now=>{window.clock=now},now)
+}
 async function diagnostics(p,nodes,bridge,lang){
   const labels=JSON.parse(read('extras-'+lang+'.json'))
   const fits=()=>p.locator('#sheet').evaluate(e=>e.scrollWidth<=e.clientWidth+1)
@@ -83,7 +203,7 @@ async function diagnostics(p,nodes,bridge,lang){
     const {closeSheet}=await import('/widgets.js')
     closeSheet()
     const {show}=await import('/explore.js')
-    const apps=[4,1,1,1,1,1].map((count,key)=>({name:'Example '+key,count,key:key+1}))
+    const apps=[4,1,1,1,1,1].map((count,key)=>({name:key?'Example '+key:'LongAppName'.repeat(15),count,key:key+1}))
     show({size:26,count:10,failed:10,start:1,end:10,apps,first:1,last:4,fees:'0',gas:'0',bankSent:'0',entries:[]},
       {key:'main',app:-1,slot:0,page:1,failed:true,step:arg=>{window.app=arg.app},stat:()=>''})
   })
@@ -124,12 +244,13 @@ async function check(browser,lang){
   const p=await browser.newPage({locale:lang,viewport:{width:320,height:800},serviceWorkers:'block'})
   p.setDefaultTimeout(7000)
   const requests=[],errors=[],dict=JSON.parse(read(lang+'.json')),labels=JSON.parse(read('bulletin-'+lang+'.json'))
-  const nodes=nodeReport(),bridge=bridgeReport()
+  const nodes=nodeReport(),bridge=bridgeReport(),chart=activity()
   let response=fixture()
   p.on('pageerror',e=>errors.push(e.message))
   await p.route('**/*',route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname.slice(1)
     requests.push(req.method()+' '+url.href)
+    if(req.method()==='POST'&&url.origin===origin&&['live/detail','live/record'].includes(path))return chart.read(route,path)
     if(req.method()==='GET'&&url.origin===origin){
       if(!path)return route.fulfill({contentType:'text/html',body:`<!doctype html>
         <html lang="${lang}" data-mode="preview"><title>Portleaf</title>
@@ -143,6 +264,7 @@ async function check(browser,lang){
         route.fulfill({status:503,json:{error:'unavailable'}})
       if(path==='live/nodes'&&!url.search)return route.fulfill({json:nodes})
       if(path==='live/solana'&&!url.search)return route.fulfill({json:bridge})
+      if(path==='live/pulse')return route.fulfill({json:chart.pulse})
     }
     errors.push(req.method()+' '+url.href)
     return route.abort()
@@ -290,10 +412,11 @@ async function check(browser,lang){
       await p.waitForSelector('#newsSource')
       assert.ok(await active('[data-feed=all]'))
     }
+    await trace(p,chart,dict,requests)
     await diagnostics(p,nodes,bridge,lang)
     assert.equal(requests.filter(r=>r.endsWith('/live/nodes')).length,2)
     assert.deepEqual(errors,[])
-    console.log('PASS',lang,'news filters, timestamps, focus, saved links, nodes, transaction shares and bridge warnings')
+    console.log('PASS',lang,'news, nodes, activity filters, exact hash copy, local receipt return, shares and bridge warnings')
   }finally{await p.close()}
 }
 ;(async()=>{

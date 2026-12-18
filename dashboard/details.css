@@ -1,5 +1,6 @@
 /* Fetched on demand for activity details, receipts, statements or prices. */
-.aInterval,.aPath,.aLeaders>button,.aLeaders>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.aInterval,.aPath,.aPages,.aLeaders>button,.aLeaders>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.aPages #aOlder{margin-left:auto}
 .aInterval,.aPath{font-size:14px;color:#465f77;padding-bottom:10px}
 .aPath code,.aInterval span{overflow-wrap:anywhere}
 #sheetBody .aStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;background:#f1f6fc;border-radius:12px;padding:14px}
@@ -11,8 +12,18 @@
 #toDetail{margin-bottom:14px}
 #sheetBody .aPath code{min-width:0}
 #sheetBody .aInterval button{min-height:32px}
-#detailRows .ledger{font-size:13px;gap:8px;grid-template-columns:30px minmax(0,1fr) minmax(68px,31%) 14px}
-#detailRows .stampicon{width:30px;height:30px}
+.aLeaders .truncate,#detailRows .truncate{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#detailRows .aEntry{display:grid;grid-template-columns:minmax(0,1fr) 64px;align-items:center;gap:6px;border-top:1px solid var(--border)}
+#detailRows .ledger{font-size:13px;gap:5px;grid-template-columns:minmax(0,1fr) minmax(86px,38%) 14px;border:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#detailRows .ledger>span:nth-child(2){text-align:right}
+#detailRows .ledger:focus{background:#edf5ff}
+#detailRows .aCopy{flex-direction:column;gap:4px;min-height:48px;color:var(--blue);border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+#detailRows .aCopy:hover{background:#edf5ff}
+#detailRows .aCopy small{font:12px ui-monospace,monospace}
+@media(max-width:370px){
+  #detailRows .ledger{grid-template-columns:minmax(0,1fr) 86px}
+  #detailRows .ledger>svg{display:none}
+}
 @media(max-width:500px){.aInterval span{width:100%;order:-1}}
 .filledSwap{padding:14px 15px 5px;background:#edf8f6;border-radius:10px;margin:14px 0}.filledSwap small{color:var(--green);font-weight:500}
 #sheetBody .verified.receiptFailed{background:#f1f5fa;color:var(--muted)}
@@ -49,4 +60,11 @@
 #convertOutput{display:flex;align-items:center;background:#edf8f6;color:var(--green);border-radius:8px}
 #convertOutput:has(#convertStatus:not(:empty)){background:#fff6e7}
 #convertStatus{color:#734001;font-weight:400}
-#convertHint{display:block}
+#gnotConvert .convertNext{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+#gnotConvert .convertNext>div{flex:1 1 16rem;min-width:0}
+#gnotConvert .convertNext small{display:block}
+#gnotConvert:lang(ko) .convertNext{word-break:keep-all}
+#convertQuoteNote:not(:empty){margin-top:4px}
+#gnotConvert #convertQuote{max-width:100%;min-height:44px;white-space:normal;text-wrap:balance;overflow-wrap:anywhere;color:var(--blue)}
+@media(max-width:560px){#gnotConvert #convertQuote{width:100%}}
+.rAddress+.text-button{margin-inline-start:auto}

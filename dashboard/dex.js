@@ -285,9 +285,11 @@ function toggleWatch(v,id){
 const headers=[['base','dPair'],['last','dLast'],['change','dChange'],['volume','dVolume'],['count','dCount']]
 function table(v){
   const {data,watch,field,direction:order}=v,box=$('marketBody')
-  const q=$('dexSearch').value.toUpperCase().trim(),token=$('dexQuote').value
+  const raw=$('dexSearch').value.trim(),q=raw.toUpperCase(),token=$('dexQuote').value
+  // Copied paths are case sensitive and :100 is a different tier from :10000.
+  const byPath=raw.split(':').length===3
   const rows=data.pairs.filter(p=>(!v.starOnly||watch.has(p.id))&&(!token||token===p.quote)&&
-    (important(p)+' '+p.path+' '+p.id).toUpperCase().includes(q)&&
+    (byPath?p.path===raw:(important(p)+' '+p.path+' '+p.id).toUpperCase().includes(q))&&
     (v.scan!=='new'||isNew(v,p))&&(v.scan!=='gainers'||Number(p.change)>0))
   for(const b of $('marketScan').querySelectorAll('button')){
     b.setAttribute('aria-pressed',String(b.dataset.scan===v.scan))
@@ -684,6 +686,16 @@ function init(v){
   })
   on('watchMarket',()=>{v.starOnly=!v.starOnly;table(v)})
   on('dexSearch',()=>table(v),'input')
+  on('dexSearch',e=>{
+    if(e.defaultPrevented||e.isComposing||e.repeat||!['ArrowDown','Enter'].includes(e.key))return
+    const rows=$('marketBody').querySelectorAll('[data-pair]')
+    if(!rows.length)return
+    e.preventDefault()
+    if(e.key==='Enter'&&e.target.value.trim()&&rows.length===1){
+      choose(v,rows[0].dataset.pair)
+      $('pairName').focus()
+    }else rows[0].focus()
+  },'keydown')
   on('dexQuote',()=>table(v),'change')
   on('dexMode',e=>{
     const kind=e.target.closest('button')?.dataset.summary
@@ -790,13 +802,20 @@ async function update(v){
         v.id=first?.id||d.pairs[0]?.id
       }
       const p=d.pairs.find(r=>r.id===v.id)
+      // Focus only on the Finder handoff. Do not reclaim focus after an edit
+      // during the read, a periodic refresh or a history traversal.
+      const jump=first&&v.opener===document.activeElement&&!$('sheet').open
+      delete v.opener
       const restore=document.activeElement===$('missingPool')
       showPool(v,!!p)
       setupTable(v)
       if(p){
         details(v,p)
-        if(restore)$('pairName').focus()
-      }else {clearOrder(v);v.displayed=null;v.liquidity++;v.requested=null;v.reserves=null}
+        if(restore||jump)$('pairName').focus()
+      }else {
+        clearOrder(v);v.displayed=null;v.liquidity++;v.requested=null;v.reserves=null
+        if(jump)$('missingPool').focus()
+      }
     }else if(v.displayed)refreshDetails(v,d.pairs.find(r=>r.id===v.id),d)
     v.minute=Math.floor(d.time/60)
   }catch(e){
@@ -820,6 +839,9 @@ export async function mount(){
   const id=/^#dex\/([a-f0-9]{16})$/.exec(location.hash)?.[1]
   const v=state={turn:ui.version,chain:ui.key,iso:displayCurrency(),field:'count',direction:-1,order:null,watch:new Set(),hours:24,id,
     selected:!!id,scan:'active',liquidity:0,visible:12,side:'all'}
+  const jump=ui.poolJump
+  delete ui.poolJump
+  if(jump?.turn===v.turn&&jump.key===v.chain&&jump.id===id)v.opener=document.activeElement
   try{
     const a=JSON.parse(localStorage.getItem(keyFor(v.chain))||'[]')
     if(Array.isArray(a))for(const id of a)if(/^[a-f0-9]{16}$/.test(id))v.watch.add(id)

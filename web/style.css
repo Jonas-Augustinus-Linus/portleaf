@@ -51,6 +51,9 @@ nav .active{color:#fff}
   #library .tabs{margin:10px 0}
 }
 #driveLookup{margin-top:12px}
+.drive-source{min-width:0}
+#driveReopen{display:block;max-width:100%;min-height:44px;overflow-wrap:anywhere}
+.drive-summary+#driveReopen{margin-bottom:8px}
 #library .drive-date{display:none;margin-top:3px;overflow-wrap:anywhere}
 #library [data-order=updated] .drive-date{display:block}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}

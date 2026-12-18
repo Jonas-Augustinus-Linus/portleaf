@@ -28,7 +28,8 @@
     "demo": "Watch demo",
     "about": "Guide",
     "terms": "Disclaimer",
-    "nojs": "The dashboard uses JavaScript. With scripts off, you can still read the Onyx site and the source code."
+    "nojs": "The dashboard uses JavaScript. With scripts off, you can still read the Onyx site and the source code.",
+    "sample": "Try a sample receipt"
   },
   "ko": {
     "language": "언어",
@@ -59,7 +60,8 @@
     "demo": "시연 영상",
     "about": "사용 안내",
     "terms": "면책 안내",
-    "nojs": "대시보드에는 자바스크립트가 필요합니다. 스크립트 없이도 Onyx 사이트와 소스 코드를 볼 수 있어요."
+    "nojs": "대시보드에는 자바스크립트가 필요합니다. 스크립트 없이도 Onyx 사이트와 소스 코드를 볼 수 있어요.",
+    "sample": "샘플 영수증 확인하기"
   },
   "de": {
     "language": "Sprache",
@@ -90,7 +92,8 @@
     "demo": "Demo ansehen",
     "about": "Anleitung",
     "terms": "Haftungsausschluss",
-    "nojs": "Das Dashboard benötigt JavaScript. Die Onyx-Seite und der Quellcode sind auch ohne JavaScript lesbar."
+    "nojs": "Das Dashboard benötigt JavaScript. Die Onyx-Seite und der Quellcode sind auch ohne JavaScript lesbar.",
+    "sample": "Beispielbeleg prüfen"
   },
   "fr": {
     "language": "Langue",
@@ -121,7 +124,8 @@
     "demo": "Voir la démo",
     "about": "Guide",
     "terms": "Avertissement",
-    "nojs": "Le tableau de bord nécessite JavaScript. Vous pouvez toujours consulter le site Onyx et le code source sans JavaScript."
+    "nojs": "Le tableau de bord nécessite JavaScript. Vous pouvez toujours consulter le site Onyx et le code source sans JavaScript.",
+    "sample": "Tester un reçu"
   },
   "es": {
     "language": "Idioma",
@@ -152,6 +156,7 @@
     "demo": "Ver demo",
     "about": "Guía",
     "terms": "Aviso legal",
-    "nojs": "El panel requiere JavaScript. Puedes consultar el sitio de Onyx y el código fuente aunque esté desactivado."
+    "nojs": "El panel requiere JavaScript. Puedes consultar el sitio de Onyx y el código fuente aunque esté desactivado.",
+    "sample": "Probar un recibo"
   }
 }

@@ -7,6 +7,7 @@ const {join}=require('node:path')
 const root=join(__dirname,'..'),origin='http://127.0.0.1:8937'
 const users=['g1dntglm6rhslff3h834rxe6g9sj5xwnyfcnp6ct','g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5']
 const row=(n,extra={})=>({height:50000-n,index:0,ok:true,messages:1,app:'bank.send',action:'Send',
+  signer:n===1?users[0]:users[1],to:users[1],
   fee:String(n*1000),gas:125,hash:Buffer.alloc(32,n).toString('base64'),direct:{incoming:'0',outgoing:'0'},swap:false,...extra})
 const a=row(1,{direct:{incoming:'1234567',outgoing:'0'}})
 const b=row(2,{hash:'0x'+'A'.repeat(41)+'=',ok:false,app:'gno.land/r/demo/app',action:'등록',messages:2})
@@ -40,7 +41,8 @@ async function nativeFixture(){
 async function run(browser,lang,native){
   const page=await browser.newPage({viewport:{width:320,height:840},serviceWorkers:'block'})
   page.setDefaultTimeout(12000)
-  const errors=[],calls=[]
+  const errors=[],calls=[],assets=[]
+  let delayAccount,failAccount=false
   let finishHistory
   const pauseHistory=new Promise(resolve=>{finishHistory=resolve})
   const tr={...require('../dashboard/'+lang+'.json'),...require('../dashboard/extras-'+lang+'.json')}
@@ -59,6 +61,7 @@ async function run(browser,lang,native){
           return route.fulfill({json:native[path]})
         }
         if(/^\/[a-z0-9-]+\.(js|css)$/.test(path)||path==='/Portleaf-offline.html'||path==='/ubuntu.woff2'){
+          assets.push(path)
           const web=['/lock.js','/zip.js','/base.css','/ubuntu.woff2'].includes(path)
           return route.fulfill({path:join(root,web?'web':'dashboard',path.slice(1))})
         }
@@ -73,6 +76,13 @@ async function run(browser,lang,native){
         if(path==='/live/record'&&body.hash===b.hash)return route.fulfill({json:record(b)})
         if(path==='/live/record'&&body.hash===a.hash)return route.fulfill({json:{...record(a),chain:'gnoland-1'}})
         if(path==='/live/record'&&body.hash===c.hash)return route.fulfill({json:{...record(c),ok:'yes'}})
+        if(path==='/live/record'&&body.hash===d.hash)return route.fulfill({json:{...record(d),signer:users[0].slice(0,-1)+'a'}})
+        if(path==='/live/account'){
+          if(delayAccount)await delayAccount
+          if(failAccount)return route.fulfill({status:503,json:{error:'unavailable'}})
+          return route.fulfill({json:{address:body.address,chain:body.chain==='main'?'gnoland-1':'onyx-1',
+            height:51000,time:1712190000,gnot:'9000210',wugnot:'0',gns:null,activity:{entries:[a,b]}}})
+        }
       }
     }
     errors.push(r.method()+' '+r.url())
@@ -97,6 +107,8 @@ async function run(browser,lang,native){
   await page.goto(origin+'/#wallet')
   await page.evaluate(async ({tr,initial,who})=>{
     const {ui,$}=await import('/widgets.js')
+    localStorage.setItem('leaf.address.onyx',who)
+    sessionStorage.setItem('leaf.address.main',who)
     Object.assign(ui,{view:'wallet',address:who,key:'onyx',preview:true,dictionary:tr})
     const {statement}=await import('/history.js')
     const {renderRows}=await import('/wallet.js')
@@ -160,6 +172,8 @@ async function run(browser,lang,native){
   assert.deepEqual(calls,[['/live/history',{chain:'onyx',address:users[0],before:initial.before,times:true}],['/live/record',{chain:'onyx',hash:b.hash}]])
   await click('#hTransactions .ledger')
   await page.waitForSelector('.verified.receiptFailed')
+  assert.deepEqual(await page.locator('.rAddress').allTextContents(),[users[1],users[1]])
+  assert.equal(await page.locator('.rAddress+button').count(),1)
   assert.deepEqual(calls.at(-1),['/live/record',{chain:'onyx',hash:b.hash}])
   assert.equal(await focused(),'sheetTitle')
   await click('#dismiss')
@@ -182,16 +196,81 @@ async function run(browser,lang,native){
   }
   assert.equal(calls.length,5)
   // A saved claim can belong to a different network than the active wallet.
-  await page.evaluate(async hash=>(await import('/receipt-view.js')).showReceipt(hash,'main',()=>{}),a.hash)
+  const opened=calls.length+1
+  await page.evaluate(async hash=>(await import('/receipt-view.js')).showReceipt(hash,'main',()=>{window.backFromReceipt=true}),a.hash)
   assert.equal(await page.innerText('#toDetail'),tr.aBack)
   assert.equal(await page.locator('#sheetBody .kv b').first().innerText(),tr.confirmed)
   assert.ok((await page.innerText('#sheetBody')).includes(tr.mainnet))
   assert.equal(await page.locator('.receiptFailed').count(),0)
+  const wallet=()=>page.evaluate(async()=>{
+    const {ui}=await import('/widgets.js')
+    return [ui.key,ui.address,ui.connected,ui.account,history.length]
+  })
+  const watched=await wallet()
+  const account=who=>['/live/account',{chain:'main',address:who,times:false}]
+  assert.deepEqual(await page.locator('.rAddress').allTextContents(),users)
+  for(const role of ['sender','recipient']){
+    const button=page.locator('#balance-'+role)
+    assert.equal(await button.getAttribute('aria-label'),await button.innerText()+' · '+tr[role])
+    assert.ok((await button.boundingBox()).height>=44)
+  }
+  await reflow()
+  await click('#sheetBody details summary')
+  await page.focus('#balance-recipient')
+  assert.equal(calls.length,opened)
+  assert.ok(!assets.includes('/finder.js')&&!assets.includes('/finder.css'))
+  const scroll=await page.$eval('#sheet',el=>el.scrollTop)
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#findAccount .kv')
+  assert.deepEqual(calls.slice(opened),[account(users[1])])
+  assert.equal(await focused(),'finderBack')
+  assert.equal(await page.innerText('.finder code'),users[1])
+  assert.ok((await page.innerText('.finder')).includes(tr.mainnet+' · gnoland-1'))
+  assert.match(await page.innerText('#findAccount'),/9[,.]00021/)
+  assert.equal(await page.locator('#findRows,#findFollow,#findAccount .ledger').count(),0)
+  const backLabel=await page.innerText('#finderBack')
+  assert.ok(backLabel&&backLabel!==tr.aBack)
+  await reflow()
+  await page.keyboard.press('Enter')
+  assert.equal(await focused(),'balance-recipient')
+  assert.equal(await page.$eval('#sheet',el=>el.scrollTop),scroll)
+  assert.equal(await page.locator('#sheetBody details[open]').count(),1)
+  assert.equal(await page.$eval('#sheetBody details pre',el=>el.tabIndex),0)
+  assert.equal(await page.innerText('.receiptID code'),a.hash)
+  assert.equal(await page.innerText('#toDetail'),tr.aBack)
+  assert.deepEqual(JSON.parse((await download('#downloadReceipt')).toString()),{...record(a),chain:'gnoland-1'})
+  // A failed lookup can be retried or dismissed before the response arrives.
+  failAccount=true
+  await click('#balance-sender')
+  await page.waitForSelector('#findAccount .load-error button')
+  failAccount=false
+  let release
+  delayAccount=new Promise(resolve=>{release=resolve})
+  await Promise.all([page.waitForRequest('**/live/account'),click('#findAccount .load-error button')])
+  assert.equal(await page.innerText('#finderBack'),backLabel)
+  await click('#finderBack')
+  const response=page.waitForResponse('**/live/account')
+  release()
+  await (await response).finished()
+  delayAccount=null
+  assert.deepEqual(calls.slice(opened),[account(users[1]),account(users[0]),account(users[0])])
+  assert.equal(await focused(),'balance-sender')
+  assert.equal(await page.innerText('.receiptID code'),a.hash)
+  assert.deepEqual(await wallet(),watched)
+  assert.deepEqual(await storage(),original)
+  await click('#toDetail')
+  assert.ok(await page.evaluate(()=>window.backFromReceipt))
+  await click('#dismiss')
+  // Invalid sender checksum must not hide a valid recipient or offer a bad lookup.
+  await page.evaluate(async hash=>(await import('/receipt-view.js')).showReceipt(hash,'onyx'),d.hash)
+  assert.equal(await page.locator('#balance-sender').count(),0)
+  assert.equal(await visible('#balance-recipient'),1)
   await click('#dismiss')
   await page.evaluate(async ({hash,label})=>{
     await (await import('/receipt-view.js')).showReceipt(hash,'onyx',()=>{window.returned=true},label)
   },{hash:c.hash,label:tr.lookup})
   assert.equal(await page.locator('.verified').count(),0)
+  assert.equal(await page.locator('.rAddress+button').count(),0)
   assert.equal(await page.innerText('#toDetail'),tr.lookup)
   assert.equal(await focused(),'sheetTitle')
   await click('#again')
@@ -222,7 +301,18 @@ async function run(browser,lang,native){
   await click('#readVerified')
   await page.waitForSelector('#copyHash')
   assert.equal(await page.innerText('.receiptID code'),b.hash)
-  await click('#dismiss')
+  const failedReceipt=calls.length
+  await click('#balance-sender')
+  await page.waitForSelector('#findAccount .kv')
+  assert.ok((await page.innerText('.finder')).includes(tr.testnet+' · onyx-1'))
+  await click('#finderBack')
+  assert.equal(await focused(),'balance-sender')
+  assert.equal(await page.locator('#sheetBody .kv b').first().innerText(),tr.failed)
+  assert.deepEqual(calls.slice(failedReceipt),[['/live/account',{chain:'onyx',address:users[1],times:false}]])
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#sheet',{state:'hidden'})
+  assert.equal(await page.inputValue('#hSearch'),b.hash)
+  assert.deepEqual(await wallet(),watched)
   await page.evaluate(async()=>{
     const {ui}=await import('/widgets.js')
     const {mountNative}=await import('/native.js')
@@ -332,6 +422,6 @@ async function run(browser,lang,native){
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
   try{
     for(const lang of ['en','ko','fr','de','es'])await run(browser,lang,native)
-    console.log('PASS 5 languages, local receipt filters, exports and storage, CSV lookup, test payments, paging, ZIP checksum')
+    console.log('PASS 5 languages, receipt filters, participant balances and return, exports, CSV lookup, payments, paging, ZIP checksum')
   }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1})

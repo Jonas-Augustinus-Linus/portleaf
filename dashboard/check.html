@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Portleaf · Receipt check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/check.css"></head><body>
+<header><div class="wrap top"><a class="logo" href="/start" id="home"><svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true"><path fill="#0562ea" d="M1 23L18 1V23Z"/><path fill="#00a687" d="M21 8V23H31Z"/><path fill="#0c2844" d="M1 25H31L26 31H6Z"/></svg>Portleaf</a>
+<select id="language" aria-label="Language"><option value="en">English</option><option value="ko">한국어</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option></select></div></header>
+<main class="wrap">
+<div class="bar"><div id="badge"></div><button type="button" id="reset"></button></div>
+<div class="mode" id="pick" role="group" aria-label="Example"><button type="button" id="orders" aria-pressed="true"></button><button type="button" id="videoMode" aria-pressed="false"></button></div>
+<h1 id="title">Which file did the buyer pay for?</h1><p id="lead"></p>
+<noscript>Enable JavaScript to compare the examples, or <a href="/start">open the guide</a>.</noscript>
+<div class="layout">
+<section id="choose"><h2 id="name">Order-018.txt</h2>
+<div id="player" hidden><video id="clip" muted playsinline preload="metadata" aria-label="Orbit.mp4" hidden></video>
+<button type="button" id="play" aria-controls="clip" hidden></button><div id="length"></div></div>
+<div class="choices">
+<button type="button" id="first" aria-pressed="false"><span id="firstTitle"></span><b id="firstText"></b></button>
+<button type="button" id="second" aria-pressed="false"><span id="secondTitle"></span><b id="secondText"></b></button></div></section>
+<section class="ticket"><div class="sum"><div><h2 id="paid">Test payment</h2><strong id="amount"></strong></div><small id="height"></small></div>
+<div id="result" role="status" aria-live="polite" aria-atomic="true"><h3 id="match"></h3><p id="detail"></p></div>
+<details><summary id="compare"></summary><dl><dt id="saved"></dt><dd id="receiptHash"></dd><dt id="calc"></dt><dd id="computed">—</dd><dt id="ref"></dt><dd id="reference"></dd></dl></details></section></div>
+<footer><span id="note"></span><div class="next"><a id="create" href="/?lang=en#native"></a><a id="back" href="/start"></a></div></footer></main>
+<script type="module" src="/check.js"></script></body></html>

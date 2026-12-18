@@ -36,6 +36,7 @@
   "storeSettings": "Hinweise speichern",
   "alertsSaved": "Einstellungen gespeichert.",
   "nDesk": "Test-Wallets",
+  "nExample": "Beispielbeleg prüfen",
   "nStart": "Zwei Test-Wallets erstellen",
   "nHint": "Mit A Test-GNOT anfordern und mit B bezahlen. Keine Erweiterung nötig.",
   "nScope": "Private Gno-Testumgebung. Geteilte Dateien und Zahlungen werden beim Neustart zurückgesetzt.",

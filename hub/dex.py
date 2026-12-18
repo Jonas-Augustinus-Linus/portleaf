@@ -110,7 +110,7 @@ def pair(key, path, extra=None, *, pending=False):
     base, quote = map(identify, (b, a) if inverse else (a, b))
     if not pending and None in (base[1], quote[1]):
         return None
-    return dict(id=hashlib.sha256(path.encode()).hexdigest()[:16], path=path, fee=int(fee),
+    return dict(id=markets.pool_id(path), path=path, fee=int(fee),
                 base=base[0], quote=quote[0], baseDecimals=base[1], quoteDecimals=quote[1],
                 inverse=inverse, unlisted=a not in assets or b not in assets)
 
@@ -468,7 +468,7 @@ class Markets:
 def reserves(key,p,head=None):
     """One VM call for both balances and the spot. The head is an observation."""
     if (not p or not listings.split(p['path']) or
-            p['id'] != hashlib.sha256(p['path'].encode()).hexdigest()[:16] or
+            p['id'] != markets.pool_id(p['path']) or
             None in (p['baseDecimals'],p['quoteDecimals'])):
         raise Invalid('pair')
     head = head or chain.tip(key, strict=False)
