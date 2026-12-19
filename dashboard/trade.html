@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Portleaf · Mainnet swap</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/trade.css">
+</head>
+<body>
+<header><div class="bar">
+<a href="/" class="logo" id="home"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="#0562ea" d="M1 23L18 1V23Z"/><path fill="#00a687" d="M21 8L31 23H21Z"/><path fill="#092c4d" d="M1 25H31L25 31H7Z"/></svg>Portleaf</a>
+<div class="tools">
+<a id="markets" href="/#dex">DEX ↗</a>
+<select id="language" aria-label="Language"><option value="en">English</option><option value="ko">한국어</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option></select>
+</div>
+</div></header>
+<main>
+<p id="loading" role="status">Portleaf · GnoSwap</p>
+<noscript>This page needs JavaScript. <a href="/start">Portleaf</a></noscript>
+<section id="app" hidden>
+<div class="intro"><h1 data-t="title"></h1><span class="network" data-t="live"></span></div>
+<section class="card">
+<div class="header">
+<div class="tabs" role="group" id="mode"><button id="swap" data-t="swap" aria-pressed="true"></button><button id="wrap" data-t="wrap" aria-pressed="false"></button></div>
+<button id="connect" class="connect" data-t="connect"></button>
+</div>
+<details class="account" id="connected" hidden>
+<summary id="who"></summary><code id="address"></code>
+<div class="line"><span data-t="gasFunds"></span><b id="gasBalance"></b></div>
+<div class="account-buttons"><button id="reloadBalance" data-t="refresh"></button><button id="disconnect" data-t="disconnect"></button></div>
+<p class="small" data-t="unlink"></p>
+</details>
+<section id="editor">
+<div class="fields">
+<div class="amountbox">
+<div class="split"><label for="amount" data-t="pay"></label><span id="balance" class="small"></span></div>
+<div class="entry"><input id="amount" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="20" placeholder="0" aria-describedby="balance route">
+<div class="coin"><span aria-hidden="true" class="disc" id="payIcon"></span><select id="from"></select></div></div>
+<div id="shares" hidden><button data-share="25">25%</button><button data-share="50">50%</button><button data-share="75">75%</button><button data-share="100">100%</button></div>
+</div>
+<button id="flip" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m5-5-5 5-5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="amountbox">
+<label for="out" data-t="receive"></label>
+<div class="entry"><output id="out" for="amount from to">—</output>
+<div class="coin"><span aria-hidden="true" class="disc" id="getIcon"></span><select id="to"></select></div></div>
+</div></div>
+<div class="route-line"><span id="route"></span><a id="pool" class="pool" href="/#dex"></a></div>
+<div id="tiers" class="line choices" hidden><label for="fee" data-t="tier"></label><select id="fee"></select></div>
+<div class="line choices" id="slippage"><span id="slipName" data-t="slip"></span><div role="group" aria-labelledby="slipName"><button data-bps="10">0.1%</button><button data-bps="50" aria-pressed="true">0.5%</button><button data-bps="100">1%</button></div></div>
+<div id="terms" hidden>
+<div class="line" id="minLine"><span data-t="minimum"></span><b id="minimum"></b></div>
+<div class="line" id="impactLine"><span data-t="impact"></span><b id="impact"></b></div>
+<p id="feeLine" class="small"></p>
+<div class="line small"><span id="block"></span><time id="valid"></time></div>
+<p class="caution" id="high" data-t="high" hidden></p>
+</div>
+<p id="hint" class="small"></p>
+<div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+<button id="next" class="primary" data-t="quote"></button>
+<button id="retryQuote" data-t="refreshQuote" class="plain" hidden></button>
+</section>
+<section id="result" tabindex="-1" hidden>
+<h2 id="outcome" aria-live="polite"></h2>
+<p id="resultInfo"></p><code id="hash"></code>
+<a id="receipt" data-t="openReceipt" href="/"></a>
+<button id="recheck" class="primary" data-t="check"></button>
+<button id="reset" class="plain" data-t="newTrade"></button>
+</section>
+</section>
+<p class="small footnote" id="scope" data-t="scope"></p>
+<section class="details">
+<details><summary data-t="learn"></summary>
+<p data-t="privacy"></p><p data-t="cost"></p>
+<p data-t="community"></p>
+<a href="https://adena.app/" target="_blank" rel="noopener noreferrer">Adena ↗</a>
+<a href="https://docs.gnoswap.io/user-guide/trading/swap-tokens" target="_blank" rel="noopener noreferrer">GnoSwap ↗</a>
+</details></section>
+<footer><a id="back" href="/#swap" data-t="back"></a><a id="termsLink" href="/#about/disclaimer" data-t="disclaimer"></a></footer>
+</section>
+</main>
+<dialog id="review" aria-labelledby="reviewTitle">
+<div class="review">
+<div class="split"><h2 id="reviewTitle" data-t="review"></h2><button id="close" autofocus>×</button></div>
+<div id="summary"></div>
+<details id="raw"><summary data-t="messages"></summary><pre id="json"></pre></details>
+<p class="caution" data-t="warning"></p>
+<label id="extra" class="confirm" hidden><input type="checkbox" id="accept"><span id="risk" data-t="acceptRisk"></span></label>
+<div class="small" id="countdown"></div>
+<div id="approvalStatus" role="status" aria-live="polite"></div>
+<button class="primary" id="approve" data-t="open"></button>
+</div>
+</dialog>
+<script type="module" src="/trade.js"></script>
+</body></html>

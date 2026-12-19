@@ -25,9 +25,16 @@ function attachInvoice(doc){
 }
 
 export async function mount(page,version,{activity,pricing,routesModule,priceDetails,first,shortcuts,chooseSend,nativePanel,startNews,render}){
+  // A forum, guide or file visit must not fetch trading UI.
+  let entry=''
+  if(ui.preview&&ui.key==='main'&&['swap','wallet'].includes(ui.view)){
+    const {tradeLink}=await import('./trade-link.js')
+    if(version!==ui.version)return
+    entry=tradeLink('',ui.view==='swap'?'main':'secondary')
+  }
   switch(ui.view){
     case 'wallet':
-      page.innerHTML=two(walletPanel()+shortcuts()+assetPanel()+nativePanel()+sourcesPanel(),historyPanel(),'wallet-layout')
+      page.innerHTML=two(walletPanel()+entry+shortcuts()+assetPanel()+nativePanel()+sourcesPanel(),historyPanel(),'wallet-layout')
       loadWallet()
       on('quickSend',chooseSend)
       if(/^#tx\/[a-f0-9]{64}$/.test(location.hash)){
@@ -52,7 +59,7 @@ export async function mount(page,version,{activity,pricing,routesModule,priceDet
       activity?.loadPulse()
       break
     case 'swap':
-      page.innerHTML=two(activity.swapPanel()+routesModule.conversion()+panel('tradingNote',title('aboutTrade')+msg('exactPool')+
+      page.innerHTML=two(entry+activity.swapPanel()+routesModule.conversion()+panel('tradingNote',title('aboutTrade')+msg('exactPool')+
         '<div class="note-line">'+ext('https://gnoswap.io/','GnoSwap')+nav('lab','practice')+'</div>'),
         walletPanel()+assetPanel()+historyPanel(),'swap-layout')
       activity?.loadSwap()

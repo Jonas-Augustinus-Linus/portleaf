@@ -17,11 +17,15 @@ The [public dashboard](https://portleaf.pages.dev/) reads Gno.land and Onyx. Sta
 | Open a market | In Search, choose **DEX pools** and try `GNS / WUGNOT 0.3%`. Portleaf fetches a public pool list for the selected network and filters it locally. Compare the full token paths and fee tier before choosing. A 16-character pool ID also opens the pool from the default search. |
 | Follow an address | Open [Wallet](https://portleaf.pages.dev/#wallet). Save up to 12 public addresses per network with optional labels on this browser. Other people using this browser profile can see them. Stop watching to clear the active selection or remove an entry to delete it. |
 | Check a price | Open [Prices](https://portleaf.pages.dev/#prices) and select a currency. Convert between GNOT, µGNOT and 15 currencies. Stale or missing fiat prices disable fiat conversion. The exact GNOT and µGNOT calculation still works. Request a fresh WUGNOT → GNS quote for the same number of units without wrapping or spending GNOT. |
-| Check a trade | Open [DEX](https://portleaf.pages.dev/#dex) and compare up to four pools. Check the fee tier, measured activity, minimum output, source block and expiry. Mainnet quotes in the public site are read-only. [Practice](https://portleaf.pages.dev/#lab) uses different assets on a development chain. |
+| Check a trade | Open [DEX](https://portleaf.pages.dev/#dex) and compare up to four pools. Check the fee tier, measured activity, minimum output, source block and expiry. Dashboard quotes are read-only. Eligible routes open a separate [mainnet swap page](https://portleaf.pages.dev/trade) for a new quote and approval in Adena. [Practice](https://portleaf.pages.dev/#lab) uses different assets on a development chain. |
 | Find a file or post | Filter the current [Drive](https://portleaf.pages.dev/#drive) page by name, owner, ID or digest, or open an older item using its full ID. Return from payment review to the same list in this tab. Open the proof of a [forum](https://portleaf.pages.dev/#forum) post and go back to the original reply. |
 | Review activity | Filter receipts before exporting. [Network](https://portleaf.pages.dev/#chain) shows observed activity. Copy a transaction ID directly or open a receipt, check a participant’s balance and return to the same filtered list. [News](https://portleaf.pages.dev/#news) distinguishes current service status from dated notices. |
 
 The hosted practice chain can be reset. Anyone can read unencrypted content and metadata. Use sample data, keep original files and store recovery material separately. For an existing v1-only development pool, an operator can place an empty `LEAF_V1` marker in the dashboard release root before starting that gateway. This selects the existing pool UI and disables v2 requests. It does not change any ledger, deploy code or set a new supply.
+
+## Mainnet swap with your own wallet
+
+[Get a live quote](https://portleaf.pages.dev/trade) with no wallet connected. This separate page uses the existing GnoSwap router on **gnoland-1**. It supports ten direct pools, GNOT wrapping and unwrapping. Only connect Adena if you intend to use real assets. Check the network, token paths, minimum received, gas and storage deposit before signing. Portleaf adds no swap fee. Read the [limits, risks and verification steps](docs/mainnet-swap.md) before using it.
 
 ## Try it in a minute
 
@@ -61,7 +65,7 @@ The gateway includes one matching dictionary in the first HTML response. Changin
 | [Forum](http://127.0.0.1:8188/#forum) | Open a board, start a topic or reply. Pause while typing to see the simulated gas fee and storage deposit. Review the text, SHA-256 and maximum required balance before confirming. Reply to a specific post by number. A first line such as `>>2` links to post 2 in that topic. Browse [recent conversations](http://127.0.0.1:8188/#forum/recent), follow a topic in this browser and jump to new replies from [Following](http://127.0.0.1:8188/#forum/following). Select a post number and use **Copy link** for its permalink. Save the visible posts on a page for offline reading. [Read without JavaScript](http://127.0.0.1:8188/r/demo/portleaf/journal:en/boards). |
 | [About](http://127.0.0.1:8188/#about) | Search the guide or read the [disclaimer](http://127.0.0.1:8188/#about/disclaimer). |
 
-The public demo and the private installation have independent test wallets and storage. The demo disables extension signing, pairing and Telegram. Everyone who can open a given site can read its shared test history. Keep keys, personal information and real money out of it.
+The public demo and the private installation have independent test wallets and storage. The practice dashboard disables extension signing, pairing and Telegram. The dedicated mainnet swap page has its own wallet flow. Everyone who can open a given site can read its shared test history. Keep keys, personal information and real money out of it.
 
 ### Use the market on its own
 

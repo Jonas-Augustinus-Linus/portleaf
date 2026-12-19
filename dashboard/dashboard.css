@@ -37,6 +37,8 @@
 .homeUser .portfolio small{margin-bottom:auto}
 .homeUser .portfolio .p-buttons{margin-top:auto}
 .stack{grid-template-columns:minmax(0,1fr)}
+.hub .tradeLink{text-align:center;overflow-wrap:anywhere}
+#orderPane .tradeLink,#sheetBody .tradeLink{margin-block:10px}
 .module-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .chain-layout{grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr)}
 .wallet-layout,.swap-layout{grid-template-columns:minmax(340px,.86fr) minmax(0,1.14fr)}

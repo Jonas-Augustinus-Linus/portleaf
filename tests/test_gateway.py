@@ -41,6 +41,21 @@ class GatewayTests(unittest.TestCase):
                 self.assertEqual(err.code,status)
                 return json.load(err)
 
+    def test_only_trade_can_contact_the_mainnet_rpc(self):
+        for path in ('/trade?lang=ko','/','/check','/start','/lab'):
+            with self.client.open(self.base+path,timeout=5) as res:
+                policy=res.headers['Content-Security-Policy']
+                self.assertEqual(res.headers['Cache-Control'],'no-store')
+                self.assertIn("frame-ancestors 'none'",policy)
+                self.assertIn("form-action 'none'",policy)
+                self.assertIn("script-src 'self';",policy)
+                if path.startswith('/trade'):
+                    self.assertIn("connect-src 'self' https://rpc.gno.land;",policy)
+                    self.assertIn(b'src="/trade.js"',res.read())
+                else:
+                    self.assertIn("connect-src 'self';",policy)
+                    self.assertNotIn('rpc.gno.land',policy)
+
     def test_chart_default_currency_and_whitelist(self):
         from hub.transport import Snapshots
         from hub.markets import CURRENCIES

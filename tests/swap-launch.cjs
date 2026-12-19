@@ -143,6 +143,12 @@ async function estimate(browser,lang,pool){
   assert.deepEqual(await values('#sheet'),await values('main'))
   assert.equal(await p.locator('#submitSwap,#signPool').count(),0)
   assert.equal(await p.locator('#connectTrade,#connectPool').count(),preview?0:1)
+  const live=p.locator('#sheet .tradeLink')
+  assert.equal(await live.count(),preview&&!pool?1:0)
+  if(preview&&!pool){
+    assert.equal(await live.getAttribute('href'),'/trade?lang='+lang+'#f4c29cb54a5328d7-WUGNOT-2-10')
+    assert(!assets.includes('/trade-wallet.js')&&!assets.includes('/trade-rpc.js'))
+  }
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&
     document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth+1),true)
   await p.clock.runFor(38000) // 7 s old at arrival, still valid at +45 s.

@@ -2,6 +2,7 @@
 import {$,ui,t,esc,on,icon,btn,sheet,closeSheet,nav,label,warn,msg,chainId,number} from './widgets.js'
 import {openIdentity,walletSubmit} from './wallet.js'
 import {checkQuote,plan,units} from './connect.js'
+import {tradeLink} from './trade-link.js'
 
 export function chooseToken(asset,buy,current,reverse){
   const pane=sheet(t('chooseToken'),[asset,buy].map(k=>'<button class="pairPick" data-pick="'+k+'">'+label(k)+'<span>'+k+'<small>'+t(k==='GNS'?'gnsToken':'wrappedToken')+'</small></span>'+(current===k?icon('check'):'')+'</button>').join('')+
@@ -18,8 +19,9 @@ const now=()=>Math.floor(Date.now()/1000)
 export function reviewSwap({q,key,asset,amount,bps,who,current,expire,body,practice}){
   checkQuote(q,key,asset,amount)
   if(!ui.connected||ui.preview){
+    const live=tradeLink('#f4c29cb54a5328d7-'+asset+'-'+amount+'-'+bps)
     const pane=sheet(t('reviewSwap'),body+(ui.preview?'':btn('connectTrade','adena','wallet','main wide'))+
-      '<a class="'+(ui.preview?'main':'secondary')+' wide" href="#lab">'+practice+icon('right')+'</a>')
+      live+'<a class="'+(ui.preview&&!live?'main':'secondary')+' wide" href="#lab">'+practice+icon('right')+'</a>')
     on('connectTrade',openIdentity)
     return pane
   }

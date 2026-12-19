@@ -3,6 +3,7 @@ import {walletSubmit,openIdentity} from './wallet.js'
 import {cash,rateButton,updateLimits,reviewTerms,retireReview} from './swap-review.js'
 import {checkId,route,toUnits,verifyPoolQuote,verifyFunds,poolPlan,options} from './pool-math.js'
 import {wug,requireThat} from './pool-amounts.js'
+import {tradeLink} from './trade-link.js'
 
 const limits=[10,50,100]
 const included={
@@ -45,6 +46,10 @@ export async function openOrder({p,side,key,pane,mounted,close,pairs,switchTo,sp
   if(!mounted())return
   const path=route(p,key,side)
   const {src,dst}=path
+  const eligible=ui.preview&&key==='main'&&path.enabled&&!path.unreviewed&&
+    (await import('./trade-core.js')).pools.some(item=>item.id===p.id&&item.path===p.path)
+  if(!mounted())return
+  const handoff=eligible?'#'+p.id+'-'+src.label:''
   const riskNote=(path.unreviewed?warn('oRisk'):'')+(path.enabled&&!dst.spend?msg('oOneWay'):'')
   let sequence=0,quote,timeout,reviewSheet
   pane.innerHTML='<div class="orderHeader"><b>'+esc(src.label)+' → '+esc(dst.label)+'</b><button id="hideOrder" aria-label="'+t('close')+'">×</button></div>'+
@@ -56,6 +61,7 @@ export async function openOrder({p,side,key,pane,mounted,close,pairs,switchTo,sp
       '<button data-bps="'+n+'" aria-pressed="'+(n===bps)+'">'+percent(n/100)+'</button>').join('')+'</div></div>'+
     '<div id="orderTerms"></div><div id="orderOptions"></div><div id="orderFeedback" role="status" aria-atomic="true"></div>'+
     btn('poolSubmit','enterAmount','', 'main wide')+
+    (eligible?tradeLink(handoff,'secondary'):'')+
     riskNote+
     (!path.enabled?msg('oUnsupported'):'')+
     (src.path===wug&&!ui.preview?nav('swap','oWrap'):'')
@@ -153,7 +159,8 @@ export async function openOrder({p,side,key,pane,mounted,close,pairs,switchTo,sp
         (diff!==null&&diff< -3?warn('wideDifference'):'')+
         riskNote+(!path.enabled?warn('oUnsupported'):'')
       if(ui.preview||!path.enabled||!ui.connected){
-        reviewSheet=sheet(t('reviewSwap'),body()+(!ui.preview&&path.enabled?btn('connectPool','adena','wallet','main wide'):''))
+        const live=eligible?tradeLink(handoff+'-'+raw+'-'+limit):''
+        reviewSheet=sheet(t('reviewSwap'),body()+live+(!ui.preview&&path.enabled?btn('connectPool','adena','wallet','main wide'):''))
         on('connectPool',openIdentity)
         return
       }

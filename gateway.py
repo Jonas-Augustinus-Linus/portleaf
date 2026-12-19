@@ -27,6 +27,7 @@ APP=ROOT/'dashboard'
 WEB=ROOT/'web'
 STATIC={'/':(APP/'index.html','text/html; charset=utf-8'),
         '/check':(APP/'check.html','text/html; charset=utf-8'),
+        '/trade':(APP/'trade.html','text/html; charset=utf-8'),
         '/Orbit.mp4':(ROOT/'examples'/'Orbit.mp4','video/mp4'),
         '/native.css':(APP/'native.css','text/css'),
         '/Portleaf-offline.html':(APP/'Portleaf-offline.html','application/octet-stream'),
@@ -49,13 +50,14 @@ for name in (
     'reference.js', 'rewards-actions.js', 'rewards-math.js', 'rewards.css', 'rewards.js', 'routes.js',
     'screens.js', 'sha256.js', 'signer.js', 'solana.css', 'solana.js', 'start.css', 'swap-actions.js',
     'swap-review.js', 'tracking.js', 'transfer-form.js', 'verify.js', 'wallet-watch.css', 'wallet-watch.js', 'wallet.js',
+    'trade.css', 'trade.js', 'trade-core.js', 'trade-link.js', 'trade-rpc.js', 'trade-wallet.js',
     'widgets.js',
 ):
     STATIC['/'+name]=(APP/name,'text/css' if name.endswith('css') else 'text/javascript')
 STATIC['/leaf-study.json']=(APP/'leaf-study.json','application/json')
 LANGUAGES=('en','de','fr','ko','es')
 for lang in LANGUAGES:
-    for area in ('book','guide','exchange','orders','bulletin','extras','leaf','compare','rewards'):
+    for area in ('book','guide','exchange','orders','bulletin','extras','leaf','compare','rewards','trade'):
         resource=area+'-'+lang+'.json'
         STATIC['/'+resource]=(APP/resource,'application/json')
     STATIC['/'+lang+'.json']=(WEB/(lang+'.json'),'application/json')
@@ -66,6 +68,8 @@ NATIVE=re.compile(r'/native/(?:state/[01]|(?:invoice|proof)/[1-9][0-9]{0,11}|(?:
 GNO_PAGE=re.compile(r'/r/demo/portleaf/v1(?::(?:(?:en|ko|fr|de|es)/?)?(?:functions|request/[1-9][0-9]{0,11}|wallet/g1[a-z0-9]{38}(?:/[0-9]{1,8})?|file/[0-9a-f]{32}/[0-9]{1,9})?)?')
 NATIVE_ACTIONS=('/native/start','/native/document','/native/request','/native/pay','/native/cancel')
 READER="default-src 'none'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+TRADE_POLICY=("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+              "connect-src 'self' https://rpc.gno.land; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'")
 POLICY=("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src blob:; "
         "connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'")
 
@@ -188,7 +192,11 @@ class Handler(BaseHTTPRequestHandler):
         if download in ('/Portleaf-offline.html','/Portleaf-Markets.html'):
             self.send_header('Content-Disposition','attachment; filename="'+download[1:]+'"')
         if status!=304:self.send_header('Content-Length',str(len(data)))
-        self.send_header('Content-Security-Policy',READER if mime.startswith('text/html') and self.path.startswith('/r/') else POLICY)
+        policy=POLICY
+        if mime.startswith('text/html'):
+            if download.startswith('/r/'):policy=READER
+            elif download=='/trade':policy=TRADE_POLICY
+        self.send_header('Content-Security-Policy',policy)
         if asset:
             self.send_header('ETag',tag)
             self.send_header('Cache-Control','private, max-age=604800' if mime.startswith('font/') else 'private, no-cache')

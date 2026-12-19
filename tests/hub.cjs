@@ -10,7 +10,8 @@ const message='0xe364a6e4fcd258ecad9903c5540e788a20e45edf5d5535aeb16ef302f6aba19
 ;(async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
  try{
-  const page=await browser.newPage({viewport:{width:1330,height:940}})
+  // The first Drive warning is asserted in English before switching locales.
+  const page=await browser.newPage({locale:'en-US',viewport:{width:1330,height:940}})
   const issues=[]
   page.on('pageerror',e=>issues.push(e.message))
   page.on('request',r=>{if(!r.url().startsWith(base+'/')&&!r.url().startsWith('blob:')&&!r.url().startsWith('data:'))issues.push(r.url().split('/').slice(0,3).join('/'))})

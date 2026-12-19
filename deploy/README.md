@@ -77,6 +77,12 @@ The standalone recovery panel can open an exported Portleaf .jwe file and its ma
 
 The build includes the MIT notice and embeds both script and style hashes in the content security policy. The browser test opens a local file with its network disabled. This page never confirms a payment or the identity of a payer.
 
+## Dedicated swap page
+
+Keep the dashboard, practice ledgers and [mainnet swap page](../docs/mainnet-swap.md) separate. Ship `trade.html` at `/trade`, its local scripts and stylesheet, all five trade dictionaries and the matching shared modules from one build. Apply `gateway.TRADE_POLICY` only to that HTML response and use `Cache-Control: no-store`. The page needs direct read access to https://rpc.gno.land. Other pages retain their existing content policies. Continue excluding `signer.js` and `transfer-form.js` from public assets. The dedicated wallet adapter restricts approval to the top-level production origin. Review this restriction before adding a custom domain.
+
+To disable this page, roll back the public bundle and both dashboard releases together. Leave the ledger services and data directories in place. Check that the public demo still blocks its private routes and that both old file revisions and existing wallets remain available. A site rollback cannot reverse a signed transaction.
+
 ## Private dashboard update checklist
 
 The [journal upgrade](JOURNAL.md#upgrade-an-existing-journal) preserves already installed [v1 pools](LEAF.md). The [v2 experiments](REWARDS.md) use ephemeral or temporary test data only. There is no v2 provisioning command for a site. The steps below cover subsequent dashboard-only releases.
